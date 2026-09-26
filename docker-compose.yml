@@ -7,9 +7,9 @@ services:
     container_name: shieldnet_postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: shieldnet_db
-      POSTGRES_USER: shieldnet_user
-      POSTGRES_PASSWORD: dev-local-db-password-redacted-2026
+      POSTGRES_DB: ${POSTGRES_DB:-shieldnet_db}
+      POSTGRES_USER: ${POSTGRES_USER:-shieldnet_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dev-local-db-password-redacted-2026}
     ports:
       - "5432:5432"
     volumes:
@@ -45,18 +45,18 @@ services:
       redis:
         condition: service_started
     environment:
-      DJANGO_DEBUG: "True"
-      SECRET_KEY: "dev-ephemeral-redacted-docker-secret-key"
-      API_KEY: "dev-local-api-key-redacted-token-2026"
-      HASH_SALT: "dev-local-hash-salt-redacted-salt-2026"
-      POSTGRES_DB: "shieldnet_db"
-      POSTGRES_USER: "shieldnet_user"
-      POSTGRES_PASSWORD: "dev-local-db-password-redacted-2026"
+      DJANGO_DEBUG: "${DJANGO_DEBUG:-True}"
+      SECRET_KEY: "${SECRET_KEY:-dev-ephemeral-redacted-docker-secret-key}"
+      API_KEY: "${API_KEY:-dev-local-api-key-redacted-token-2026}"
+      HASH_SALT: "${HASH_SALT:-dev-local-hash-salt-redacted-salt-2026}"
+      POSTGRES_DB: "${POSTGRES_DB:-shieldnet_db}"
+      POSTGRES_USER: "${POSTGRES_USER:-shieldnet_user}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-dev-local-db-password-redacted-2026}"
       POSTGRES_HOST: "db"
       POSTGRES_PORT: "5432"
-      ALLOWED_HOSTS: "*"
-      ADMIN_EMAIL: "admin@shieldnet.app"
-      ADMIN_PASSWORD: "AdminSecurePassword123!"
+      ALLOWED_HOSTS: "${ALLOWED_HOSTS:-*}"
+      ADMIN_EMAIL: "${ADMIN_EMAIL:-admin@shieldnet.app}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-AdminSecurePassword123!}"
     ports:
       - "8000:8000"
     volumes:

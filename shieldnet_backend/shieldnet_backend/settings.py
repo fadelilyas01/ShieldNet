@@ -2,21 +2,38 @@ import os
 from pathlib import Path
 from datetime import timedelta
 from dotenv import load_dotenv
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Chargement du fichier d'environnement .env
 load_dotenv(BASE_DIR / '.env')
 
-SECRET_KEY = os.environ.get('SECRET_KEY', 'dev-ephemeral-redacted-secret-key-uqo-2026')
-
 DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() in ('true', '1', 'yes')
+
+SECRET_KEY = os.environ.get('SECRET_KEY')
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = 'dev-ephemeral-redacted-secret-key-uqo-2026'
+    else:
+        raise ImproperlyConfigured("Variable d'environnement SECRET_KEY obligatoire en production.")
 
 ALLOWED_HOSTS = ['*'] if DEBUG else ['api.shieldnet.app', 'localhost', '127.0.0.1', '10.0.2.2']
 
 # Sécurité Clé API pour l'application mobile et sel de hachage
-API_KEY = os.environ.get('API_KEY', 'dev-local-api-key-redacted-token-2026')
-HASH_SALT = os.environ.get('HASH_SALT', 'dev-local-hash-salt-redacted-salt-2026')
+API_KEY = os.environ.get('API_KEY')
+if not API_KEY:
+    if DEBUG:
+        API_KEY = 'dev-local-api-key-redacted-token-2026'
+    else:
+        raise ImproperlyConfigured("Variable d'environnement API_KEY obligatoire en production.")
+
+HASH_SALT = os.environ.get('HASH_SALT')
+if not HASH_SALT:
+    if DEBUG:
+        HASH_SALT = 'dev-local-hash-salt-redacted-salt-2026'
+    else:
+        raise ImproperlyConfigured("Variable d'environnement HASH_SALT obligatoire en production.")
 
 INSTALLED_APPS = [
     'django.contrib.admin',
