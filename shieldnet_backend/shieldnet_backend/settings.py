@@ -14,7 +14,8 @@ DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() in ('true', '1', 'yes')
 SECRET_KEY = os.environ.get('SECRET_KEY')
 if not SECRET_KEY:
     if DEBUG:
-        SECRET_KEY = 'dev-ephemeral-redacted-secret-key-uqo-2026'
+        import secrets
+        SECRET_KEY = 'dev-ephemeral-' + secrets.token_hex(24)
     else:
         raise ImproperlyConfigured("Variable d'environnement SECRET_KEY obligatoire en production.")
 
@@ -24,14 +25,14 @@ ALLOWED_HOSTS = ['*'] if DEBUG else ['api.shieldnet.app', 'localhost', '127.0.0.
 API_KEY = os.environ.get('API_KEY')
 if not API_KEY:
     if DEBUG:
-        API_KEY = 'dev-local-api-key-redacted-token-2026'
+        API_KEY = 'dev-local-api-key-test-do-not-use-in-prod'
     else:
         raise ImproperlyConfigured("Variable d'environnement API_KEY obligatoire en production.")
 
 HASH_SALT = os.environ.get('HASH_SALT')
 if not HASH_SALT:
     if DEBUG:
-        HASH_SALT = 'dev-local-hash-salt-redacted-salt-2026'
+        HASH_SALT = 'dev-local-hash-salt-test-do-not-use-in-prod'
     else:
         raise ImproperlyConfigured("Variable d'environnement HASH_SALT obligatoire en production.")
 
@@ -90,7 +91,7 @@ if os.environ.get('POSTGRES_DB'):
             'ENGINE': 'django.db.backends.postgresql',
             'NAME': os.environ.get('POSTGRES_DB', 'shieldnet_db'),
             'USER': os.environ.get('POSTGRES_USER', 'shieldnet_user'),
-            'PASSWORD': os.environ.get('POSTGRES_PASSWORD', 'dev-local-db-password-redacted-2026'),
+            'PASSWORD': os.environ.get('POSTGRES_PASSWORD', ''),
             'HOST': os.environ.get('POSTGRES_HOST', 'localhost'),
             'PORT': os.environ.get('POSTGRES_PORT', '5432'),
         }

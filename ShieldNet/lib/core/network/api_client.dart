@@ -52,7 +52,7 @@ class ApiClient {
       }
     }
     if (kDebugMode) {
-      return 'dev-local-api-key-redacted-token-2026';
+      return 'dev-local-api-key-test-do-not-use-in-prod';
     }
     return '';
   }

@@ -62,7 +62,7 @@ class CryptoUtils {
       return _cachedSalt!;
     }
     if (kDebugMode) {
-      return 'dev-local-hash-salt-redacted-salt-2026';
+      return 'dev-local-hash-salt-test-do-not-use-in-prod';
     }
     throw StateError(
       'Sel cryptographique introuvable en production. '
