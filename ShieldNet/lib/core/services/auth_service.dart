@@ -168,14 +168,16 @@ class AuthService {
     String? provinceOrState,
   }) async {
     try {
+      final resolvedCountry = (country != null && country.isNotEmpty) ? country : 'CA';
+      final resolvedProvince = (provinceOrState != null && provinceOrState.isNotEmpty) ? provinceOrState : 'QC';
       final response = await _dio.post(
         'auth/register/',
         data: {
           'email': email.trim().toLowerCase(),
           'password': password,
-          'name': name ?? '',
-          'country': ?country,
-          'province_or_state': ?provinceOrState,
+          if (name != null && name.isNotEmpty) 'name': name.trim(),
+          'country': resolvedCountry,
+          'province_or_state': resolvedProvince,
         },
       );
 

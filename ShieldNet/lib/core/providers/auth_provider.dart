@@ -55,6 +55,8 @@ class AuthNotifier extends StateNotifier<UserModel?> {
       email: email,
       password: password,
       name: name,
+      country: country,
+      provinceOrState: provinceOrState,
     );
     state = user;
   }
