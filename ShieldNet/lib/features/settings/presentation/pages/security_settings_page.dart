@@ -196,7 +196,7 @@ class _SecuritySettingsPageState extends ConsumerState<SecuritySettingsPage> {
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.only(left: 16, right: 16, top: 12, bottom: 40),
         children: [
           // Section 1 : Filtrage des appels et messages
           _buildSectionHeader(isEn ? 'CALL & SMS FILTERING' : 'FILTRAGE DES APPELS & MESSAGES'),
@@ -215,9 +215,16 @@ class _SecuritySettingsPageState extends ConsumerState<SecuritySettingsPage> {
                   isEn ? 'Blocks known nuisance and scam callers' : 'Bloque les numéros malveillants identifiés',
                   style: const TextStyle(fontSize: 12, color: Colors.grey),
                 ),
-                secondary: const Icon(Icons.shield_rounded, color: AppTheme.accentGreen, size: 24),
+                secondary: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.shield_rounded, color: AppTheme.accentGreen, size: 20),
+                ),
               ),
-              const Divider(height: 1, indent: 56),
+              Divider(height: 1, indent: 56, color: borderColor),
               SwitchListTile(
                 value: settings.smsAnalysis,
                 onChanged: _toggleSms,
@@ -229,9 +236,16 @@ class _SecuritySettingsPageState extends ConsumerState<SecuritySettingsPage> {
                   isEn ? 'Detects fraudulent text messages and suspicious links' : 'Détecte les messages et liens douteux',
                   style: const TextStyle(fontSize: 12, color: Colors.grey),
                 ),
-                secondary: const Icon(Icons.sms_rounded, color: AppTheme.primaryColor, size: 24),
+                secondary: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.sms_rounded, color: AppTheme.primaryLightColor, size: 20),
+                ),
               ),
-              const Divider(height: 1, indent: 56),
+              Divider(height: 1, indent: 56, color: borderColor),
               SwitchListTile(
                 value: contactsOnly,
                 onChanged: _toggleContactsOnly,
@@ -243,9 +257,16 @@ class _SecuritySettingsPageState extends ConsumerState<SecuritySettingsPage> {
                   l10n?.settingContactsOnlyDesc ?? (isEn ? 'Only your saved contacts will ring' : 'Ne laisser sonner que vos contacts enregistrés'),
                   style: const TextStyle(fontSize: 12, color: Colors.grey),
                 ),
-                secondary: const Icon(Icons.contact_phone_rounded, color: AppTheme.accentOrange, size: 24),
+                secondary: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentOrange.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.contact_phone_rounded, color: AppTheme.accentOrange, size: 20),
+                ),
               ),
-              const Divider(height: 1, indent: 56),
+              Divider(height: 1, indent: 56, color: borderColor),
               SwitchListTile(
                 value: nightShield.isEnabled,
                 onChanged: (val) {
@@ -261,7 +282,14 @@ class _SecuritySettingsPageState extends ConsumerState<SecuritySettingsPage> {
                       : 'Filtrage silencieux de ${nightShield.startHour.toString().padLeft(2, '0')}h${nightShield.startMinute.toString().padLeft(2, '0')} à ${nightShield.endHour.toString().padLeft(2, '0')}h${nightShield.endMinute.toString().padLeft(2, '0')}',
                   style: const TextStyle(fontSize: 12, color: Colors.grey),
                 ),
-                secondary: const Icon(Icons.bedtime_rounded, color: Colors.indigoAccent, size: 24),
+                secondary: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.indigoAccent.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.bedtime_rounded, color: Colors.indigoAccent, size: 20),
+                ),
               ),
             ],
           ),
@@ -286,11 +314,25 @@ class _SecuritySettingsPageState extends ConsumerState<SecuritySettingsPage> {
                       : (isEn ? 'Biometric sensor unavailable on this device' : 'Capteur biométrique non configuré'),
                   style: const TextStyle(fontSize: 12, color: Colors.grey),
                 ),
-                secondary: const Icon(Icons.fingerprint_rounded, color: AppTheme.accentOrange, size: 24),
+                secondary: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentOrange.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.fingerprint_rounded, color: AppTheme.accentOrange, size: 20),
+                ),
               ),
-              const Divider(height: 1, indent: 56),
+              Divider(height: 1, indent: 56, color: borderColor),
               ListTile(
-                leading: const Icon(Icons.lock_reset_rounded, color: AppTheme.primaryColor, size: 24),
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.lock_reset_rounded, color: AppTheme.primaryLightColor, size: 20),
+                ),
                 title: Text(
                   isEn ? 'Change Password' : 'Modifier mon mot de passe',
                   style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
@@ -325,7 +367,14 @@ class _SecuritySettingsPageState extends ConsumerState<SecuritySettingsPage> {
             borderColor: borderColor,
             children: [
               ListTile(
-                leading: const Icon(Icons.health_and_safety_rounded, color: AppTheme.accentGreen, size: 24),
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.health_and_safety_rounded, color: AppTheme.accentGreen, size: 20),
+                ),
                 title: Text(
                   l10n?.settingEmergencyWhitelist ?? (isEn ? 'Emergency & Priority Contacts' : 'Numéros d\'Urgence & Contacts Protégés'),
                   style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
@@ -345,9 +394,16 @@ class _SecuritySettingsPageState extends ConsumerState<SecuritySettingsPage> {
                   );
                 },
               ),
-              const Divider(height: 1, indent: 56),
+              Divider(height: 1, indent: 56, color: borderColor),
               ListTile(
-                leading: const Icon(Icons.mark_email_read_rounded, color: AppTheme.accentCyan, size: 24),
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentCyan.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.mark_email_read_rounded, color: AppTheme.accentCyan, size: 20),
+                ),
                 title: Text(
                   l10n?.settingSmsInspector ?? (isEn ? 'SMS & Link Inspector' : 'Vérificateur de SMS & Liens'),
                   style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),

@@ -16,21 +16,21 @@ class AppTheme {
   static const Color accentRed = Color(0xFFEF4444); // Rouge Sécurité
   static const Color accentOrange = Color(0xFFF59E0B); // Ambre Avertissement
 
-  // Mode Sombre : Noir Obsidienne & Surfaces Anthracite Haute Définition (OLED S24)
-  static const Color backgroundDark = Color(0xFF090D16); // Obsidienne Profonde
-  static const Color surfaceDark = Color(0xFF111827); // Carte Anthracite 900
-  static const Color surfaceSubtleDark = Color(0xFF1E293B); // Surface Secondaire 800
-  static const Color borderDark = Color(0xFF1F2937); // Bordure Fine 1px Slate 800
+  // Mode Sombre : Noir Obsidienne OLED Pur & Surfaces Anthracite Haute Précision (S24 120Hz)
+  static const Color backgroundDark = Color(0xFF000000); // Noir OLED Absolu
+  static const Color surfaceDark = Color(0xFF090D16); // Surface Sombre Haute Fidélité
+  static const Color surfaceSubtleDark = Color(0xFF111827); // Surface Secondaire
+  static const Color borderDark = Color(0x1AFFFFFF); // Bordure Hairline 10% Blanc (Standard Apple/Linear)
   static const Color textPrimaryDark = Color(0xFFF9FAFB); // Blanc Titane
   static const Color textSecondaryDark = Color(0xFF9CA3AF); // Gris Moyen Neutre
 
-  // Mode Clair : Fond Neutre & Surfaces Blanc Pur
-  static const Color backgroundLight = Color(0xFFF8FAFC);
-  static const Color surfaceLight = Colors.white;
-  static const Color surfaceSubtleLight = Color(0xFFF1F5F9);
-  static const Color borderLight = Color(0xFFE2E8F0);
-  static const Color textPrimaryLight = Color(0xFF0F172A); // Bleu Nuit Encre Profond
-  static const Color textSecondaryLight = Color(0xFF64748B);
+  // Mode Clair Adouci Anti-Fatigue : Teinte Titane / Papier Soie Haute Lisibilité (Anti-Éblouissement)
+  static const Color backgroundLight = Color(0xFFE5E9EE); // Gris Titane doux anti-éblouissement
+  static const Color surfaceLight = Color(0xFFF1F4F7); // Surface de carte feutrée
+  static const Color surfaceSubtleLight = Color(0xFFDBE2E8); // Surface secondaire / champs
+  static const Color borderLight = Color(0xFFCBD5E1); // Bordure 1px Slate 300 très nette
+  static const Color textPrimaryLight = Color(0xFF0F172A); // Encre Profonde Haute Définition
+  static const Color textSecondaryLight = Color(0xFF475569); // Slate 600 très lisible
 
   // Dégradés Professionnels Sobres (Ton sur Ton)
   static const LinearGradient shieldActiveGradient = LinearGradient(

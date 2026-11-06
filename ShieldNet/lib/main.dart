@@ -26,6 +26,7 @@ import 'core/services/auth_service.dart';
 
 import 'core/widgets/auth_gate.dart';
 import 'core/widgets/error_boundary.dart';
+import 'core/widgets/floating_glass_dock.dart';
 
 export 'core/providers/app_providers.dart';
 
@@ -238,6 +239,7 @@ class _MainTabNavigationScreenState extends ConsumerState<MainTabNavigationScree
     final settingsLabel = l10n?.tabSettings ?? (isEn ? 'Settings' : 'Paramètres');
 
     return Scaffold(
+      extendBody: true,
       body: IndexedStack(
         index: _currentIndex,
         children: [
@@ -246,29 +248,28 @@ class _MainTabNavigationScreenState extends ConsumerState<MainTabNavigationScree
           _loadedTabs.contains(2) ? const SettingsPage() : const SizedBox.shrink(),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: FloatingGlassDock(
         selectedIndex: _currentIndex,
-        indicatorColor: AppTheme.primaryColor.withValues(alpha: 0.15),
-        onDestinationSelected: (index) {
+        onIndexChanged: (index) {
           setState(() {
             _currentIndex = index;
             _loadedTabs.add(index);
           });
         },
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.shield_outlined),
-            selectedIcon: const Icon(Icons.shield, color: AppTheme.primaryColor),
+        items: [
+          DockItem(
+            icon: Icons.shield_outlined,
+            selectedIcon: Icons.shield_rounded,
             label: protectionLabel,
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.history_outlined),
-            selectedIcon: const Icon(Icons.history, color: AppTheme.primaryColor),
+          DockItem(
+            icon: Icons.history_toggle_off_rounded,
+            selectedIcon: Icons.history_rounded,
             label: activityLabel,
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.settings_outlined),
-            selectedIcon: const Icon(Icons.settings, color: AppTheme.primaryColor),
+          DockItem(
+            icon: Icons.tune_rounded,
+            selectedIcon: Icons.tune_rounded,
             label: settingsLabel,
           ),
         ],
