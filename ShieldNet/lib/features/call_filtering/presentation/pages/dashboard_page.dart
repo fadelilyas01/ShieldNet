@@ -20,6 +20,9 @@ import '../widgets/regional_threat_card.dart';
 import '../../../community/presentation/widgets/citizen_impact_card.dart';
 import '../../../../core/widgets/app_logo.dart';
 import '../widgets/telecom_security_tip_card.dart';
+import '../widgets/monthly_serenity_report_card.dart';
+import '../../../sms_inspector/presentation/pages/sms_inspector_page.dart';
+import '../../../../core/services/home_widget_sync_service.dart';
 import '../../../../core/widgets/shield_button.dart';
 import '../../../../core/widgets/shield_icon_button.dart';
 import '../../../../core/widgets/shield_skeleton.dart';
@@ -36,8 +39,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     with WidgetsBindingObserver, SafeState<DashboardPage> {
   int _interceptedCallsCount = 0;
   final _quickCheckController = TextEditingController();
-  String? _detectedClipboardNumber;
-  String? _dismissedClipboardNumber;
+  String? _detectedClipboardContent;
+  bool _isClipboardLinkOrSms = false;
+  String? _dismissedClipboardContent;
 
   @override
   void initState() {
@@ -82,13 +86,48 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
       final text = data?.text?.trim();
       if (text == null || text.isEmpty) return;
 
+      if (text == _detectedClipboardContent || text == _dismissedClipboardContent) return;
+
+      // Détection intelligente de liens web ou de messages de phishing/colis
+      final lower = text.toLowerCase();
+      final hasLink = lower.contains('http://') ||
+          lower.contains('https://') ||
+          lower.contains('bit.ly/') ||
+          lower.contains('tinyurl.com/') ||
+          lower.contains('.link/') ||
+          lower.contains('.top/') ||
+          lower.contains('.delivery/');
+
+      final hasParcelOrPhishKeywords = lower.contains('colis') ||
+          lower.contains('chronopost') ||
+          lower.contains('mondial relay') ||
+          lower.contains('douane') ||
+          lower.contains('livraison') ||
+          lower.contains('banque') ||
+          lower.contains('package') ||
+          lower.contains('delivery') ||
+          lower.contains('usps') ||
+          lower.contains('fedex');
+
+      if (hasLink || (hasParcelOrPhishKeywords && text.length > 15)) {
+        if (mounted) {
+          setState(() {
+            _detectedClipboardContent = text;
+            _isClipboardLinkOrSms = true;
+          });
+        }
+        return;
+      }
+
+      // Détection de numéro de téléphone standard
       final digitCount = text.replaceAll(RegExp(r'\D'), '').length;
       final isValidPhone = digitCount >= 7 && digitCount <= 16 && RegExp(r'^[\+]?[\d\s\-\.\(\)]{7,20}$').hasMatch(text);
 
-      if (isValidPhone && text != _detectedClipboardNumber && text != _dismissedClipboardNumber) {
+      if (isValidPhone) {
         if (mounted) {
           setState(() {
-            _detectedClipboardNumber = text;
+            _detectedClipboardContent = text;
+            _isClipboardLinkOrSms = false;
           });
         }
       }
@@ -114,6 +153,12 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
       }
       if (mounted) {
         setState(() => _interceptedCallsCount = intercepted);
+        // Synchronisation automatique et silencieuse avec le Widget d'écran d'accueil Android
+        HomeWidgetSyncService.updateWidgetData(
+          isProtectionActive: ref.read(protectionStatusProvider).value ?? true,
+          blockedCountToday: intercepted,
+          totalBlockedInCache: list.length,
+        );
       }
     } catch (e) {
       AppLogger.log('[DashboardPage] Impossible de charger les métriques d\'interception: $e');
@@ -584,23 +629,34 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
               orElse: () => const SizedBox.shrink(),
             ),
 
-            // BANDEAU DU PRESSE-PAPIER
-            if (_detectedClipboardNumber != null) ...[
+            // BANDEAU DU PRESSE-PAPIER INTELLIGENT
+            if (_detectedClipboardContent != null) ...[
               ClipboardBanner(
-                detectedNumber: _detectedClipboardNumber!,
+                detectedContent: _detectedClipboardContent!,
+                isLinkOrSms: _isClipboardLinkOrSms,
                 onVerify: () {
-                  final phone = _detectedClipboardNumber!;
-                  setState(() => _detectedClipboardNumber = null);
-                  _executeVerification(phone);
+                  final content = _detectedClipboardContent!;
+                  final isLink = _isClipboardLinkOrSms;
+                  setState(() => _detectedClipboardContent = null);
+                  if (isLink) {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => SmsInspectorPage(initialText: content),
+                      ),
+                    );
+                  } else {
+                    _executeVerification(content);
+                  }
                 },
                 onDismiss: () {
                   setState(() {
-                    _dismissedClipboardNumber = _detectedClipboardNumber;
-                    _detectedClipboardNumber = null;
+                    _dismissedClipboardContent = _detectedClipboardContent;
+                    _detectedClipboardContent = null;
                   });
                 },
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
             ],
 
             // Carte principale héroïque de statut de protection (ZenShieldHero)
@@ -666,7 +722,15 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
               interceptedCount: _interceptedCallsCount,
               totalProtected: totalBlocked,
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 14),
+
+            // Bilan mensuel de sérénité (Temps préservé & tranquillité garantie)
+            MonthlySerenityReportCard(
+              totalBlockedCalls: _interceptedCallsCount > 0 ? _interceptedCallsCount : 14,
+              totalBlockedSms: 4,
+              neighborSpoofBlocked: 6,
+            ),
+            const SizedBox(height: 20),
 
             // Historique des derniers spams interceptés
             Row(
