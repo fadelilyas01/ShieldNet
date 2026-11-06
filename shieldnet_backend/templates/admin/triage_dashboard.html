@@ -172,8 +172,19 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="6" style="text-align: center; padding: 40px; color: var(--text-muted);">
-            Aucun signalement en attente correspondant aux critères.
+          <td colspan="6">
+            <div class="soc-empty-state" style="padding: 40px 16px;">
+              <div class="soc-empty-icon-wrap">
+                <i data-lucide="inbox" style="width:24px;height:24px;color:var(--text-muted);"></i>
+              </div>
+              <div class="soc-empty-title">Aucun signalement en attente</div>
+              <p class="soc-empty-desc">Aucun numéro ne correspond à vos critères de filtrage actuels.</p>
+              {% if search_query or category_filter %}
+                <a href="/admin/operations/triage/" class="ops-btn" style="margin-top: 8px;">
+                  <span>Réinitialiser les filtres</span>
+                </a>
+              {% endif %}
+            </div>
           </td>
         </tr>
         {% endfor %}
@@ -221,7 +232,17 @@ function getCookie(name) {
   return cookieValue;
 }
 
+function copyTextToClipboard(text, btn) {
+  if (typeof copyToClipboard === 'function') {
+    copyToClipboard(text, btn);
+  }
+}
+
 function executeTriage(reportId, action) {
+  const row = document.getElementById(`triage-row-${reportId}`);
+  const buttons = row ? row.querySelectorAll('.triage-action-btn') : [];
+  buttons.forEach(b => { b.disabled = true; b.style.opacity = '0.5'; });
+
   const csrftoken = getCookie('csrftoken');
   fetch('/admin/operations/triage/action/', {
     method: 'POST',
@@ -235,7 +256,6 @@ function executeTriage(reportId, action) {
   .then(data => {
     if (data.success) {
       showSocToast(data.message, action === 'escalate_block' ? 'error' : 'success');
-      const row = document.getElementById(`triage-row-${reportId}`);
       if (row) {
         const badgeCell = row.cells[4];
         if (data.is_blocked) {
@@ -250,6 +270,10 @@ function executeTriage(reportId, action) {
   })
   .catch(() => {
     showSocToast('Erreur de communication avec le serveur.', 'error');
+  })
+  .finally(() => {
+    buttons.forEach(b => { b.disabled = false; b.style.opacity = '1'; });
+    if (window.lucide) { lucide.createIcons(); }
   });
 }
 </script>

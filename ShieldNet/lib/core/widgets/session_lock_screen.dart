@@ -6,10 +6,13 @@ import '../services/biometric_service.dart';
 import '../services/session_timeout_service.dart';
 import '../theme/app_theme.dart';
 import 'app_logo.dart';
+import 'face_scan_visualizer.dart';
 import 'forgot_password_sheet.dart';
+import '../utils/safe_state.dart';
+import 'shield_button.dart';
 
 /// Écran de reverrouillage de session après inactivité de plus de 5 minutes
-/// Supporte le déverrouillage prioritaire par biométrie (Face ID / Empreinte),
+/// Supporte le déverrouillage prioritaire par biométrie stylisée (Face ID / Empreinte),
 /// le déverrouillage par mot de passe en cas d'échec, et la récupération de mot de passe oublié.
 class SessionLockScreen extends ConsumerStatefulWidget {
   final UserModel user;
@@ -25,16 +28,19 @@ class SessionLockScreen extends ConsumerStatefulWidget {
   ConsumerState<SessionLockScreen> createState() => _SessionLockScreenState();
 }
 
-class _SessionLockScreenState extends ConsumerState<SessionLockScreen> {
+class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with SafeState<SessionLockScreen> {
   final BiometricService _biometricService = BiometricService();
   final TextEditingController _passwordController = TextEditingController();
 
   bool _isBiometricsAvailable = false;
+  bool _hasFaceBiometrics = false;
+  bool _hasFingerprint = false;
   bool _isAuthenticatingBiometrics = false;
   bool _isLoadingPassword = false;
   bool _obscurePassword = true;
   String? _errorMessage;
   bool _hasPromptedBiometrics = false;
+  FaceScanStatus _faceScanStatus = FaceScanStatus.idle;
 
   @override
   void initState() {
@@ -53,11 +59,18 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> {
     super.dispose();
   }
 
-  /// Détecte la biométrie et propose automatiquement l'authentification au lancement
+  /// Détecte la biométrie matérielle et propose automatiquement l'authentification au lancement
   Future<void> _checkBiometricsAndPrompt() async {
     final available = await _biometricService.isBiometricsAvailable();
+    final hasFace = await _biometricService.hasFaceBiometrics();
+    final hasFinger = await _biometricService.hasFingerprintBiometrics();
+
     if (mounted) {
-      setState(() => _isBiometricsAvailable = available);
+      setState(() {
+        _isBiometricsAvailable = available;
+        _hasFaceBiometrics = hasFace;
+        _hasFingerprint = hasFinger;
+      });
     }
 
     if (available) {
@@ -65,12 +78,14 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> {
     }
   }
 
-  /// Authentification biométrique (Face ID / Empreinte)
+  /// Authentification biométrique stylisée (Face ID & Empreinte compatibles Class 2/3)
   Future<void> _authenticateWithBiometrics() async {
     if (_isAuthenticatingBiometrics) return;
     final isEn = mounted ? Localizations.localeOf(context).languageCode == 'en' : false;
+
     setState(() {
       _isAuthenticatingBiometrics = true;
+      _faceScanStatus = FaceScanStatus.scanning;
       _errorMessage = null;
     });
 
@@ -79,10 +94,15 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> {
         reason: isEn
             ? 'Confirm your identity with Face ID or fingerprint to unlock ShieldNet'
             : 'Confirmez votre identité par biométrie pour déverrouiller ShieldNet',
-        biometricOnly: true,
+        biometricOnly: false, // Essentiel : autorise la reconnaissance faciale Android Class 2 (Weak)
+        isEn: isEn,
       );
 
       if (success) {
+        if (mounted) {
+          setState(() => _faceScanStatus = FaceScanStatus.success);
+        }
+        await Future.delayed(const Duration(milliseconds: 400));
         await SessionTimeoutService.instance.unlockSession();
         if (mounted) {
           widget.onUnlocked();
@@ -90,17 +110,19 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> {
       } else {
         if (mounted) {
           setState(() {
+            _faceScanStatus = FaceScanStatus.failed;
             _errorMessage = isEn
-                ? 'Biometric authentication not recognized. Please use your password.'
-                : 'Authentification biométrique non reconnue. Utilisez votre mot de passe.';
+                ? 'Biometric identity not recognized. Please retry or enter your password.'
+                : 'Visage ou biométrie non reconnu. Réessayez ou utilisez votre mot de passe.';
           });
         }
       }
     } catch (e) {
       if (mounted) {
         setState(() {
+          _faceScanStatus = FaceScanStatus.failed;
           _errorMessage = isEn
-              ? 'Biometric error. Please enter your password.'
+              ? 'Biometric verification error. Please enter your password.'
               : 'Erreur biométrique. Veuillez saisir votre mot de passe.';
         });
       }
@@ -129,7 +151,6 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> {
     });
 
     try {
-      // Re-valider les identifiants avec le compte connecté
       await ref.read(authNotifierProvider.notifier).login(widget.user.email, password);
       await SessionTimeoutService.instance.unlockSession();
 
@@ -174,267 +195,240 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {},
       child: Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 24.0),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Logo avec badge de sécurité
-                Center(
-                  child: Stack(
-                    alignment: Alignment.bottomRight,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: AppTheme.primaryColor.withValues(alpha: 0.1),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const ShieldNetLogo(size: 72),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: AppTheme.accentOrange,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Theme.of(context).scaffoldBackgroundColor,
-                            width: 2.5,
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 24.0),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Logo avec badge de sécurité
+                  Center(
+                    child: Stack(
+                      alignment: Alignment.bottomRight,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: AppTheme.primaryColor.withValues(alpha: 0.1),
+                            shape: BoxShape.circle,
                           ),
+                          child: const ShieldNetLogo(size: 64),
                         ),
-                        child: const Icon(Icons.lock_rounded, size: 16, color: Colors.white),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-
-                // Titre
-                Text(
-                  isEn ? 'Session Locked' : 'Session Verrouillée',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: -0.5,
-                    color: isDark ? AppTheme.textPrimaryDark : AppTheme.textPrimaryLight,
-                  ),
-                ),
-                const SizedBox(height: 8),
-
-                // Explication de la règle des 5 minutes
-                Text(
-                  isEn
-                      ? 'For your security, ShieldNet was locked after more than 5 minutes of absence.'
-                      : "Par mesure de sécurité, ShieldNet s'est verrouillé après plus de 5 minutes d'absence.",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Carte récapitulative du compte
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: cardBg,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppTheme.borderColor(isDark)),
-                  ),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 18,
-                        backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.15),
-                        child: Text(
-                          widget.user.name.isNotEmpty
-                              ? widget.user.name[0].toUpperCase()
-                              : widget.user.email[0].toUpperCase(),
-                          style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primaryColor),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (widget.user.name.isNotEmpty)
-                              Text(
-                                widget.user.name,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            Text(
-                              widget.user.email,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: isDark ? Colors.white70 : Colors.black54,
-                              ),
-                              overflow: TextOverflow.ellipsis,
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: AppTheme.accentOrange,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Theme.of(context).scaffoldBackgroundColor,
+                              width: 2.5,
                             ),
-                          ],
+                          ),
+                          child: const Icon(Icons.lock_rounded, size: 14, color: Colors.white),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 24),
+                  const SizedBox(height: 16),
 
-                // Message d'erreur s'il y a lieu
-                if (_errorMessage != null) ...[
+                  // Titre
+                  Text(
+                    isEn ? 'Session Locked' : 'Session Verrouillée',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: -0.4,
+                      color: isDark ? AppTheme.textPrimaryDark : AppTheme.textPrimaryLight,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+
+                  // Règle de sécurité des 5 minutes
+                  Text(
+                    isEn
+                        ? 'ShieldNet was locked for your security after inactivity.'
+                        : "ShieldNet s'est verrouillé par sécurité suite à votre inactivité.",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Carte récapitulative du compte
                   Container(
-                    padding: const EdgeInsets.all(12),
-                    margin: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
-                      color: AppTheme.accentRed.withValues(alpha: 0.1),
+                      color: cardBg,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppTheme.accentRed.withValues(alpha: 0.3)),
+                      border: Border.all(color: AppTheme.borderColor(isDark)),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.error_outline_rounded, color: AppTheme.accentRed, size: 20),
+                        CircleAvatar(
+                          radius: 16,
+                          backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.15),
+                          child: Text(
+                            widget.user.name.isNotEmpty
+                                ? widget.user.name[0].toUpperCase()
+                                : widget.user.email[0].toUpperCase(),
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppTheme.primaryColor),
+                          ),
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: Text(
-                            _errorMessage!,
-                            style: const TextStyle(color: AppTheme.accentRed, fontSize: 12, fontWeight: FontWeight.w600),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (widget.user.name.isNotEmpty)
+                                Text(
+                                  widget.user.name,
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              Text(
+                                widget.user.email,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: isDark ? Colors.white70 : Colors.black54,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
                   ),
-                ],
+                  const SizedBox(height: 18),
 
-                // 1. Déverrouillage biométrique prioritaire (si disponible)
-                if (_isBiometricsAvailable) ...[
-                  ElevatedButton.icon(
-                    onPressed: _isAuthenticatingBiometrics ? null : _authenticateWithBiometrics,
-                    icon: _isAuthenticatingBiometrics
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                          )
-                        : const Icon(Icons.fingerprint_rounded, size: 22),
-                    label: Text(
-                      isEn ? 'Unlock with Face ID / Fingerprint' : 'Déverrouiller avec Empreinte / Face ID',
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                  // 1. SECTION BIOMÉTRIQUE STYLISÉE (Face ID & Réticule Holographique)
+                  if (_isBiometricsAvailable) ...[
+                    FaceScanVisualizer(
+                      status: _faceScanStatus,
+                      isEn: isEn,
+                      size: 160.0,
+                      onTriggerScan: _isAuthenticatingBiometrics ? null : _authenticateWithBiometrics,
                     ),
-                    style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 52),
-                      backgroundColor: AppTheme.primaryColor,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      elevation: 0,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
+                    const SizedBox(height: 14),
 
-                  // Séparateur
-                  Row(
-                    children: [
-                      Expanded(child: Divider(color: AppTheme.borderColor(isDark))),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        child: Text(
-                          isEn ? 'OR WITH PASSWORD' : 'OU AVEC MOT DE PASSE',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.grey.shade500,
-                            letterSpacing: 0.5,
-                          ),
+                    // Option secondaire capteur d'empreintes (si disponible en simultané)
+                    if (_hasFingerprint && _hasFaceBiometrics) ...[
+                      Center(
+                        child: ShieldButton.ghost(
+                          onPressed: _isAuthenticatingBiometrics ? null : _authenticateWithBiometrics,
+                          icon: const Icon(Icons.fingerprint_rounded, size: 18),
+                          label: isEn ? 'Or use fingerprint sensor' : 'Ou utiliser le capteur d\'empreinte',
                         ),
                       ),
-                      Expanded(child: Divider(color: AppTheme.borderColor(isDark))),
+                      const SizedBox(height: 10),
                     ],
+
+                    // Séparateur élégant
+                    Row(
+                      children: [
+                        Expanded(child: Divider(color: AppTheme.borderColor(isDark))),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          child: Text(
+                            isEn ? 'OR WITH PASSWORD' : 'OU AVEC MOT DE PASSE',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.grey.shade500,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ),
+                        Expanded(child: Divider(color: AppTheme.borderColor(isDark))),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  // Message d'erreur
+                  if (_errorMessage != null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      margin: const EdgeInsets.only(bottom: 14),
+                      decoration: BoxDecoration(
+                        color: AppTheme.accentRed.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppTheme.accentRed.withValues(alpha: 0.3)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.error_outline_rounded, color: AppTheme.accentRed, size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _errorMessage!,
+                              style: const TextStyle(color: AppTheme.accentRed, fontSize: 12, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+
+                  // 2. Déverrouillage alternatif par Mot de passe
+                  TextField(
+                    controller: _passwordController,
+                    obscureText: _obscurePassword,
+                    decoration: InputDecoration(
+                      labelText: isEn ? 'Account Password' : 'Mot de passe du compte',
+                      prefixIcon: const Icon(Icons.lock_outline_rounded),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                          size: 20,
+                        ),
+                        onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                      ),
+                    ),
+                    onSubmitted: (_) => _unlockWithPassword(),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 12),
+
+                  ShieldButton(
+                    onPressed: _isLoadingPassword ? null : _unlockWithPassword,
+                    isLoading: _isLoadingPassword,
+                    loadingLabel: isEn ? 'Unlocking session...' : 'Déverrouillage...',
+                    icon: const Icon(Icons.lock_open_rounded, size: 18),
+                    label: isEn ? 'Unlock with Password' : 'Déverrouiller avec le mot de passe',
+                    fullWidth: true,
+                    size: ShieldButtonSize.medium,
+                    variant: _isBiometricsAvailable ? ShieldButtonVariant.secondary : ShieldButtonVariant.primary,
+                  ),
+                  const SizedBox(height: 10),
+
+                  // 3. Option Mot de passe oublié ?
+                  Center(
+                    child: ShieldButton.ghost(
+                      onPressed: _openForgotPasswordSheet,
+                      icon: const Icon(Icons.help_outline_rounded, size: 16),
+                      label: isEn ? 'Forgot password?' : 'Mot de passe oublié ?',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+
+                  // 4. Déconnexion / Changer de compte
+                  Center(
+                    child: ShieldButton.ghost(
+                      onPressed: _handleLogout,
+                      label: isEn ? 'Sign in with another account' : 'Se déconnecter / Changer de compte',
+                    ),
+                  ),
                 ],
-
-                // 2. Déverrouillage alternatif par Mot de passe
-                TextField(
-                  controller: _passwordController,
-                  obscureText: _obscurePassword,
-                  decoration: InputDecoration(
-                    labelText: isEn ? 'Account Password' : 'Mot de passe du compte',
-                    prefixIcon: const Icon(Icons.lock_outline_rounded),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                        size: 20,
-                      ),
-                      onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                    ),
-                  ),
-                  onSubmitted: (_) => _unlockWithPassword(),
-                ),
-                const SizedBox(height: 14),
-
-                ElevatedButton.icon(
-                  onPressed: _isLoadingPassword ? null : _unlockWithPassword,
-                  icon: _isLoadingPassword
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                        )
-                      : const Icon(Icons.lock_open_rounded, size: 18),
-                  label: Text(
-                    isEn ? 'Unlock with Password' : 'Déverrouiller avec le mot de passe',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 50),
-                    backgroundColor: _isBiometricsAvailable
-                        ? (isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9))
-                        : AppTheme.primaryColor,
-                    foregroundColor: _isBiometricsAvailable
-                        ? (isDark ? Colors.white : Colors.black87)
-                        : Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    elevation: 0,
-                  ),
-                ),
-                const SizedBox(height: 10),
-
-                // 3. Option Mot de passe oublié ?
-                Center(
-                  child: TextButton.icon(
-                    onPressed: _openForgotPasswordSheet,
-                    icon: const Icon(Icons.help_outline_rounded, size: 16),
-                    label: Text(
-                      isEn ? 'Forgot password?' : 'Mot de passe oublié ?',
-                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // 4. Déconnexion / Changer de compte
-                Center(
-                  child: TextButton(
-                    onPressed: _handleLogout,
-                    child: Text(
-                      isEn ? 'Sign in with another account' : 'Se déconnecter / Changer de compte',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isDark ? Colors.white54 : Colors.black54,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 }

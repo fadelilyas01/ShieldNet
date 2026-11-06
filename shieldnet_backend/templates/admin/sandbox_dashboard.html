@@ -247,6 +247,12 @@ function fillExamplePhone(num) {
   runSandboxAudit();
 }
 
+function copyTextToClipboard(text, btn) {
+  if (typeof copyToClipboard === 'function') {
+    copyToClipboard(text, btn);
+  }
+}
+
 function runSandboxAudit() {
   const phone = document.getElementById('sandbox-phone-input').value.trim();
   if (!phone) {
@@ -254,6 +260,12 @@ function runSandboxAudit() {
     return;
   }
   currentTestedPhone = phone;
+
+  const runBtn = document.querySelector('.sandbox-search-row .ops-btn-primary');
+  if (runBtn) {
+    runBtn.disabled = true;
+    runBtn.style.opacity = '0.6';
+  }
 
   fetch(`/admin/operations/sandbox/check/?phone_number=${encodeURIComponent(phone)}`)
   .then(r => r.json())
@@ -399,6 +411,14 @@ function runSandboxAudit() {
   })
   .catch(() => {
     showSocToast('Erreur lors du calcul dans le simulateur.', 'error');
+  })
+  .finally(() => {
+    const runBtn = document.querySelector('.sandbox-search-row .ops-btn-primary');
+    if (runBtn) {
+      runBtn.disabled = false;
+      runBtn.style.opacity = '1';
+    }
+    if (window.lucide) { lucide.createIcons(); }
   });
 }
 

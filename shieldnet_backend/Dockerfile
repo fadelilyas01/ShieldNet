@@ -1,5 +1,6 @@
 # ==============================================================================
 # Multi-Stage Hardened Production Dockerfile (DevSecOps Zero-Vulnerability Standard)
+# Compatible Railway.app, Supabase PostgreSQL, Kubernetes & Docker Compose
 # ==============================================================================
 
 # Étape 1 : Builder (compilation des dépendances)
@@ -16,7 +17,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir --prefix=/install -r requirements.txt gunicorn psycopg2-binary
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 # Étape 2 : Runtime final minimal et durci
 FROM python:3.11-slim AS runtime
@@ -39,19 +40,22 @@ COPY --from=builder /install /install
 # Copie du code applicatif
 COPY . /app/
 
-# Collecte des fichiers statiques
-RUN python manage.py collectstatic --noinput || true
+# Rendre le script d'entrée exécutable
+RUN chmod +x /app/docker-entrypoint.sh
 
-# Utilisateur non-privilégié dédié (UID/GID 10001) - Standard DevSecOps
+# Création de l'utilisateur non-privilégié dédié (UID/GID 10001) - Standard DevSecOps
 RUN groupadd -g 10001 appgroup && \
     useradd -u 10001 -g appgroup -s /sbin/nologin -d /app appuser && \
+    mkdir -p /app/staticfiles && \
     chown -R appuser:appgroup /app
 
 USER 10001:10001
 
+# Le port d'écoute est défini dynamiquement par Railway via la variable $PORT (défaut 8000)
 EXPOSE 8000
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD curl -f http://localhost:8000/api/v1/health/live/ || exit 1
+# Sonde de santé applicative conforme LivenessProbe
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD curl -f http://localhost:${PORT:-8000}/health/live/ || exit 1
 
-CMD ["gunicorn", "shieldnet_backend.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "4", "--threads", "2"]
+ENTRYPOINT ["/app/docker-entrypoint.sh"]

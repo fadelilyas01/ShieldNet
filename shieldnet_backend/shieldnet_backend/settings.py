@@ -126,10 +126,49 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'shieldnet_backend.wsgi.application'
 
-# Architecture Haute Disponibilité (HA) & Clustering PostgreSQL
+# Architecture Haute Disponibilité (HA), Supabase & Clustering PostgreSQL
 db_conn_max_age = int(os.environ.get('DB_CONN_MAX_AGE', '300' if IS_PRODUCTION else '0'))
+database_url = os.environ.get('DATABASE_URL', '').strip()
 
-if os.environ.get('POSTGRES_DB'):
+if database_url and not IS_TESTING:
+    import dj_database_url
+
+    # Compatibilité Supabase Supavisor / PgBouncer :
+    # Le port 6543 correspond au Transaction Pooler (requiert CONN_MAX_AGE=0 pour éviter les désynchronisations de session)
+    is_transaction_pooler = ':6543' in database_url
+    effective_conn_max_age = 0 if is_transaction_pooler else db_conn_max_age
+
+    default_db_config = dj_database_url.parse(
+        database_url,
+        conn_max_age=effective_conn_max_age,
+        conn_health_checks=True,
+        ssl_require=True,
+    )
+
+    # Durcissement SSL obligatoire pour Supabase et PostgreSQL managé (CWE-319)
+    default_db_config.setdefault('OPTIONS', {})
+    if 'sslmode' not in default_db_config['OPTIONS']:
+        default_db_config['OPTIONS']['sslmode'] = 'require'
+
+    DATABASES = {
+        'default': default_db_config,
+    }
+
+    # Support du replica en lecture si configuré (DATABASE_REPLICA_URL)
+    replica_url = os.environ.get('DATABASE_REPLICA_URL', '').strip()
+    if replica_url:
+        replica_db_config = dj_database_url.parse(
+            replica_url,
+            conn_max_age=effective_conn_max_age,
+            conn_health_checks=True,
+            ssl_require=True,
+        )
+        replica_db_config.setdefault('OPTIONS', {})
+        if 'sslmode' not in replica_db_config['OPTIONS']:
+            replica_db_config['OPTIONS']['sslmode'] = 'require'
+        DATABASES['replica'] = replica_db_config
+
+elif os.environ.get('POSTGRES_DB') and not IS_TESTING:
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',
@@ -144,7 +183,7 @@ if os.environ.get('POSTGRES_DB'):
     }
     # Configuration du nœud réplique en lecture si présent dans le cluster (Read Replica)
     replica_host = os.environ.get('POSTGRES_REPLICA_HOST', '').strip()
-    if replica_host and not IS_TESTING:
+    if replica_host:
         DATABASES['replica'] = {
             'ENGINE': 'django.db.backends.postgresql',
             'NAME': os.environ.get('POSTGRES_DB', 'shieldnet_db'),
@@ -320,7 +359,7 @@ class APIVersionHeaderMiddleware:
         if not response.has_header('Content-Security-Policy'):
             response['Content-Security-Policy'] = (
                 "default-src 'self'; "
-                "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; "
                 "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
                 "font-src 'self' https://fonts.gstatic.com data:; "
                 "img-src 'self' data: https:; "

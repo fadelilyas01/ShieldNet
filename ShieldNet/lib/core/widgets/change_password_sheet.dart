@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/auth_provider.dart';
 import '../theme/app_theme.dart';
+import '../utils/safe_state.dart';
+import 'shield_button.dart';
 
 /// Feuille modale haut niveau pour la modification sécurisée du mot de passe (NIST SP 800-63B)
 /// Intègre un calculateur d'entropie en temps réel et un retour visuel multi-critères.
@@ -24,7 +26,7 @@ class ChangePasswordSheet extends ConsumerStatefulWidget {
   ConsumerState<ChangePasswordSheet> createState() => _ChangePasswordSheetState();
 }
 
-class _ChangePasswordSheetState extends ConsumerState<ChangePasswordSheet> {
+class _ChangePasswordSheetState extends ConsumerState<ChangePasswordSheet> with SafeState<ChangePasswordSheet> {
   final _currentPasswordController = TextEditingController();
   final _newPasswordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
@@ -512,34 +514,14 @@ class _ChangePasswordSheetState extends ConsumerState<ChangePasswordSheet> {
               const SizedBox(height: 24),
 
               // Bouton d'action principal
-              SizedBox(
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: _loading || _success ? null : _submitChange,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primaryColor,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    elevation: 0,
-                  ),
-                  child: _loading
-                      ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.2),
-                        )
-                      : Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.shield_rounded, size: 20),
-                            const SizedBox(width: 8),
-                            Text(
-                              isEn ? 'Confirm and Protect Account' : 'Confirmer et Sécuriser le Compte',
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                            ),
-                          ],
-                        ),
-                ),
+              ShieldButton.primary(
+                onPressed: _loading || _success ? null : _submitChange,
+                isLoading: _loading,
+                loadingLabel: isEn ? 'Securing account...' : 'Sécurisation du compte...',
+                icon: const Icon(Icons.shield_rounded, size: 20),
+                label: isEn ? 'Confirm and Protect Account' : 'Confirmer et Sécuriser le Compte',
+                fullWidth: true,
+                size: ShieldButtonSize.large,
               ),
               const SizedBox(height: 10),
 

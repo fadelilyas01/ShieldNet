@@ -1,0 +1,53 @@
+# ==============================================================================
+# Multi-Stage Hardened Production Dockerfile (Repository Root Build)
+# Compatible Railway.app + Supabase PostgreSQL
+# ==============================================================================
+
+# Étape 1 : Builder
+FROM python:3.11-slim AS builder
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /build
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY shieldnet_backend/requirements.txt .
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+# Étape 2 : Runtime final minimal et durci
+FROM python:3.11-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/install/bin:$PATH" \
+    PYTHONPATH="/install/lib/python3.11/site-packages:$PYTHONPATH"
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libpq5 \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /install /install
+COPY shieldnet_backend/ /app/
+
+RUN chmod +x /app/docker-entrypoint.sh && \
+    groupadd -g 10001 appgroup && \
+    useradd -u 10001 -g appgroup -s /sbin/nologin -d /app appuser && \
+    mkdir -p /app/staticfiles && \
+    chown -R appuser:appgroup /app
+
+USER 10001:10001
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD curl -f http://localhost:${PORT:-8000}/health/live/ || exit 1
+
+ENTRYPOINT ["/app/docker-entrypoint.sh"]

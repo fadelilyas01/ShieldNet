@@ -3,6 +3,7 @@ from django.urls import path, include
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from shield_api.public_views import help_center_view, app_launch_view
+from shield_api.views import HealthCheckView, HealthLiveView, HealthReadyView
 
 from shield_api.admin_views import (
     sandbox_check_view,
@@ -29,6 +30,11 @@ urlpatterns = [
     path('admin/operations/triage/action/', triage_action_view, name='admin-triage-action'),
     path('admin/operations/telemetry/live/', telemetry_live_view, name='admin-telemetry-live'),
     path('admin/operations/report/executive/', executive_report_view, name='admin-report-executive'),
+
+    # Sondes de Santé Système (Root Liveness & Readiness Probes pour Kubernetes & Load Balancers)
+    path('health/', HealthCheckView.as_view(), name='root-health-check'),
+    path('health/live/', HealthLiveView.as_view(), name='root-health-live'),
+    path('health/ready/', HealthReadyView.as_view(), name='root-health-ready'),
 
     # Centre d'Aide & FAQ Public (Web & Mobile)
     path('', help_center_view, name='home'),

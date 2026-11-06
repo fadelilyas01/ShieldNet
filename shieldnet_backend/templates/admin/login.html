@@ -212,11 +212,15 @@
     border: none;
     cursor: pointer;
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-    transition: background 0.15s ease;
+    transition: background 0.15s ease, transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .submit-row input[type="submit"]:hover {
     background: var(--btn-hover) !important;
+  }
+
+  .submit-row input[type="submit"]:active {
+    transform: scale(0.98);
   }
 
   .errornote {
@@ -251,8 +255,10 @@
       <span>Retour au site</span>
     </a>
 
-    <button type="button" class="theme-btn" onclick="toggleTheme()" title="Changer le thème">
-      <span id="theme-icon">☀️</span>
+    <button type="button" class="theme-btn" onclick="toggleTheme()" title="Changer le thème" aria-label="Changer le thème">
+      <span id="theme-icon" style="display:inline-flex;align-items:center;">
+        <i data-lucide="sun" style="width:14px;height:14px;"></i>
+      </span>
       <span id="theme-label">Mode Clair</span>
     </button>
   </div>
@@ -334,8 +340,11 @@
     const icon = document.getElementById('theme-icon');
     const label = document.getElementById('theme-label');
     if (icon && label) {
-      icon.textContent = isLight ? '🌙' : '☀️';
+      icon.innerHTML = isLight
+        ? '<i data-lucide="moon" style="width:14px;height:14px;"></i>'
+        : '<i data-lucide="sun" style="width:14px;height:14px;"></i>';
       label.textContent = isLight ? 'Mode Sombre' : 'Mode Clair';
+      if (window.lucide) { lucide.createIcons(); }
     }
   }
 

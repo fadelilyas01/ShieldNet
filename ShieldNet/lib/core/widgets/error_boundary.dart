@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'shield_button.dart';
 
 /// Composant de repli élégant et rassurant en cas d'erreur de rendu UI (Anti-Crash).
 /// Éradique tout écran rouge Flutter en production et respecte le standard Senior UI/UX.
@@ -73,18 +74,10 @@ class ShieldNetErrorBoundary extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 24),
-                    FilledButton.icon(
+                    ShieldButton.primary(
                       onPressed: onRetry ?? () {},
                       icon: const Icon(Icons.refresh_rounded, size: 18),
-                      label: const Text('Recharger l\'écran'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
+                      label: 'Recharger l\'écran',
                     ),
                   ],
                 ),

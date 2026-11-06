@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import 'shield_button.dart';
 
 /// Widget universel d'état vide / ressource introuvable pour ShieldNet
 class EmptyStateWidget extends StatelessWidget {
@@ -73,18 +74,10 @@ class EmptyStateWidget extends StatelessWidget {
             ],
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 24),
-              ElevatedButton.icon(
+              ShieldButton.primary(
                 onPressed: onAction,
                 icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: Text(actionLabel!),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primaryColor,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
+                label: actionLabel!,
               ),
             ],
           ],
