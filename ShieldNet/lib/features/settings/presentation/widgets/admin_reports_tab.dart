@@ -79,21 +79,22 @@ class AdminReportsTab extends StatelessWidget {
                 style: const TextStyle(fontSize: 11, color: Colors.grey),
               ),
               const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 6,
+                runSpacing: 4,
                 children: [
                   TextButton.icon(
                     icon: const Icon(Icons.check_circle_outline, size: 16, color: AppTheme.accentGreen),
                     label: Text(isEn ? 'Approve' : 'Autoriser', style: const TextStyle(color: AppTheme.accentGreen, fontSize: 12)),
                     onPressed: () => onModerate(phoneHash, 'whitelist'),
                   ),
-                  const SizedBox(width: 8),
                   TextButton.icon(
                     icon: const Icon(Icons.block, size: 16, color: AppTheme.accentRed),
                     label: Text(isEn ? 'Block' : 'Bloquer', style: const TextStyle(color: AppTheme.accentRed, fontSize: 12)),
                     onPressed: () => onModerate(phoneHash, 'block'),
                   ),
-                  const SizedBox(width: 8),
                   IconButton(
                     icon: const Icon(Icons.delete_outline, size: 18, color: Colors.grey),
                     tooltip: isEn ? 'Delete this report' : 'Supprimer ce signalement',

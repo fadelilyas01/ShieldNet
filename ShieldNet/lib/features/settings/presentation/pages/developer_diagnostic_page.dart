@@ -344,14 +344,19 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      isEn ? 'Check Protection Status' : 'Vérifier la protection',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.textPrimary(isDark),
+                    Expanded(
+                      child: Text(
+                        isEn ? 'Check Protection Status' : 'Vérifier la protection',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.textPrimary(isDark),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    const SizedBox(width: 8),
                     ElevatedButton.icon(
                       onPressed: _isTestingBridge ? null : () => _runBridgeDiagnostic(silent: false),
                       style: ElevatedButton.styleFrom(
@@ -608,14 +613,18 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
                             : AppTheme.accentRed,
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        _apiTestResult!,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: (_apiTestResult!.startsWith('Connecté') || _apiTestResult!.startsWith('Connected'))
-                              ? AppTheme.accentGreen
-                              : AppTheme.accentRed,
+                      Expanded(
+                        child: Text(
+                          _apiTestResult!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: (_apiTestResult!.startsWith('Connecté') || _apiTestResult!.startsWith('Connected'))
+                                ? AppTheme.accentGreen
+                                : AppTheme.accentRed,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
