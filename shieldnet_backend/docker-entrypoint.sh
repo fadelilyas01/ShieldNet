@@ -7,24 +7,53 @@ set -e
 
 echo "=== ShieldNet Telecom Security Suite ==="
 echo "Environnement : ${DJANGO_ENV:-production}"
-echo "Port d'écoute : ${PORT:-8000}"
+echo "Port d'ecoute : ${PORT:-8000}"
 
-# 1. Application automatique des migrations de base de données (PostgreSQL / Supabase)
-if [ "${SKIP_MIGRATIONS}" != "true" ]; then
-  echo "Application des migrations de base de données..."
-  python manage.py migrate --noinput || {
-    echo "ERREUR : Échec des migrations de base de données !"
-    exit 1
-  }
-  echo "Migrations appliquées avec succès."
+# Eviter l'auto-recursion si Railway passe le chemin du script en argument
+if [ "$1" = "/app/docker-entrypoint.sh" ] || [ "$1" = "docker-entrypoint.sh" ]; then
+  shift
 fi
 
-# 2. Collecte des assets statiques de l'administration et des pages publiques
+# 1. Collecte des assets statiques de l'administration et des pages publiques (WhiteNoise)
 if [ "${SKIP_COLLECTSTATIC}" != "true" ]; then
-  echo "Collecte des fichiers statiques..."
-  python manage.py collectstatic --noinput --clear || true
+  echo "Collecte des fichiers statiques avec WhiteNoise..."
+  python manage.py collectstatic --noinput || true
 fi
 
-# 3. Lancement du serveur d'application Gunicorn durci
-echo "Démarrage de Gunicorn..."
-exec gunicorn -c gunicorn.conf.py shieldnet_backend.wsgi:application
+# 2. Application automatique des migrations de base de donnees (PostgreSQL / Supabase)
+if [ "${SKIP_MIGRATIONS}" != "true" ]; then
+  echo "Application des migrations de base de donnees..."
+  MIGRATION_SUCCESS=0
+  for attempt in 1 2 3; do
+    echo "Tentative de migration $attempt / 3..."
+    if python manage.py migrate --noinput; then
+      MIGRATION_SUCCESS=1
+      echo "Migrations appliquees avec succes."
+      break
+    fi
+    echo "Echec tentative $attempt. Nouvelle tentative dans 2 secondes..."
+    sleep 2
+  done
+
+  if [ $MIGRATION_SUCCESS -eq 0 ]; then
+    echo "=================================================================="
+    echo "AVERTISSEMENT : Echec de l'application des migrations."
+    echo "Verifiez la variable DATABASE_URL dans Railway :"
+    echo " - Supabase Transaction Pooler : port 6543 (IPv4)"
+    echo " - Utilisateur requis sur le pooler : postgres.[PROJECT-REF]"
+    echo " - Mot de passe sans caracteres speciaux non encodes"
+    echo "=================================================================="
+    if [ "${STRICT_MIGRATIONS}" = "true" ]; then
+      exit 1
+    fi
+  fi
+fi
+
+# 3. Lancement de Gunicorn ou de la commande passee en parametre
+if [ $# -gt 0 ]; then
+  echo "Execution de la commande : $@"
+  exec "$@"
+else
+  echo "Demarrage de Gunicorn..."
+  exec gunicorn -c gunicorn.conf.py shieldnet_backend.wsgi:application
+fi
