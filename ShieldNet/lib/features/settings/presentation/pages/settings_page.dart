@@ -8,10 +8,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../widgets/auth_bottom_sheet.dart';
 import '../../../../core/widgets/change_password_sheet.dart';
 import 'admin_console_page.dart';
-import 'developer_diagnostic_page.dart';
 import 'emergency_whitelist_page.dart';
-import 'observability_page.dart';
-import '../../../sms_inspector/presentation/pages/sms_inspector_page.dart';
 import '../../../../core/services/offline_sync_service.dart';
 import '../../../../core/services/regional_compliance_service.dart';
 import '../widgets/region_selection_sheet.dart';
@@ -21,9 +18,11 @@ import '../../../../core/services/biometric_service.dart';
 import 'legal_compliance_page.dart';
 import 'security_settings_page.dart';
 import 'preferences_page.dart';
+import 'system_tools_page.dart';
 import '../../../call_filtering/presentation/controllers/blacklist_controller.dart';
 
-/// Page d'accueil épurée et professionnelle des Paramètres (Architecture Hub)
+/// Page d'accueil épurée, aérée et professionnelle des Paramètres
+/// Architecture 4 piliers inspirée d'Apple HIG et Linear (zéro encombrement).
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
 
@@ -33,21 +32,7 @@ class SettingsPage extends ConsumerStatefulWidget {
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
   bool _isSyncing = false;
-  bool _biometricEnabled = false;
   final BiometricService _biometricService = BiometricService();
-
-  @override
-  void initState() {
-    super.initState();
-    _checkBiometrics();
-  }
-
-  Future<void> _checkBiometrics() async {
-    final enabled = await _biometricService.isBiometricEnabled();
-    if (mounted) {
-      setState(() => _biometricEnabled = enabled);
-    }
-  }
 
   Future<void> _flushOfflineQueue() async {
     setState(() => _isSyncing = true);
@@ -80,7 +65,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         final isEn = ref.read(localeProvider).languageCode == 'en';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(isEn ? 'Error flushing offline queue: $e' : 'Erreur vidage file hors-ligne : $e'),
+            content: Text(isEn ? 'Sync error: $e' : 'Erreur synchronisation : $e'),
             backgroundColor: AppTheme.accentRed,
           ),
         );
@@ -107,8 +92,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               : 'Protection à jour : $count nouveau(x) numéro(s) synchronisé(s).';
         } else {
           msg = isEn
-              ? 'Protection up to date: your shields already have the latest rules.'
-              : 'Protection à jour : vos règles de filtrage sont déjà au niveau le plus récent.';
+              ? 'Protection up to date: your shields have the latest telecom rules.'
+              : 'Protection à jour : vos règles de filtrage sont au niveau le plus récent.';
         }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -131,6 +116,68 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     }
   }
 
+  void _showAboutDialog(BuildContext context, bool isEn) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.cardBg(isDark),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: AppTheme.borderColor(isDark)),
+        ),
+        title: Row(
+          children: [
+            const ShieldNetLogo(size: 28),
+            const SizedBox(width: 12),
+            Text(
+              'ShieldNet',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 18,
+                color: AppTheme.textPrimary(isDark),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              isEn ? 'Telecom & Call Security Suite' : 'Suite de Cybersécurité Télécom',
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+                color: AppTheme.primaryLightColor,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              isEn
+                  ? 'Version 1.0.0 (Production Build)\nEngine: On-Device Bloom Filter (< 2ms)\nStrict Zero-Knowledge Contact Privacy\nCompliant with Quebec Law 25 & PIPEDA.'
+                  : 'Version 1.0.0 (Version Production)\nMoteur : Filtre de Bloom local (< 2ms)\nConfidentialité stricte Zéro-Contact\nConforme Loi 25 (Québec) et LPRPDE.',
+              style: TextStyle(
+                fontSize: 12,
+                color: AppTheme.textSecondary(isDark),
+                height: 1.4,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              isEn ? 'Close' : 'Fermer',
+              style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primaryLightColor),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -143,47 +190,183 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n?.settingsTitle ?? 'Paramètres', style: const TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(
+          l10n?.settingsTitle ?? (isEn ? 'Settings' : 'Paramètres'),
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.only(left: 16, right: 16, top: 8, bottom: 110),
         children: [
-          // 1. Profil utilisateur et état d'authentification
-          _buildUserAccountCard(user, cardBg, borderColor, isDark, l10n),
-          const SizedBox(height: 14),
+          // 1. Profil utilisateur ou invite d'authentification
+          _buildUserAccountCard(user, cardBg, borderColor, isDark, isEn, l10n),
+          const SizedBox(height: 20),
 
-          // 2. Hub Principal : Sécurité & Posture Bouclier (Interactif -> SecuritySettingsPage)
-          _buildSecurityPostureBanner(isDark, borderColor, isEn, user),
-          const SizedBox(height: 18),
-
-          // 3. Hub Préférences de l'application
-          _buildSectionHeader(l10n?.sectionPreferences ?? (isEn ? 'PREFERENCES' : 'PRÉFÉRENCES')),
+          // 2. Pilier 1 : SÉCURITÉ & BOUCLIER
+          _buildSectionHeader(isEn ? 'SECURITY & PROTECTION' : 'SÉCURITÉ & BOUCLIER'),
           _buildCard(
             cardBg: cardBg,
             borderColor: borderColor,
             children: [
+              // Niveau de protection & Règles
               ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 leading: Container(
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: AppTheme.primaryColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
+                    color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.tune_rounded, color: AppTheme.primaryColor, size: 26),
+                  child: const Icon(Icons.security_rounded, color: AppTheme.primaryLightColor, size: 22),
                 ),
                 title: Text(
-                  isEn ? 'App Preferences' : 'Préférences de l\'application',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                ),
-                subtitle: Padding(
-                  padding: const EdgeInsets.only(top: 4.0),
-                  child: Text(
-                    isEn
-                        ? 'Display theme, language, simplified interface for seniors'
-                        : 'Thème d\'affichage, langue, mode interface simplifiée',
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  isEn ? 'Protection Level & Shield Rules' : 'Niveau de protection & Bouclier',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: AppTheme.textPrimary(isDark),
                   ),
+                ),
+                subtitle: Text(
+                  isEn
+                      ? 'Strict mode, night schedule and biometric authentication'
+                      : 'Mode strict, fenêtre de nuit et authentification biométrique',
+                  style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
+                ),
+                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const SecuritySettingsPage()),
+                  );
+                },
+              ),
+              Divider(height: 1, indent: 56, color: borderColor),
+
+              // Contacts d'urgence & Famille
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.health_and_safety_rounded, color: AppTheme.accentGreen, size: 22),
+                ),
+                title: Text(
+                  isEn ? 'Emergency & Priority Contacts' : 'Contacts d\'Urgence & Famille',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: AppTheme.textPrimary(isDark),
+                  ),
+                ),
+                subtitle: Text(
+                  isEn
+                      ? '911, 811 and trusted contacts are never filtered'
+                      : 'Le 911, le 811 et vos proches prioritaires ne sont jamais filtrés',
+                  style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
+                ),
+                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const EmergencyWhitelistPage()),
+                  );
+                },
+              ),
+              Divider(height: 1, indent: 56, color: borderColor),
+
+              // Région & Juridiction
+              Consumer(
+                builder: (context, ref, _) {
+                  final regionalState = ref.watch(regionalComplianceProvider);
+                  final countryName = regionalState.getLocalizedCountryName(currentLocale.languageCode);
+                  final provinceName = regionalState.getLocalizedProvinceName(currentLocale.languageCode);
+
+                  return ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    leading: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.2 : 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(regionalState.countryFlag, style: const TextStyle(fontSize: 18)),
+                    ),
+                    title: Text(
+                      isEn ? 'Regional Protection & Law' : 'Région & Juridiction',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        color: AppTheme.textPrimary(isDark),
+                      ),
+                    ),
+                    subtitle: Text(
+                      '$countryName • $provinceName',
+                      style: const TextStyle(fontSize: 12, color: AppTheme.accentGreen, fontWeight: FontWeight.w600),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.2 : 0.1),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            regionalState.provinceOrState,
+                            style: const TextStyle(
+                              color: AppTheme.primaryLightColor,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                      ],
+                    ),
+                    onTap: () => RegionSelectionSheet.show(context),
+                  );
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+
+          // 3. Pilier 2 : EXPÉRIENCE & CONFIDENTIALITÉ
+          _buildSectionHeader(isEn ? 'EXPERIENCE & PRIVACY' : 'EXPÉRIENCE & CONFIDENTIALITÉ'),
+          _buildCard(
+            cardBg: cardBg,
+            borderColor: borderColor,
+            children: [
+              // Affichage & Préférences
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.palette_rounded, color: AppTheme.primaryLightColor, size: 22),
+                ),
+                title: Text(
+                  isEn ? 'Display & Preferences' : 'Affichage & Préférences',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: AppTheme.textPrimary(isDark),
+                  ),
+                ),
+                subtitle: Text(
+                  isEn
+                      ? 'Dark/Light theme, language and senior mode'
+                      : 'Thème Sombre/Clair, langue et mode aînés',
+                  style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
                 ),
                 trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
                 onTap: () {
@@ -193,129 +376,109 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   );
                 },
               ),
-            ],
-          ),
-          const SizedBox(height: 18),
+              Divider(height: 1, indent: 56, color: borderColor),
 
-          // 4. Région & Confidentialité
-          _buildSectionHeader(l10n?.sectionJurisdiction ?? (isEn ? 'REGION & PRIVACY' : 'RÉGION & CONFIDENTIALITÉ')),
-          _buildCard(
-            cardBg: cardBg,
-            borderColor: borderColor,
-            children: [
-              Consumer(
-                builder: (context, ref, _) {
-                  final regionalState = ref.watch(regionalComplianceProvider);
-                  final countryName = regionalState.getLocalizedCountryName(currentLocale.languageCode);
-                  final provinceName = regionalState.getLocalizedProvinceName(currentLocale.languageCode);
-
-                  return Column(
-                    children: [
-                      ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.12),
-                          child: Text(regionalState.countryFlag, style: const TextStyle(fontSize: 18)),
-                        ),
-                        title: Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                '$countryName • $provinceName',
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: AppTheme.primaryColor.withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                regionalState.provinceOrState,
-                                style: const TextStyle(
-                                  color: AppTheme.primaryColor,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 10,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        subtitle: Text(
-                          isEn
-                              ? 'Local area codes and emergency numbers protected'
-                              : 'Indicatifs locaux et numéros d\'urgence protégés',
-                          style: const TextStyle(fontSize: 12, color: AppTheme.accentGreen, fontWeight: FontWeight.w600),
-                        ),
-                        trailing: ElevatedButton(
-                          onPressed: () => RegionSelectionSheet.show(context),
-                          style: ElevatedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            backgroundColor: AppTheme.primaryColor,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
-                          child: Text(isEn ? 'Change' : 'Modifier', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                        ),
-                      ),
-                      const Divider(height: 1, indent: 56),
-                      ListTile(
-                        leading: const Icon(Icons.verified_user_rounded, color: AppTheme.accentGreen, size: 24),
-                        title: Text(
-                          isEn ? 'Privacy & Data Protection' : 'Respect de votre vie privée',
-                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                        ),
-                        subtitle: Text(
-                          isEn
-                              ? 'No address book uploaded. Numbers remain 100% private'
-                              : 'Aucun partage de vos contacts. Vos numéros restent 100% confidentiels',
-                          style: const TextStyle(fontSize: 12, color: Colors.grey),
-                        ),
-                        trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const LegalCompliancePage()),
-                          );
-                        },
-                      ),
-                    ],
+              // Vie privée & Confidentialité
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.verified_user_rounded, color: AppTheme.accentGreen, size: 22),
+                ),
+                title: Text(
+                  isEn ? 'Contact Privacy & Rights' : 'Confidentialité & Vie Privée',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: AppTheme.textPrimary(isDark),
+                  ),
+                ),
+                subtitle: Text(
+                  isEn
+                      ? 'Your address book is never uploaded to any server'
+                      : 'Vos contacts ne sont jamais téléversés ni partagés',
+                  style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
+                ),
+                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const LegalCompliancePage()),
                   );
                 },
               ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 20),
 
-          // 5. Mises à jour des protections & Hors-ligne
-          _buildSectionHeader(isEn ? 'PROTECTION UPDATES' : 'MISES À JOUR DES PROTECTIONS'),
+          // 4. Pilier 3 : SYSTÈME & OUTILS AVANCÉS
+          _buildSectionHeader(isEn ? 'SYSTEM & DIAGNOSTICS' : 'SYSTÈME & OUTILS AVANCÉS'),
           _buildCard(
             cardBg: cardBg,
             borderColor: borderColor,
             children: [
+              // Mises à jour des protections
               ListTile(
-                leading: const Icon(Icons.cloud_sync_rounded, color: AppTheme.primaryColor, size: 24),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.cloud_sync_rounded, color: AppTheme.primaryLightColor, size: 22),
+                ),
                 title: Text(
-                  isEn ? 'Protection Status' : 'Protection en continu',
-                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  isEn ? 'Protection Rules Update' : 'Mises à jour des protections',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: AppTheme.textPrimary(isDark),
+                  ),
                 ),
                 subtitle: Text(
-                  isEn ? 'Shields are actively updated against emerging scam campaigns' : 'Filtres de sécurité actualisés contre les arnaques récentes',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  isEn ? 'Tap to sync the latest emerging threats' : 'Touchez pour synchroniser les dernières menaces',
+                  style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
                 ),
                 trailing: _isSyncing
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : TextButton(
-                        onPressed: _isSyncing ? null : () => _syncNow(l10n),
-                        child: Text(
-                          isEn ? 'Update' : 'Actualiser',
-                          style: const TextStyle(color: AppTheme.primaryColor, fontSize: 13, fontWeight: FontWeight.bold),
+                    : Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.18 : 0.1),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppTheme.accentGreen,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              isEn ? 'Active' : 'À jour',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: AppTheme.accentGreen,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
+                onTap: _isSyncing ? null : () => _syncNow(l10n),
               ),
+
+              // File d'attente hors-ligne (conditionnelle si > 0)
               Consumer(
                 builder: (context, ref, _) {
                   final pendingCountAsync = ref.watch(offlineQueueCountProvider);
@@ -324,18 +487,30 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
                   return Column(
                     children: [
-                      const Divider(height: 1, indent: 56),
+                      Divider(height: 1, indent: 56, color: borderColor),
                       ListTile(
-                        leading: const Icon(Icons.cloud_upload_rounded, color: AppTheme.accentOrange, size: 24),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                        leading: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppTheme.accentOrange.withValues(alpha: isDark ? 0.2 : 0.12),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(Icons.cloud_upload_rounded, color: AppTheme.accentOrange, size: 22),
+                        ),
                         title: Text(
-                          isEn ? 'Pending Reports' : 'Signalements en attente',
-                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                          isEn ? 'Pending Offline Reports' : 'Signalements en attente',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                            color: AppTheme.textPrimary(isDark),
+                          ),
                         ),
                         subtitle: Text(
                           isEn
-                              ? '$count report(s) saved offline, ready to send'
+                              ? '$count report(s) ready to send'
                               : '$count signalement(s) prêts à être transmis',
-                          style: const TextStyle(fontSize: 12, color: Colors.grey),
+                          style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
                         ),
                         trailing: ElevatedButton(
                           onPressed: _isSyncing ? null : _flushOfflineQueue,
@@ -353,17 +528,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   );
                 },
               ),
-            ],
-          ),
-          const SizedBox(height: 18),
+              Divider(height: 1, indent: 56, color: borderColor),
 
-          // 6. Boîte à outils de sécurité simplifiée & humaine
-          _buildSectionHeader(isEn ? 'SECURITY TOOLS & DIAGNOSTICS' : 'BOÎTE À OUTILS SÉCURITÉ'),
-          _buildCard(
-            cardBg: cardBg,
-            borderColor: borderColor,
-            children: [
-              // 1. Vérificateur de SMS & Liens Douteux
+              // Outils de diagnostic & Tests (renvoie vers SystemToolsPage)
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 leading: Container(
@@ -371,15 +538,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   decoration: BoxDecoration(
                     color: AppTheme.accentCyan.withValues(alpha: isDark ? 0.2 : 0.12),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: AppTheme.accentCyan.withValues(alpha: isDark ? 0.35 : 0.2),
-                      width: 1,
-                    ),
                   ),
-                  child: const Icon(Icons.mark_email_read_rounded, color: AppTheme.accentCyan, size: 20),
+                  child: const Icon(Icons.build_circle_rounded, color: AppTheme.accentCyan, size: 22),
                 ),
                 title: Text(
-                  isEn ? 'Suspicious SMS & Link Checker' : 'Vérificateur de SMS & Liens Douteux',
+                  isEn ? 'Diagnostics & Technical Tools' : 'Outils & Diagnostics',
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 14,
@@ -388,100 +551,29 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ),
                 subtitle: Text(
                   isEn
-                      ? 'Inspect suspicious messages without sharing your personal data'
-                      : 'Vérifiez un SMS ou un colis suspect sans partager vos messages',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.textSecondary(isDark),
-                  ),
+                      ? 'SMS checker, call simulator and telemetry'
+                      : 'Vérificateur SMS, test du bloqueur et télémétrie',
+                  style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
                 ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                      decoration: BoxDecoration(
-                        color: AppTheme.accentCyan.withValues(alpha: isDark ? 0.18 : 0.1),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        isEn ? 'PRIVATE' : 'PRIVÉ',
-                        style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppTheme.accentCyan),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppTheme.textSecondary(isDark)),
-                  ],
-                ),
+                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
                 onTap: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => const SmsInspectorPage()),
+                    MaterialPageRoute(builder: (_) => const SystemToolsPage()),
                   );
                 },
               ),
-              Divider(height: 1, indent: 56, color: borderColor),
+            ],
+          ),
+          const SizedBox(height: 20),
 
-              // 2. Numéros d'urgence & Contacts prioritaires
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.2 : 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.35 : 0.2),
-                      width: 1,
-                    ),
-                  ),
-                  child: const Icon(Icons.health_and_safety_rounded, color: AppTheme.accentGreen, size: 20),
-                ),
-                title: Text(
-                  isEn ? 'Emergency & Priority Contacts' : 'Contacts d\'Urgence & Famille',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                    color: AppTheme.textPrimary(isDark),
-                  ),
-                ),
-                subtitle: Text(
-                  isEn
-                      ? '911, 811 and medical contacts will always ring normally'
-                      : 'Le 911, le 811 et vos proches prioritaires ne sont jamais filtrés',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.textSecondary(isDark),
-                  ),
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                      decoration: BoxDecoration(
-                        color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.18 : 0.1),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        isEn ? 'ALLOWED' : 'AUTORISÉ',
-                        style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppTheme.accentGreen),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppTheme.textSecondary(isDark)),
-                  ],
-                ),
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const EmergencyWhitelistPage()),
-                  );
-                },
-              ),
-              Divider(height: 1, indent: 56, color: borderColor),
-
-              // 3. Diagnostic de bon fonctionnement
+          // 5. Pilier 4 : ASSISTANCE & INFOS
+          _buildSectionHeader(isEn ? 'SUPPORT & ABOUT' : 'ASSISTANCE'),
+          _buildCard(
+            cardBg: cardBg,
+            borderColor: borderColor,
+            children: [
+              // Centre d'aide & FAQ
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 leading: Container(
@@ -489,15 +581,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   decoration: BoxDecoration(
                     color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.2 : 0.12),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.35 : 0.2),
-                      width: 1,
-                    ),
                   ),
-                  child: const Icon(Icons.shield_rounded, color: AppTheme.primaryLightColor, size: 20),
+                  child: const Icon(Icons.help_outline_rounded, color: AppTheme.primaryLightColor, size: 22),
                 ),
                 title: Text(
-                  isEn ? 'Call Blocker Self-Test' : 'Diagnostic du Bloqueur d\'Appels',
+                  l10n?.helpFaqTitle ?? (isEn ? 'Help Center & FAQ' : 'Centre d\'Aide & FAQ'),
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 14,
@@ -505,58 +593,32 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   ),
                 ),
                 subtitle: Text(
-                  isEn
-                      ? 'Quick check ensuring call protection is running on your phone'
-                      : 'Vérifie que la protection fonctionne parfaitement sur votre appareil',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.textSecondary(isDark),
-                  ),
+                  isEn ? 'Answers to common questions' : 'Questions fréquentes et guides d\'usage',
+                  style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
                 ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                      decoration: BoxDecoration(
-                        color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.18 : 0.1),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        isEn ? 'CHECK' : 'CONTRÔLE',
-                        style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppTheme.primaryLightColor),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppTheme.textSecondary(isDark)),
-                  ],
-                ),
+                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
                 onTap: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => const DeveloperDiagnosticPage()),
+                    MaterialPageRoute(builder: (_) => const HelpFaqPage()),
                   );
                 },
               ),
               Divider(height: 1, indent: 56, color: borderColor),
 
-              // 4. Rapport d'activité & Efficacité
+              // À propos de ShieldNet
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF8B5CF6).withValues(alpha: isDark ? 0.2 : 0.12),
+                    color: Colors.grey.withValues(alpha: isDark ? 0.2 : 0.12),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: const Color(0xFF8B5CF6).withValues(alpha: isDark ? 0.35 : 0.2),
-                      width: 1,
-                    ),
                   ),
-                  child: const Icon(Icons.insights_rounded, color: Color(0xFFA78BFA), size: 20),
+                  child: const Icon(Icons.info_outline_rounded, color: Colors.grey, size: 22),
                 ),
                 title: Text(
-                  isEn ? 'Protection Activity & Impact' : 'Rapport d\'Activité & Efficacité',
+                  isEn ? 'About ShieldNet' : 'À propos de ShieldNet',
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 14,
@@ -564,63 +626,57 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   ),
                 ),
                 subtitle: Text(
-                  isEn
-                      ? 'Overview of prevented spam calls and overall protection state'
-                      : 'Consultez les menaces neutralisées et l\'état de votre sécurité',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.textSecondary(isDark),
-                  ),
+                  isEn ? 'Version 1.0.0 • Telecom Security' : 'Version 1.0.0 • Sécurité Télécom',
+                  style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
                 ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF8B5CF6).withValues(alpha: isDark ? 0.18 : 0.1),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        isEn ? 'REPORT' : 'BILAN',
-                        style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFFA78BFA)),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppTheme.textSecondary(isDark)),
-                  ],
-                ),
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const ObservabilityPage()),
-                  );
-                },
+                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                onTap: () => _showAboutDialog(context, isEn),
               ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 20),
 
-          // 7. Espace modération pour les comptes administrateurs
+          // 6. Section Conditionnelle : ADMINISTRATION
           if (user != null && user.canModerate) ...[
-            _buildSectionHeader(user.isSuperAdmin ? (l10n?.sectionAdmin ?? 'ADMINISTRATION') : (l10n?.sectionModeration ?? 'GESTION & MODÉRATION')),
+            _buildSectionHeader(
+              user.isSuperAdmin
+                  ? (l10n?.sectionAdmin ?? (isEn ? 'ADMINISTRATION' : 'ADMINISTRATION'))
+                  : (l10n?.sectionModeration ?? (isEn ? 'MODERATION' : 'MODÉRATION')),
+            ),
             _buildCard(
               cardBg: cardBg,
               borderColor: borderColor,
               children: [
                 ListTile(
-                  leading: Icon(
-                    user.isSuperAdmin ? Icons.admin_panel_settings : Icons.verified_user_rounded,
-                    color: user.isSuperAdmin ? AppTheme.accentOrange : AppTheme.primaryColor,
-                    size: 24,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.accentOrange.withValues(alpha: isDark ? 0.2 : 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      user.isSuperAdmin ? Icons.admin_panel_settings_rounded : Icons.verified_user_rounded,
+                      color: AppTheme.accentOrange,
+                      size: 22,
+                    ),
                   ),
                   title: Text(
-                    user.isSuperAdmin ? (l10n?.adminConsoleTitle ?? 'Console d\'Administration') : (l10n?.consoleModerationTitle ?? 'Console de Gestion & Modération'),
-                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                    user.isSuperAdmin
+                        ? (l10n?.adminConsoleTitle ?? (isEn ? 'Admin Console' : 'Console d\'Administration'))
+                        : (l10n?.consoleModerationTitle ?? (isEn ? 'Moderation Console' : 'Console de Modération')),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                      color: AppTheme.textPrimary(isDark),
+                    ),
+                  ),
+                  subtitle: Text(
+                    isEn ? 'Manage community blacklist and reports' : 'Gérez la liste noire collective et les signalements',
+                    style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
                   ),
                   trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
                   onTap: () async {
-                    final isEn = currentLocale.languageCode == 'en';
                     final biometricEnabled = await _biometricService.isBiometricEnabled();
                     if (biometricEnabled) {
                       final ok = await _biometricService.authenticate(
@@ -640,56 +696,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ),
               ],
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 20),
           ],
 
-          // 7. Assistance & FAQ
-          _buildSectionHeader(isEn ? 'HELP & SUPPORT' : 'ASSISTANCE'),
-          _buildCard(
-            cardBg: cardBg,
-            borderColor: borderColor,
-            children: [
-              ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: AppTheme.primaryColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(Icons.help_outline_rounded, color: AppTheme.primaryColor, size: 20),
-                ),
-                title: Text(
-                  l10n?.helpFaqTitle ?? 'Centre d\'Aide & FAQ',
-                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                ),
-                subtitle: Text(
-                  isEn ? 'Frequently asked questions and guides' : 'Questions fréquentes et fonctionnement',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
-                ),
-                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const HelpFaqPage()),
-                  );
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-
-          // 8. Informations de version et marque
+          // 7. Footer minimaliste
           Center(
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12.0, horizontal: 16.0),
+              padding: const EdgeInsets.symmetric(vertical: 16.0),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const ShieldNetLogo(size: 32),
+                  const ShieldNetLogo(size: 28),
                   const SizedBox(height: 8),
                   Text(
-                    l10n?.appVersionFooter ?? 'ShieldNet v1.0.0 • Sérénité & Sécurité Télécom',
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    l10n?.appVersionFooter ?? 'ShieldNet • Cybersécurité Citoyenne & Sérénité',
+                    style: const TextStyle(fontSize: 11.5, color: Colors.grey),
                   ),
                 ],
               ),
@@ -700,19 +721,27 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
-  Widget _buildUserAccountCard(UserModel? user, Color cardBg, Color borderColor, bool isDark, AppLocalizations? l10n) {
+  Widget _buildUserAccountCard(
+    UserModel? user,
+    Color cardBg,
+    Color borderColor,
+    bool isDark,
+    bool isEn,
+    AppLocalizations? l10n,
+  ) {
     if (user != null) {
       return _buildCard(
         cardBg: cardBg,
         borderColor: borderColor,
         children: [
           ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             leading: CircleAvatar(
               radius: 20,
-              backgroundColor: Theme.of(context).primaryColor,
+              backgroundColor: AppTheme.primaryColor,
               child: Text(
                 user.email.isNotEmpty ? user.email[0].toUpperCase() : 'U',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
               ),
             ),
             title: Row(
@@ -720,22 +749,25 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 Flexible(
                   child: Text(
                     user.name.isNotEmpty ? user.name : user.email.split('@')[0],
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      color: AppTheme.textPrimary(isDark),
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                const SizedBox(width: 8),
                 if (user.isSuperAdmin) ...[
-                  const SizedBox(width: 6),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
                       color: AppTheme.accentOrange.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(6),
                     ),
-                    child: const Text('ADMIN', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.accentOrange)),
+                    child: const Text('ADMIN', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppTheme.accentOrange)),
                   ),
                 ] else if (user.isManager) ...[
-                  const SizedBox(width: 6),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
@@ -743,8 +775,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
-                      ref.watch(localeProvider).languageCode == 'en' ? 'MANAGER' : 'GESTIONNAIRE',
-                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.primaryColor),
+                      isEn ? 'MANAGER' : 'GESTIONNAIRE',
+                      style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppTheme.primaryLightColor),
+                    ),
+                  ),
+                ] else ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppTheme.accentGreen.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      isEn ? 'CITIZEN' : 'CITOYEN',
+                      style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppTheme.accentGreen),
                     ),
                   ),
                 ],
@@ -752,7 +796,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             subtitle: Text(
               user.email,
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
+              style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
               overflow: TextOverflow.ellipsis,
             ),
             trailing: TextButton(
@@ -760,288 +804,90 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 await ref.read(authNotifierProvider.notifier).logout();
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(l10n?.logoutSuccess ?? 'Déconnexion réussie.')),
+                    SnackBar(content: Text(l10n?.logoutSuccess ?? (isEn ? 'Logged out successfully.' : 'Déconnexion réussie.'))),
                   );
                 }
               },
-              child: Text(l10n?.btnLogout ?? 'Déconnexion', style: const TextStyle(color: AppTheme.accentRed, fontSize: 12, fontWeight: FontWeight.bold)),
+              child: Text(
+                l10n?.btnLogout ?? (isEn ? 'Sign out' : 'Déconnexion'),
+                style: const TextStyle(color: AppTheme.accentRed, fontSize: 12, fontWeight: FontWeight.bold),
+              ),
             ),
           ),
-          const Divider(height: 1, indent: 56),
+          Divider(height: 1, indent: 56, color: borderColor),
           ListTile(
             dense: true,
-            leading: const Icon(Icons.lock_reset_rounded, color: AppTheme.primaryColor, size: 22),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+            leading: const Icon(Icons.lock_reset_rounded, color: AppTheme.primaryLightColor, size: 20),
             title: Text(
-              ref.watch(localeProvider).languageCode == 'en' ? 'Change Password' : 'Modifier mon mot de passe',
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-            ),
-            subtitle: Text(
-              ref.watch(localeProvider).languageCode == 'en'
-                  ? 'Update your password securely'
-                  : 'Mettre à jour votre mot de passe en toute sécurité',
-              style: const TextStyle(fontSize: 11, color: Colors.grey),
+              isEn ? 'Change Password' : 'Modifier mon mot de passe',
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppTheme.textPrimary(isDark)),
             ),
             trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 12, color: Colors.grey),
-            onTap: () {
-              ChangePasswordSheet.show(context);
-            },
+            onTap: () => ChangePasswordSheet.show(context),
           ),
         ],
       );
     }
 
-    final isEn = ref.watch(localeProvider).languageCode == 'en';
+    // Utilisateur invité / hors-ligne
     return _buildCard(
       cardBg: cardBg,
       borderColor: borderColor,
       children: [
         ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           leading: Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: AppTheme.primaryColor.withValues(alpha: 0.12),
+              color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.2 : 0.12),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.account_circle_outlined, color: AppTheme.primaryColor, size: 24),
+            child: const Icon(Icons.shield_outlined, color: AppTheme.accentGreen, size: 24),
           ),
           title: Text(
-            isEn ? 'Sign In / Account' : 'Se connecter',
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+            isEn ? 'Local Protection Active' : 'Protection Locale Active',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 14.5,
+              color: AppTheme.textPrimary(isDark),
+            ),
           ),
           subtitle: Text(
-            isEn ? 'Access your account or create a new one' : 'Accéder à votre compte ou vous inscrire',
-            style: const TextStyle(fontSize: 12, color: Colors.grey),
+            isEn
+                ? 'Sign in to sync your reports across devices'
+                : 'Connectez-vous pour synchroniser vos signalements',
+            style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
           ),
-          trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
-          onTap: () => AuthBottomSheet.show(context),
+          trailing: ElevatedButton(
+            onPressed: () => AuthBottomSheet.show(context),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.primaryColor,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            child: Text(
+              isEn ? 'Sign in' : 'Connexion',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+            ),
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildSecurityPostureBanner(bool isDark, Color borderColor, bool isEn, UserModel? user) {
-    final appSettings = ref.watch(appSettingsProvider);
-    final contactsOnly = ref.watch(contactsOnlyProvider);
-
-    int score = 60;
-    if (appSettings.autoBlock) score += 15;
-    if (appSettings.smsAnalysis) score += 10;
-    if (_biometricEnabled) score += 10;
-    if (contactsOnly) score += 5;
-    if (score > 100) score = 100;
-
-    final Color statusColor;
-    final String statusTitle;
-    final String statusSubtitle;
-
-    if (score >= 95) {
-      statusColor = AppTheme.accentGreen;
-      statusTitle = isEn ? 'OPTIMAL SHIELD POSTURE' : 'POSTURE BOUCLIER OPTIMALE';
-      statusSubtitle = isEn
-          ? 'Autonomous on-device engine with zero telecom data leakage'
-          : 'Moteur local autonome avec neutralisation temps réel sans fuite de données';
-    } else if (score >= 80) {
-      statusColor = AppTheme.primaryLightColor;
-      statusTitle = isEn ? 'HIGH PROTECTION ACTIVE' : 'PROTECTION ÉLEVÉE ACTIVE';
-      statusSubtitle = isEn
-          ? 'Call & SMS filtering armed. Enable biometrics for optimal defense'
-          : 'Filtrage actif. Activez la biométrie pour atteindre le niveau optimal';
-    } else {
-      statusColor = AppTheme.accentOrange;
-      statusTitle = isEn ? 'STANDARD DEFENSE' : 'DÉFENSE STANDARD';
-      statusSubtitle = isEn
-          ? 'Some protection modules are paused or inactive'
-          : 'Certains modules de filtrage préventif sont désactivés';
-    }
-
-    final bgGradient = isDark
-        ? const LinearGradient(
-            colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          )
-        : const LinearGradient(
-            colors: [Color(0xFFF1F5F9), Color(0xFFFFFFFF)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          );
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const SecuritySettingsPage()),
-          );
-        },
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: bgGradient,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: statusColor.withValues(alpha: 0.35), width: 1.2),
-            boxShadow: [
-              BoxShadow(
-                color: statusColor.withValues(alpha: isDark ? 0.08 : 0.05),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: statusColor.withValues(alpha: 0.15),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.verified_rounded, color: statusColor, size: 22),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          statusTitle,
-                          style: TextStyle(
-                            color: statusColor,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.9,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '$score% ${isEn ? 'Protected' : 'Protégé'}',
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        CircularProgressIndicator(
-                          value: score / 100.0,
-                          strokeWidth: 4,
-                          backgroundColor: Colors.grey.withValues(alpha: 0.2),
-                          valueColor: AlwaysStoppedAnimation<Color>(statusColor),
-                        ),
-                        Center(
-                          child: Text(
-                            '$score%',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: statusColor,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                statusSubtitle,
-                style: const TextStyle(fontSize: 12, color: Colors.grey, height: 1.35),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  _buildSecurityBadge(
-                    isEn ? 'Instant blocking (< 2ms)' : 'Blocage instantané (< 2ms)',
-                    Icons.bolt_rounded,
-                    AppTheme.accentGreen,
-                  ),
-                  _buildSecurityBadge(
-                    isEn ? 'Secure vault' : 'Coffre-fort sécurisé',
-                    Icons.lock_outline_rounded,
-                    AppTheme.primaryLightColor,
-                  ),
-                  _buildSecurityBadge(
-                    isEn ? '100% anonymous' : 'Numéros 100% masqués',
-                    Icons.visibility_off_outlined,
-                    AppTheme.accentCyan,
-                  ),
-                  _buildSecurityBadge(
-                    isEn ? 'Quebec Law 25' : 'Loi 25 (Vie privée)',
-                    Icons.gavel_rounded,
-                    AppTheme.accentOrange,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Divider(height: 1, color: borderColor),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Icon(Icons.shield_rounded, size: 16, color: statusColor),
-                  const SizedBox(width: 8),
-                  Text(
-                    isEn ? 'Configure Call, SMS & Identity Shields' : 'Gérer vos protections & filtrage d\'appels',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: statusColor,
-                    ),
-                  ),
-                  const Spacer(),
-                  Icon(Icons.arrow_forward_ios_rounded, size: 12, color: statusColor),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSecurityBadge(String label, IconData icon, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withValues(alpha: 0.25), width: 0.8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: color),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: color),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildSectionHeader(String title) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 6),
+      padding: const EdgeInsets.only(left: 4, bottom: 8),
       child: Text(
         title,
         style: const TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w800,
           color: Colors.grey,
-          letterSpacing: 1.0,
+          letterSpacing: 0.9,
         ),
       ),
     );

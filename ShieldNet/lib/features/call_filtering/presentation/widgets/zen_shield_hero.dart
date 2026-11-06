@@ -97,7 +97,19 @@ class _ZenShieldHeroState extends State<ZenShieldHero> with SingleTickerProvider
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
             decoration: BoxDecoration(
-              color: AppTheme.cardBg(isDark),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? [
+                        AppTheme.surfaceDark,
+                        Color.alphaBlend(_statusColor.withValues(alpha: 0.05), AppTheme.surfaceDark),
+                      ]
+                    : [
+                        AppTheme.surfaceLight,
+                        Color.alphaBlend(_statusColor.withValues(alpha: 0.03), AppTheme.surfaceLight),
+                      ],
+              ),
               borderRadius: BorderRadius.circular(24),
               border: Border.all(
                 color: isDark ? AppTheme.borderDark : AppTheme.borderLight,
@@ -105,7 +117,7 @@ class _ZenShieldHeroState extends State<ZenShieldHero> with SingleTickerProvider
               ),
               boxShadow: [
                 BoxShadow(
-                  color: _statusColor.withValues(alpha: isDark ? 0.08 : 0.04),
+                  color: _statusColor.withValues(alpha: isDark ? 0.08 : 0.03),
                   blurRadius: 24,
                   offset: const Offset(0, 8),
                 ),

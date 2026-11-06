@@ -169,6 +169,12 @@
             <div class="brand-sub">Sécurité Télécom • Anti-Spam</div>
           </div>
         </a>
+        <button type="button" class="sidebar-close-btn" onclick="toggleMobileSidebar()" aria-label="Fermer le menu" title="Fermer">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
       </div>
 
       <nav class="sidebar-nav">
@@ -239,6 +245,8 @@
         </form>
       </div>
     </aside>
+    <!-- Overlay de fond flouté pour menu mobile -->
+    <div class="soc-sidebar-backdrop" onclick="toggleMobileSidebar()" aria-hidden="true"></div>
     {% endif %}
 
     <!-- ==================== CONTENU PRINCIPAL ==================== -->
@@ -248,6 +256,13 @@
       <!-- BARRE SUPÉRIEURE (TOPBAR) -->
       <header class="soc-topbar">
         <div class="topbar-left">
+          <button type="button" class="soc-mobile-menu-btn" onclick="toggleMobileSidebar()" aria-label="Ouvrir le menu de navigation" title="Menu">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
           <div class="soc-breadcrumbs">
             {% block breadcrumbs %}
             <div class="breadcrumbs">
@@ -341,7 +356,7 @@
         {% block sidebar %}{% endblock %}
       </main>
 
-      {% if not is_popup %}
+      {% if user.is_authenticated and user.is_staff and not is_popup %}
       <!-- FOOTER DE CONFORMITÉ & AUDIT -->
       <footer class="soc-footer">
         <div class="footer-inner">
@@ -365,6 +380,26 @@
 
   {% block footer %}{% endblock %}
   <script>
+    function toggleMobileSidebar() {
+      const sidebar = document.querySelector('.soc-sidebar');
+      const backdrop = document.querySelector('.soc-sidebar-backdrop');
+      if (!sidebar) return;
+      const isOpen = sidebar.classList.contains('is-open');
+      sidebar.classList.toggle('is-open', !isOpen);
+      if (backdrop) backdrop.classList.toggle('is-visible', !isOpen);
+      document.body.classList.toggle('sidebar-locked', !isOpen);
+    }
+
+    window.addEventListener('resize', () => {
+      if (window.innerWidth >= 1024) {
+        const sidebar = document.querySelector('.soc-sidebar');
+        const backdrop = document.querySelector('.soc-sidebar-backdrop');
+        if (sidebar) sidebar.classList.remove('is-open');
+        if (backdrop) backdrop.classList.remove('is-visible');
+        document.body.classList.remove('sidebar-locked');
+      }
+    });
+
     if (window.lucide) {
       lucide.createIcons();
     }
