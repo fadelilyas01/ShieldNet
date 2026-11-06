@@ -46,7 +46,7 @@ class _MonthlySerenityReportCardState extends ConsumerState<MonthlySerenityRepor
         : (isEn ? '$minutesSaved mins' : '$minutesSaved min');
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
         color: cardBg,
         borderRadius: BorderRadius.circular(20),
@@ -98,15 +98,19 @@ class _MonthlySerenityReportCardState extends ConsumerState<MonthlySerenityRepor
                           letterSpacing: 1.1,
                           color: isDark ? AppTheme.accentCyan : const Color(0xFF0369A1),
                         ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 2),
                       Text(
                         isEn ? 'Peace of Mind Index' : 'Indice de tranquillité d\'esprit',
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: 15,
                           fontWeight: FontWeight.w700,
                           color: textPrimary,
                         ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
@@ -315,7 +319,7 @@ class _MonthlySerenityReportCardState extends ConsumerState<MonthlySerenityRepor
   }) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF131D38) : const Color(0xFFF8FAFC),
           borderRadius: BorderRadius.circular(12),
@@ -324,21 +328,26 @@ class _MonthlySerenityReportCardState extends ConsumerState<MonthlySerenityRepor
           ),
         ),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 14, color: color),
-                const SizedBox(width: 4),
-                Text(
-                  count,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: textPrimary,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 14, color: color),
+                  const SizedBox(width: 4),
+                  Text(
+                    count,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: textPrimary,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: 2),
             Text(
@@ -350,6 +359,7 @@ class _MonthlySerenityReportCardState extends ConsumerState<MonthlySerenityRepor
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
             ),
           ],
         ),

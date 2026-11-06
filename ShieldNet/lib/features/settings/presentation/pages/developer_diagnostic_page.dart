@@ -26,7 +26,12 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
   @override
   void initState() {
     super.initState();
-    _runBridgeDiagnostic(silent: true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final user = ref.read(authNotifierProvider);
+      if (user != null && user.canModerate) {
+        _runBridgeDiagnostic(silent: true);
+      }
+    });
   }
 
   @override
@@ -173,6 +178,59 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = AppTheme.cardBg(isDark);
     final borderColor = AppTheme.borderColor(isDark);
+
+    final user = ref.watch(authNotifierProvider);
+    if (user == null || !user.canModerate) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(
+            isEn ? 'Access Restricted' : 'Accès Réservé',
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentRed.withValues(alpha: isDark ? 0.2 : 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.lock_rounded, color: AppTheme.accentRed, size: 48),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  isEn ? 'Staff Privileges Required' : 'Droits Techniques Requis',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: AppTheme.textPrimary(isDark)),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  isEn
+                      ? 'This diagnostic console contains internal engine diagnostics reserved for authorized personnel.'
+                      : 'Cette console contient des diagnostics moteur internes réservés aux administrateurs.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: AppTheme.textSecondary(isDark)),
+                ),
+                const SizedBox(height: 24),
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primaryColor,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: Text(isEn ? 'Go Back' : 'Retour'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     final isBridgeOk = _bridgeDiagnostic?['connected'] == true;
 

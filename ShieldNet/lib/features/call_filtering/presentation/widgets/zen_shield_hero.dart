@@ -190,13 +190,17 @@ class _ZenShieldHeroState extends State<ZenShieldHero> with SingleTickerProvider
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      headline,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.1,
-                        color: isDark ? AppTheme.textPrimaryDark : AppTheme.textPrimaryLight,
+                    Flexible(
+                      child: Text(
+                        headline,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.1,
+                          color: isDark ? AppTheme.textPrimaryDark : AppTheme.textPrimaryLight,
+                        ),
                       ),
                     ),
                   ],
