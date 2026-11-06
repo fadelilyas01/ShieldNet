@@ -1,0 +1,8 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+
+# Linux shell scripts must always have LF endings in Docker containers
+*.sh text eol=lf
+Dockerfile text eol=lf
+Procfile text eol=lf
+railway.toml text eol=lf
