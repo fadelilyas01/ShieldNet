@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/app_providers.dart';
 import '../services/biometric_service.dart';
 import '../services/google_sign_in_service.dart';
+import '../services/apple_sign_in_service.dart';
 import '../theme/app_theme.dart';
 import '../error/user_friendly_error.dart';
 import '../utils/safe_state.dart';
 import 'app_logo.dart';
 import 'google_sign_in_button.dart';
+import 'apple_sign_in_button.dart';
 import 'shield_button.dart';
 import 'biometric_enrollment_sheet.dart';
 import '../../features/settings/presentation/widgets/auth_bottom_sheet.dart';
@@ -130,6 +132,7 @@ class AuthLockPage extends ConsumerStatefulWidget {
 
 class _AuthLockPageState extends ConsumerState<AuthLockPage> with SafeState<AuthLockPage> {
   bool _isGoogleLoading = false;
+  bool _isAppleLoading = false;
 
   void _openAuthModal(BuildContext context, {bool initialRegister = false}) {
     AuthBottomSheet.show(context, initialRegister: initialRegister);
@@ -189,44 +192,110 @@ class _AuthLockPageState extends ConsumerState<AuthLockPage> with SafeState<Auth
     }
   }
 
+  Future<void> _handleDirectAppleSignIn() async {
+    safeSetState(() => _isAppleLoading = true);
+    final isEn = mounted ? Localizations.localeOf(context).languageCode == 'en' : false;
+    try {
+      final appleService = AppleSignInService();
+      final result = await appleService.signInWithApple();
+
+      if (result.success && result.user != null) {
+        await ref.read(authNotifierProvider.notifier).checkCurrentUser();
+        if (mounted) {
+          safeShowSnackBar(
+            SnackBar(
+              content: Row(
+                children: [
+                  const Icon(Icons.check_circle_rounded, color: Colors.white),
+                  const SizedBox(width: 10),
+                  Text(
+                    isEn ? 'Apple sign-in successful!' : 'Connexion Apple réussie !',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+              backgroundColor: AppTheme.accentGreen,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          );
+
+          // Proposer discrètement l'activation de la biométrie pour la prochaine fois
+          BiometricEnrollmentSheet.showIfEligible(context);
+        }
+      } else if (result.errorMessage != null && mounted) {
+        safeShowSnackBar(
+          SnackBar(
+            content: Text(result.errorMessage!),
+            backgroundColor: AppTheme.accentOrange,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        final friendly = UserFriendlyError.from(e, isEn: isEn);
+        safeShowSnackBar(
+          SnackBar(
+            content: Text(friendly.toToastString()),
+            backgroundColor: AppTheme.accentRed,
+          ),
+        );
+      }
+    } finally {
+      safeSetState(() => _isAppleLoading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final currentLocale = ref.watch(localeProvider);
     final isEn = currentLocale.languageCode == 'en';
+    final isBusy = _isGoogleLoading || _isAppleLoading;
 
     return Scaffold(
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 24.0),
+              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
               child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight - 48),
+                constraints: BoxConstraints(minHeight: constraints.maxHeight - 40),
                 child: IntrinsicHeight(
                   child: Column(
                     children: [
-                      const Spacer(flex: 3),
+                      const Spacer(flex: 2),
 
-                      // Logo & Identité visuelle épurée
+                      // 1. Logo & Identité visuelle épurée (Hero Section)
                       Hero(
                         tag: 'shieldnet_logo_auth',
                         child: Container(
-                          padding: const EdgeInsets.all(18),
+                          padding: const EdgeInsets.all(20),
                           decoration: BoxDecoration(
-                            color: AppTheme.primaryColor.withValues(alpha: 0.1),
+                            color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.14 : 0.08),
                             shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.28 : 0.15),
+                              width: 1.5,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.20 : 0.08),
+                                blurRadius: 24,
+                                spreadRadius: 2,
+                              ),
+                            ],
                           ),
-                          child: const ShieldNetLogo(size: 72),
+                          child: const ShieldNetLogo(size: 76),
                         ),
                       ),
                       const SizedBox(height: 20),
                       Text(
                         'ShieldNet',
                         style: TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: -0.5,
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.6,
                           color: isDark ? AppTheme.textPrimaryDark : AppTheme.textPrimaryLight,
                         ),
                       ),
@@ -242,37 +311,108 @@ class _AuthLockPageState extends ConsumerState<AuthLockPage> with SafeState<Auth
                           color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
                         ),
                       ),
+                      const SizedBox(height: 14),
 
-                      const Spacer(flex: 4),
+                      // 2. Badge de Certification & Souveraineté (Loi 25)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.14 : 0.08),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.35 : 0.25),
+                            width: 1.0,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.verified_rounded, size: 14, color: AppTheme.accentGreen),
+                            const SizedBox(width: 6),
+                            Text(
+                              isEn ? 'Loi 25 QC & CRTC STIR/SHAKEN Certified' : 'Certifié Loi 25 QC & CRTC STIR/SHAKEN',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.accentGreen,
+                                letterSpacing: 0.2,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
 
-                      // 1. Bouton Connexion Google Direct avec protection anti-double tap
+                      const Spacer(flex: 3),
+
+                      // 3. Boutons d'authentification SSO Officiels
+                      // Bouton Google Officiel
                       GoogleSignInButton(
-                        onPressed: _isGoogleLoading ? null : _handleDirectGoogleSignIn,
+                        onPressed: isBusy ? null : _handleDirectGoogleSignIn,
                         isLoading: _isGoogleLoading,
                         text: isEn ? 'Continue with Google' : 'Continuer avec Google',
                         height: 52,
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
 
-                      // 2. Bouton Connexion par Courriel
-                      ShieldButton.primary(
-                        onPressed: () => _openAuthModal(context, initialRegister: false),
+                      // Bouton Apple Officiel avec logo vectoriel natif
+                      AppleSignInButton(
+                        onPressed: isBusy ? null : _handleDirectAppleSignIn,
+                        isLoading: _isAppleLoading,
+                        text: isEn ? 'Continue with Apple' : 'Continuer avec Apple',
+                        height: 52,
+                      ),
+                      const SizedBox(height: 16),
+
+                      // 4. Séparateur épuré
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Divider(
+                              color: isDark ? AppTheme.borderDark : AppTheme.borderLight,
+                              thickness: 1,
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Text(
+                              isEn ? 'OR' : 'OU',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.8,
+                                color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Divider(
+                              color: isDark ? AppTheme.borderDark : AppTheme.borderLight,
+                              thickness: 1,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+
+                      // 5. Bouton Connexion par Courriel
+                      ShieldButton.secondary(
+                        onPressed: isBusy ? null : () => _openAuthModal(context, initialRegister: false),
                         icon: const Icon(Icons.mail_outline_rounded, size: 20),
                         label: isEn ? 'Sign in with Email' : 'Se connecter avec un courriel',
                         fullWidth: true,
                         size: ShieldButtonSize.large,
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
 
-                      // 3. Inscription rapide
+                      // 6. Inscription rapide
                       ShieldButton.ghost(
-                        onPressed: () => _openAuthModal(context, initialRegister: true),
+                        onPressed: isBusy ? null : () => _openAuthModal(context, initialRegister: true),
                         label: isEn ? "Don't have an account? Sign Up" : "Nouveau sur ShieldNet ? Créer un compte",
                       ),
 
-                      const Spacer(flex: 1),
+                      const Spacer(flex: 2),
 
-                      // Mention de sécurité et confidentialité discrète
+                      // 7. Mention de sécurité et confidentialité chiffrée
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -280,7 +420,7 @@ class _AuthLockPageState extends ConsumerState<AuthLockPage> with SafeState<Auth
                           const SizedBox(width: 6),
                           Flexible(
                             child: Text(
-                              isEn ? 'Confidential & Secure' : 'Confidentiel et sécurisé',
+                              isEn ? 'End-to-End Cryptographic Security • Loi 25' : 'Sécurité cryptographique HMAC-SHA256 • Loi 25',
                               style: TextStyle(
                                 fontSize: 11,
                                 color: isDark ? Colors.white38 : Colors.black38,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shieldnet/core/widgets/apple_logo.dart';
 import 'package:shieldnet/core/widgets/apple_sign_in_button.dart';
 
 void main() {
@@ -15,7 +16,7 @@ void main() {
         ),
       );
 
-      expect(find.byIcon(Icons.apple), findsOneWidget);
+      expect(find.byType(AppleLogo), findsOneWidget);
       expect(find.text('Continue with Apple'), findsOneWidget);
     });
 
@@ -80,7 +81,7 @@ void main() {
       );
 
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.byIcon(Icons.apple), findsNothing);
+      expect(find.byType(AppleLogo), findsNothing);
     });
   });
 }
