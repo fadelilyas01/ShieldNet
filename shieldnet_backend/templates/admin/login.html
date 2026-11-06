@@ -422,7 +422,8 @@
 
     <form action="{{ app_path }}" method="post" id="login-form">
       {% csrf_token %}
-      <input type="hidden" name="next" value="{{ next|default:'/admin/' }}">
+      {% url 'admin:index' as default_next %}
+      <input type="hidden" name="next" value="{{ next|default:default_next }}">
 
       <div class="form-row">
         <label for="id_username">Identifiant ou adresse courriel</label>

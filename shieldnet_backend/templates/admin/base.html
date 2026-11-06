@@ -179,15 +179,16 @@
 
       <nav class="sidebar-nav">
         <div class="nav-section-label">Supervision des Flux</div>
-        <a href="{% url 'admin:index' %}" class="nav-item {% if request.path == '/admin/' %}active{% endif %}">
+        {% url 'admin:index' as admin_root_url %}
+        <a href="{% url 'admin:index' %}" class="nav-item {% if request.path == admin_root_url %}active{% endif %}">
           <i data-lucide="layout-dashboard" style="width:18px;height:18px;"></i>
           <span>Tableau de Bord</span>
         </a>
-        <a href="/admin/operations/triage/" class="nav-item {% if '/operations/triage/' in request.path %}active{% endif %}">
+        <a href="{% url 'admin-triage-dashboard' %}" class="nav-item {% if '/operations/triage/' in request.path %}active{% endif %}">
           <i data-lucide="filter" style="width:18px;height:18px;"></i>
           <span>File de Modération</span>
         </a>
-        <a href="/admin/operations/sandbox/" class="nav-item {% if '/operations/sandbox/' in request.path %}active{% endif %}">
+        <a href="{% url 'admin-sandbox-dashboard' %}" class="nav-item {% if '/operations/sandbox/' in request.path %}active{% endif %}">
           <i data-lucide="search-check" style="width:18px;height:18px;"></i>
           <span>Vérifier un Numéro</span>
         </a>
@@ -217,11 +218,11 @@
         {% endif %}
 
         <div class="nav-section-label">Outils & Rapports</div>
-        <a href="/admin/operations/export/csv/" class="nav-item">
+        <a href="{% url 'admin-export-csv' %}" class="nav-item">
           <i data-lucide="file-spreadsheet" style="width:18px;height:18px;"></i>
           <span>Export Liste Noire (CSV)</span>
         </a>
-        <a href="/admin/operations/report/executive/" target="_blank" rel="noopener noreferrer" class="nav-item">
+        <a href="{% url 'admin-report-executive' %}" target="_blank" rel="noopener noreferrer" class="nav-item">
           <i data-lucide="file-text" style="width:18px;height:18px;"></i>
           <span>Rapport d'Activité PDF</span>
         </a>

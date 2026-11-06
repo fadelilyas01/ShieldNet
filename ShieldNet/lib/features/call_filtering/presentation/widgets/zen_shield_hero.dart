@@ -110,7 +110,7 @@ class _ZenShieldHeroState extends State<ZenShieldHero> with SingleTickerProvider
                         Color.alphaBlend(_statusColor.withValues(alpha: 0.03), AppTheme.surfaceLight),
                       ],
               ),
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: AppTheme.cardRadius,
               border: Border.all(
                 color: isDark ? AppTheme.borderDark : AppTheme.borderLight,
                 width: 1,

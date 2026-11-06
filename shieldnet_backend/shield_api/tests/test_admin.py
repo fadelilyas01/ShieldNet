@@ -4,7 +4,7 @@ from django.urls import reverse
 from django.conf import settings
 from rest_framework import status
 from rest_framework.test import APITestCase, APIClient
-from shield_api.models import BlacklistedNumber, SpamReport, SafeReport
+from shield_api.models import BlacklistedNumber, SpamReport, SafeReport, AuditLog, AuditLogAction
 from shield_api.services import ReputationService, AutomatedSpamVerifier, FalsePositiveConsensusService
 class AdminDashboardTests(TestCase):
     """
@@ -70,23 +70,54 @@ class AdminDashboardTests(TestCase):
         self.assertContains(resp, 'CONFIDENTIEL')
 
     def test_admin_index_rendering(self):
-        resp = self.client.get('/admin/')
+        admin_prefix = f'/{settings.DJANGO_ADMIN_URL}'
+        resp = self.client.get(f'{admin_prefix}/')
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, 'ShieldNet')
         self.assertContains(resp, 'SOC')
         self.assertContains(resp, 'Tableau de Bord SOC')
 
     def test_admin_changelist_rendering(self):
-        resp = self.client.get('/admin/shield_api/blacklistednumber/')
+        admin_prefix = f'/{settings.DJANGO_ADMIN_URL}'
+        resp = self.client.get(f'{admin_prefix}/shield_api/blacklistednumber/')
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, 'Liste Noire Télécom')
 
     def test_admin_login_rendering(self):
         # Déconnexion pour tester la page de login autonome
         self.client.logout()
-        resp = self.client.get('/admin/login/')
+        admin_prefix = f'/{settings.DJANGO_ADMIN_URL}'
+        resp = self.client.get(f'{admin_prefix}/login/')
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, 'login-form')
+
+    def test_admin_honeypot_triggers_on_legacy_path(self):
+        """
+        Vérifie que toute requête vers le chemin d'administration par défaut /admin/
+        est interceptée par le honeypot, consigne un AuditLog (HONEYPOT_TRIGGERED) et renvoie un 404.
+        """
+        AuditLog.objects.filter(action=AuditLogAction.HONEYPOT_TRIGGERED).delete()
+        resp = self.client.get('/admin/')
+        self.assertEqual(resp.status_code, 404)
+
+        log = AuditLog.objects.filter(action=AuditLogAction.HONEYPOT_TRIGGERED).first()
+        self.assertIsNotNone(log)
+        self.assertEqual(log.source, 'HONEYPOT')
+        self.assertIn('/admin/', log.details)
+
+    def test_admin_honeypot_triggers_on_subpath(self):
+        """
+        Vérifie que les scans automatisés tentant d'accéder à /admin/login/ ou /admin/quelquechose
+        sont également interceptés par le honeypot et renvoient 404.
+        """
+        AuditLog.objects.filter(action=AuditLogAction.HONEYPOT_TRIGGERED).delete()
+        resp = self.client.post('/admin/login/', data={'username': 'admin', 'password': 'password'})
+        self.assertEqual(resp.status_code, 404)
+
+        log = AuditLog.objects.filter(action=AuditLogAction.HONEYPOT_TRIGGERED).first()
+        self.assertIsNotNone(log)
+        self.assertEqual(log.source, 'HONEYPOT')
+        self.assertIn('/admin/login/', log.details)
 
     def test_admin_triage_dashboard_view(self):
         # Création d'un signalement pour valider le rendu complet de la console avec l'analyse IA
@@ -118,18 +149,19 @@ class AdminDashboardTests(TestCase):
         """
         Garantit que la barre latérale soc-sidebar est présente sur TOUTES les pages d'administration.
         """
+        admin_prefix = f'/{settings.DJANGO_ADMIN_URL}'
         urls_to_test = [
-            '/admin/',
-            '/admin/operations/triage/',
-            '/admin/operations/sandbox/',
-            '/admin/shield_api/blacklistednumber/',
-            '/admin/shield_api/blacklistednumber/add/',
-            '/admin/shield_api/spamreport/',
-            '/admin/shield_api/safereport/',
-            '/admin/shield_api/auditlog/',
-            '/admin/auth/user/',
-            '/admin/auth/user/add/',
-            '/admin/password_change/',
+            f'{admin_prefix}/',
+            f'{admin_prefix}/operations/triage/',
+            f'{admin_prefix}/operations/sandbox/',
+            f'{admin_prefix}/shield_api/blacklistednumber/',
+            f'{admin_prefix}/shield_api/blacklistednumber/add/',
+            f'{admin_prefix}/shield_api/spamreport/',
+            f'{admin_prefix}/shield_api/safereport/',
+            f'{admin_prefix}/shield_api/auditlog/',
+            f'{admin_prefix}/auth/user/',
+            f'{admin_prefix}/auth/user/add/',
+            f'{admin_prefix}/password_change/',
         ]
         for u in urls_to_test:
             resp = self.client.get(u)
@@ -141,15 +173,16 @@ class AdminDashboardTests(TestCase):
         """
         Garantit que le fil d'Ariane est rendu proprement sur toutes les pages d'administration.
         """
+        admin_prefix = f'/{settings.DJANGO_ADMIN_URL}'
         urls = [
-            '/admin/',
-            '/admin/operations/triage/',
-            '/admin/operations/sandbox/',
-            '/admin/shield_api/blacklistednumber/',
-            '/admin/shield_api/spamreport/',
-            '/admin/shield_api/safereport/',
-            '/admin/shield_api/auditlog/',
-            '/admin/auth/user/',
+            f'{admin_prefix}/',
+            f'{admin_prefix}/operations/triage/',
+            f'{admin_prefix}/operations/sandbox/',
+            f'{admin_prefix}/shield_api/blacklistednumber/',
+            f'{admin_prefix}/shield_api/spamreport/',
+            f'{admin_prefix}/shield_api/safereport/',
+            f'{admin_prefix}/shield_api/auditlog/',
+            f'{admin_prefix}/auth/user/',
         ]
         for u in urls:
             resp = self.client.get(u)
@@ -162,7 +195,8 @@ class AdminDashboardTests(TestCase):
         """
         Vérifie qu'aucun en-tête en doublon n'apparaît sur le Centre de Triage ou la Sandbox.
         """
-        for route in ['/admin/operations/triage/', '/admin/operations/sandbox/']:
+        admin_prefix = f'/{settings.DJANGO_ADMIN_URL}'
+        for route in [f'{admin_prefix}/operations/triage/', f'{admin_prefix}/operations/sandbox/']:
             resp = self.client.get(route)
             self.assertEqual(resp.status_code, 200)
             content = resp.content.decode('utf-8')

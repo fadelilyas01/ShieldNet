@@ -35,7 +35,6 @@ class _MonthlySerenityReportCardState extends ConsumerState<MonthlySerenityRepor
     final textPrimary = AppTheme.textPrimary(isDark);
     final textSecondary = AppTheme.textSecondary(isDark);
     final cardBg = AppTheme.cardBg(isDark);
-    final borderColor = AppTheme.borderColor(isDark);
 
     // Calcul estimatif : 3.5 minutes préservées par appel non décroché/évité
     final int minutesSaved = ((widget.totalBlockedCalls + widget.totalBlockedSms) * 3.5).round();
@@ -47,23 +46,7 @@ class _MonthlySerenityReportCardState extends ConsumerState<MonthlySerenityRepor
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark ? borderColor : const Color(0xFFCBD5E1),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: isDark
-                ? Colors.black.withValues(alpha: 0.35)
-                : const Color(0x0A0B132B),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: AppTheme.cardDecoration(isDark, customBg: cardBg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

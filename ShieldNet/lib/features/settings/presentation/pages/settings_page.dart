@@ -14,6 +14,8 @@ import '../../../../core/services/regional_compliance_service.dart';
 import '../widgets/region_selection_sheet.dart';
 import 'faq_page.dart';
 import '../../../../core/widgets/app_logo.dart';
+import '../../../../core/widgets/section_header.dart';
+import '../../../../core/widgets/shield_badge.dart';
 import '../../../../core/services/biometric_service.dart';
 import 'legal_compliance_page.dart';
 import 'security_settings_page.dart';
@@ -333,20 +335,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.2 : 0.1),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            regionalState.provinceOrState,
-                            style: const TextStyle(
-                              color: AppTheme.primaryLightColor,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 11,
-                            ),
-                          ),
+                        ShieldBadge(
+                          label: regionalState.provinceOrState,
+                          variant: ShieldBadgeVariant.primary,
                         ),
                         const SizedBox(width: 8),
                         const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
@@ -469,33 +460,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ),
                 trailing: _isSyncing
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.18 : 0.1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppTheme.accentGreen,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              isEn ? 'Active' : 'À jour',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: AppTheme.accentGreen,
-                              ),
-                            ),
-                          ],
+                    : ShieldBadge(
+                        label: isEn ? 'Active' : 'À jour',
+                        variant: ShieldBadgeVariant.success,
+                        icon: Container(
+                          width: 6,
+                          height: 6,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AppTheme.accentGreen,
+                          ),
                         ),
                       ),
                 onTap: _isSyncing ? null : () => _syncNow(l10n),
@@ -832,37 +806,19 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ),
                 const SizedBox(width: 8),
                 if (user.isSuperAdmin) ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppTheme.accentOrange.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: const Text('ADMIN', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppTheme.accentOrange)),
+                  const ShieldBadge(
+                    label: 'ADMIN',
+                    variant: ShieldBadgeVariant.warning,
                   ),
                 ] else if (user.isManager) ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primaryColor.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      isEn ? 'MANAGER' : 'GESTIONNAIRE',
-                      style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppTheme.primaryLightColor),
-                    ),
+                  ShieldBadge(
+                    label: isEn ? 'MANAGER' : 'GESTIONNAIRE',
+                    variant: ShieldBadgeVariant.primary,
                   ),
                 ] else ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppTheme.accentGreen.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      isEn ? 'CITIZEN' : 'CITOYEN',
-                      style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppTheme.accentGreen),
-                    ),
+                  ShieldBadge(
+                    label: isEn ? 'CITIZEN' : 'CITOYEN',
+                    variant: ShieldBadgeVariant.success,
                   ),
                 ],
               ],
@@ -952,17 +908,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   Widget _buildSectionHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-          color: Colors.grey,
-          letterSpacing: 0.9,
-        ),
-      ),
+    return SectionHeader(
+      title: title,
+      padding: const EdgeInsets.only(left: 4, bottom: 8, top: 4),
     );
   }
 
@@ -971,21 +919,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     required Color borderColor,
     required List<Widget> children,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+      decoration: AppTheme.cardDecoration(
+        isDark,
+        customBg: cardBg,
+        customBorderColor: borderColor,
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppTheme.cardRadius,
         child: Column(children: children),
       ),
     );

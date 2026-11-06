@@ -1,6 +1,7 @@
 import csv
 import json
-from django.http import JsonResponse, HttpResponse
+import logging
+from django.http import JsonResponse, HttpResponse, Http404
 from django.shortcuts import render
 from django.contrib.admin.views.decorators import staff_member_required
 from django.views.decorators.csrf import csrf_exempt
@@ -9,6 +10,7 @@ from django.utils import timezone
 from .models import BlacklistedNumber, SpamReport, SafeReport, AuditLog, AuditLogAction
 from .services import hash_phone_number, mask_phone_number, AutomatedSpamVerifier, FalsePositiveConsensusService, DatabaseSanitizerService
 from .ai_engine import ShieldNetAIEngine
+from .throttles import get_client_ip
 
 @staff_member_required
 @require_http_methods(["GET", "POST"])
@@ -485,5 +487,27 @@ def admin_sandbox_dashboard_view(request):
         'has_permission': True,
     }
     return render(request, 'admin/sandbox_dashboard.html', context)
+
+
+def admin_honeypot_view(request, subpath=''):
+    """
+    Honeypot de sécurité pour intercepter et consigner les scans hostiles sur l'ancienne URL /admin/.
+    Enregistre l'IP, le User-Agent et le chemin ciblé dans l'AuditLog, puis renvoie un 404 trompeur.
+    """
+    client_ip = get_client_ip(request)
+    user_agent = request.META.get('HTTP_USER_AGENT', 'Inconnu')[:250]
+    path_targeted = request.path[:200]
+    method = request.method
+
+    try:
+        AuditLog.objects.create(
+            action=AuditLogAction.HONEYPOT_TRIGGERED,
+            source='HONEYPOT',
+            details=f"Scan hostile détecté sur URL d'administration feinte: {method} {path_targeted} | IP: {client_ip} | UA: {user_agent}"
+        )
+    except Exception as e:
+        logging.getLogger('shieldnet.security').warning(f"Impossible de consigner l'alerte Honeypot: {e}")
+
+    raise Http404("Page non trouvée.")
 
 

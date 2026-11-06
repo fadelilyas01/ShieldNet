@@ -1,4 +1,5 @@
-﻿from django.contrib import admin
+from django.conf import settings
+from django.contrib import admin
 from django.urls import path, include
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
@@ -16,20 +17,25 @@ from shield_api.admin_views import (
     executive_report_view,
     admin_triage_dashboard_view,
     admin_sandbox_dashboard_view,
+    admin_honeypot_view,
 )
 
+ADMIN_SLUG = getattr(settings, 'DJANGO_ADMIN_URL', 'shield-ops-gateway').strip('/')
+if not ADMIN_SLUG:
+    ADMIN_SLUG = 'shield-ops-gateway'
+
 urlpatterns = [
-    # OpÃ©rations & Outils AvancÃ©s de la Console Web SOC
-    path('admin/operations/triage/', admin_triage_dashboard_view, name='admin-triage-dashboard'),
-    path('admin/operations/sandbox/', admin_sandbox_dashboard_view, name='admin-sandbox-dashboard'),
-    path('admin/operations/sandbox/check/', sandbox_check_view, name='admin-sandbox-check'),
-    path('admin/operations/sandbox/action/', sandbox_action_view, name='admin-sandbox-action'),
-    path('admin/operations/export/csv/', export_blacklist_csv_view, name='admin-export-csv'),
-    path('admin/operations/consensus/', trigger_consensus_view, name='admin-trigger-consensus'),
-    path('admin/operations/purge/', trigger_purge_view, name='admin-trigger-purge'),
-    path('admin/operations/triage/action/', triage_action_view, name='admin-triage-action'),
-    path('admin/operations/telemetry/live/', telemetry_live_view, name='admin-telemetry-live'),
-    path('admin/operations/report/executive/', executive_report_view, name='admin-report-executive'),
+    # Opérations & Outils Avancés de la Console Web SOC
+    path(f'{ADMIN_SLUG}/operations/triage/', admin_triage_dashboard_view, name='admin-triage-dashboard'),
+    path(f'{ADMIN_SLUG}/operations/sandbox/', admin_sandbox_dashboard_view, name='admin-sandbox-dashboard'),
+    path(f'{ADMIN_SLUG}/operations/sandbox/check/', sandbox_check_view, name='admin-sandbox-check'),
+    path(f'{ADMIN_SLUG}/operations/sandbox/action/', sandbox_action_view, name='admin-sandbox-action'),
+    path(f'{ADMIN_SLUG}/operations/export/csv/', export_blacklist_csv_view, name='admin-export-csv'),
+    path(f'{ADMIN_SLUG}/operations/consensus/', trigger_consensus_view, name='admin-trigger-consensus'),
+    path(f'{ADMIN_SLUG}/operations/purge/', trigger_purge_view, name='admin-trigger-purge'),
+    path(f'{ADMIN_SLUG}/operations/triage/action/', triage_action_view, name='admin-triage-action'),
+    path(f'{ADMIN_SLUG}/operations/telemetry/live/', telemetry_live_view, name='admin-telemetry-live'),
+    path(f'{ADMIN_SLUG}/operations/report/executive/', executive_report_view, name='admin-report-executive'),
 
     # Sondes de Santé Système (Root Liveness & Readiness Probes pour Kubernetes & Load Balancers)
     path('health/', HealthCheckView.as_view(), name='root-health-check'),
@@ -43,8 +49,8 @@ urlpatterns = [
     path('open/', app_launch_view, name='app-open'),
     path('app/', app_launch_view, name='app-launch'),
 
-    # Administration Django Admin
-    path('admin/', admin.site.urls),
+    # Administration Django Admin Sécurisée (URL Dynamique)
+    path(f'{ADMIN_SLUG}/', admin.site.urls),
 
     # Endpoints REST API v1
     path('api/v1/', include('shield_api.urls')),
@@ -57,6 +63,13 @@ urlpatterns = [
     path('api/v1/schema/', SpectacularAPIView.as_view(), name='schema'),
     path('api/v1/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
 ]
+
+# Honeypot de sécurité actif : capture toute tentative de scan sur le chemin d'administration par défaut /admin/
+if ADMIN_SLUG != 'admin':
+    urlpatterns += [
+        path('admin/', admin_honeypot_view, name='admin-honeypot'),
+        path('admin/<path:subpath>', admin_honeypot_view, name='admin-honeypot-subpath'),
+    ]
 
 from django.conf import settings
 from django.contrib.staticfiles.urls import staticfiles_urlpatterns
