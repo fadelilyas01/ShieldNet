@@ -777,23 +777,31 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
               unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
               tabs: [
                 Tab(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.history_rounded, size: 16),
-                      const SizedBox(width: 6),
-                      Text(l10n?.tabRecentCalls ?? 'Appels Récents'),
-                    ],
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.history_rounded, size: 16),
+                        const SizedBox(width: 6),
+                        Text(l10n?.tabRecentCalls ?? 'Appels Récents'),
+                      ],
+                    ),
                   ),
                 ),
                 Tab(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.shield_outlined, size: 16),
-                      const SizedBox(width: 6),
-                      Text(l10n?.tabBlockedNumbers ?? 'Numéros Bloqués'),
-                    ],
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.shield_outlined, size: 16),
+                        const SizedBox(width: 6),
+                        Text(l10n?.tabBlockedNumbers ?? 'Numéros Bloqués'),
+                      ],
+                    ),
                   ),
                 ),
               ],
