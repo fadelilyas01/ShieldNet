@@ -2,15 +2,17 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 
-/// Bandeau de détection automatique de numéro copié dans le presse-papier
+/// Bandeau intelligent de détection de presse-papier (numéro suspect, lien de livraison ou SMS douteux)
 class ClipboardBanner extends StatelessWidget {
-  final String detectedNumber;
+  final String detectedContent;
+  final bool isLinkOrSms;
   final VoidCallback onVerify;
   final VoidCallback onDismiss;
 
   const ClipboardBanner({
     super.key,
-    required this.detectedNumber,
+    required this.detectedContent,
+    this.isLinkOrSms = false,
     required this.onVerify,
     required this.onDismiss,
   });
@@ -19,19 +21,27 @@ class ClipboardBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = AppTheme.cardBg(isDark);
+    final isEn = (l10n?.localeName == 'en') || (Localizations.localeOf(context).languageCode == 'en');
 
-    final borderColor = AppTheme.borderColor(isDark);
+    final cardBg = AppTheme.cardBg(isDark);
+    final borderColor = isDark ? AppTheme.borderColor(isDark) : const Color(0xFFCBD5E1);
+    final textPrimary = AppTheme.textPrimary(isDark);
+    final textSecondary = AppTheme.textSecondary(isDark);
+
+    final highlightColor = isLinkOrSms ? AppTheme.accentOrange : AppTheme.primaryColor;
 
     return Container(
+      margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         color: cardBg,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor),
+        border: Border.all(color: borderColor, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+            color: isDark
+                ? Colors.black.withValues(alpha: 0.3)
+                : const Color(0x0C0B132B),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -42,48 +52,69 @@ class ClipboardBanner extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: AppTheme.primaryColor.withValues(alpha: 0.1),
+              color: highlightColor.withValues(alpha: isDark ? 0.2 : 0.12),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.content_paste_search_rounded, color: AppTheme.primaryColor, size: 18),
+            child: Icon(
+              isLinkOrSms ? Icons.link_rounded : Icons.phone_forwarded_rounded,
+              color: highlightColor,
+              size: 20,
+            ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  l10n?.copiedNumberDetected ?? 'Numéro copié détecté',
-                  style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w600),
+                  isLinkOrSms
+                      ? (isEn ? 'Suspicious link or SMS in clipboard' : 'Lien ou SMS suspect copié')
+                      : (isEn ? 'Unsaved phone number detected' : 'Numéro de téléphone détecté'),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: textSecondary,
+                    fontWeight: FontWeight.w700,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
+                const SizedBox(height: 1),
                 Text(
-                  detectedNumber,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                  detectedContent,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: textPrimary,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
           ),
+          const SizedBox(width: 8),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.primaryColor,
+              backgroundColor: highlightColor,
               foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
             onPressed: onVerify,
-            child: Text(l10n?.btnVerify ?? 'Vérifier', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            child: Text(
+              isEn ? 'Inspect' : 'Vérifier',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+            ),
           ),
           const SizedBox(width: 6),
           IconButton(
-            icon: const Icon(Icons.close_rounded, size: 18, color: Colors.grey),
+            icon: Icon(Icons.close_rounded, size: 18, color: textSecondary),
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
             onPressed: onDismiss,
           ),
         ],
