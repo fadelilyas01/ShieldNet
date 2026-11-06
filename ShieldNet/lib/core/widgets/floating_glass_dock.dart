@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
 
-/// Barre de navigation flottante « Glass Dock » élite (Standard iOS 18 / VisionOS).
-/// Dispose d'un indicateur de capsule coulissant hardware-accelerated (120 FPS),
-/// d'un flou d'arrière-plan optique profond et de retours haptiques subtils.
+/// Barre de navigation flottante « Glass Dock » Haute Couture (Standard iOS 18 / VisionOS).
+/// Intègre une capsule active coulissante 120 FPS, un flou d'arrière-plan optique anti-éblouissement,
+/// un micro-joyau lumineux sous l'onglet actif et une lisibilité absolue en Light & Dark mode.
 class FloatingGlassDock extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onIndexChanged;
@@ -21,86 +21,90 @@ class FloatingGlassDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final activeColor = isDark ? AppTheme.primaryLightColor : AppTheme.primaryColor;
-    final inactiveColor = isDark ? const Color(0x9994A3B8) : const Color(0xFF64748B);
+
+    // Couleurs haute visibilité garantissant un contraste WCAG AAA sans fatigue oculaire
+    final activeColor = isDark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8);
+    final inactiveColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+    final activeLabelColor = isDark ? Colors.white : const Color(0xFF0F172A);
 
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.only(left: 20, right: 20, bottom: 12),
+        padding: const EdgeInsets.only(left: 22, right: 22, bottom: 12),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final totalWidth = constraints.maxWidth;
             final itemWidth = totalWidth / items.length;
-            const dockHeight = 64.0;
+            const dockHeight = 62.0;
 
             return ClipRRect(
-              borderRadius: BorderRadius.circular(32),
+              borderRadius: BorderRadius.circular(31),
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
                 child: Container(
                   height: dockHeight,
                   decoration: BoxDecoration(
-                    color: (isDark ? const Color(0xFF090D16) : Colors.white)
-                        .withValues(alpha: isDark ? 0.85 : 0.92),
-                    borderRadius: BorderRadius.circular(32),
+                    color: isDark
+                        ? const Color(0xEE080D1A) // Noir obsidienne profond feutré
+                        : const Color(0xF2F1F5F9), // Titane satiné anti-éblouissement (non aveuglant)
+                    borderRadius: BorderRadius.circular(31),
                     border: Border.all(
                       color: isDark
-                          ? const Color(0x2EFFFFFF)
-                          : const Color(0x22000000),
+                          ? const Color(0x33FFFFFF) // Liseré spéculaire subtil
+                          : const Color(0xFFCBD5E1), // Contour net 1px Slate 300
                       width: 1,
                     ),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.08),
-                        blurRadius: 24,
-                        offset: const Offset(0, 10),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
                         spreadRadius: -2,
                       ),
                       if (isDark)
                         BoxShadow(
-                          color: AppTheme.primaryColor.withValues(alpha: 0.12),
-                          blurRadius: 16,
+                          color: AppTheme.primaryColor.withValues(alpha: 0.15),
+                          blurRadius: 18,
                           offset: const Offset(0, 2),
                         ),
                     ],
                   ),
                   child: Stack(
                     children: [
-                      // Capsule active coulissante (Fluid Glide 120 FPS)
+                      // Capsule active coulissante (Fluid Glide 120 FPS physique)
                       AnimatedPositioned(
                         duration: const Duration(milliseconds: 260),
                         curve: Curves.easeOutCubic,
-                        left: selectedIndex * itemWidth + 6,
-                        top: 6,
-                        bottom: 6,
-                        width: itemWidth - 12,
+                        left: selectedIndex * itemWidth + 5,
+                        top: 5,
+                        bottom: 5,
+                        width: itemWidth - 10,
                         child: Container(
                           decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: isDark
-                                  ? [
-                                      AppTheme.primaryColor.withValues(alpha: 0.28),
-                                      AppTheme.primaryColor.withValues(alpha: 0.14),
-                                    ]
-                                  : [
-                                      AppTheme.primaryColor.withValues(alpha: 0.15),
-                                      AppTheme.primaryColor.withValues(alpha: 0.08),
+                            color: isDark ? null : Colors.white,
+                            gradient: isDark
+                                ? const LinearGradient(
+                                    colors: [
+                                      Color(0x382563EB),
+                                      Color(0x1F2563EB),
                                     ],
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                            ),
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                  )
+                                : null,
                             borderRadius: BorderRadius.circular(26),
                             border: Border.all(
                               color: isDark
-                                  ? AppTheme.primaryLightColor.withValues(alpha: 0.40)
-                                  : AppTheme.primaryColor.withValues(alpha: 0.25),
+                                  ? const Color(0x5560A5FA)
+                                  : const Color(0x332563EB),
                               width: 1,
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.30 : 0.15),
-                                blurRadius: 10,
+                                color: isDark
+                                    ? AppTheme.primaryColor.withValues(alpha: 0.35)
+                                    : const Color(0x140F172A),
+                                blurRadius: isDark ? 12 : 8,
                                 offset: const Offset(0, 2),
                               ),
                             ],
@@ -108,7 +112,7 @@ class FloatingGlassDock extends StatelessWidget {
                         ),
                       ),
 
-                      // Rangée d'onglets tactiles
+                      // Onglets tactiles avec micro-interactions et retour haptique
                       Row(
                         children: List.generate(items.length, (index) {
                           final item = items[index];
@@ -120,7 +124,7 @@ class FloatingGlassDock extends StatelessWidget {
                               child: InkWell(
                                 onTap: () {
                                   if (!isSelected) {
-                                    HapticFeedback.selectionClick();
+                                    HapticFeedback.lightImpact();
                                     onIndexChanged(index);
                                   }
                                 },
@@ -132,29 +136,47 @@ class FloatingGlassDock extends StatelessWidget {
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       AnimatedScale(
-                                        scale: isSelected ? 1.08 : 0.95,
+                                        scale: isSelected ? 1.08 : 0.94,
                                         duration: const Duration(milliseconds: 200),
                                         curve: Curves.easeOutBack,
                                         child: Icon(
                                           isSelected ? item.selectedIcon : item.icon,
                                           color: isSelected ? activeColor : inactiveColor,
-                                          size: 22,
+                                          size: 21,
                                         ),
                                       ),
-                                      const SizedBox(height: 3),
+                                      const SizedBox(height: 2),
                                       AnimatedDefaultTextStyle(
                                         duration: const Duration(milliseconds: 200),
                                         style: TextStyle(
                                           fontSize: 10.5,
                                           fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                                           letterSpacing: -0.2,
-                                          color: isSelected ? activeColor : inactiveColor,
-                                          fontFamily: 'Roboto',
+                                          color: isSelected ? activeLabelColor : inactiveColor,
                                         ),
                                         child: Text(
                                           item.label,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      // Micro-joyau lumineux sous l'onglet actif
+                                      AnimatedContainer(
+                                        duration: const Duration(milliseconds: 200),
+                                        margin: const EdgeInsets.only(top: 2),
+                                        width: isSelected ? 3.5 : 0,
+                                        height: isSelected ? 3.5 : 0,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: activeColor,
+                                          boxShadow: isSelected
+                                              ? [
+                                                  BoxShadow(
+                                                    color: activeColor.withValues(alpha: 0.8),
+                                                    blurRadius: 3,
+                                                  ),
+                                                ]
+                                              : null,
                                         ),
                                       ),
                                     ],

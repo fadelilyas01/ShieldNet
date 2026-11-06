@@ -883,7 +883,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
               Text(
                 l10n?.noRecentCallsDesc ?? 'Les appels récents s\'afficheront ici avec leur état de sécurité.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.grey, fontSize: 13, height: 1.4),
+                style: TextStyle(color: AppTheme.textSecondary(isDark), fontSize: 13, height: 1.4),
               ),
             ],
           ),
@@ -923,7 +923,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                 ),
                 Text(
                   l10n?.auditHeaderDesc ?? (isEn ? 'Scans your last 50 calls to detect potential spam' : 'Analyse vos 50 derniers appels pour détecter d\'éventuels spams'),
-                  style: const TextStyle(color: Colors.grey, fontSize: 11),
+                  style: TextStyle(color: AppTheme.textSecondary(isDark), fontSize: 11),
                 ),
               ],
             ),
@@ -1196,7 +1196,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                           (isEn
                               ? '$publicThreatCount known scams are automatically blocked in the background. Your personal blocklist is shown below.'
                               : '$publicThreatCount arnaques connues sont automatiquement bloquées pour vous protéger. Vos blocages personnels sont listés ci-dessous.'),
-                      style: const TextStyle(color: Colors.grey, fontSize: 11, height: 1.35),
+                      style: TextStyle(color: AppTheme.textSecondary(isDark), fontSize: 11, height: 1.35),
                     ),
                   ],
                 ),
@@ -1282,7 +1282,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                                         ? (l10n?.noBlockedNumbersDesc ?? (isEn ? 'The numbers you block yourself will appear here. General scams are filtered automatically.' : 'Les numéros que vous décidez de bloquer s\'afficheront ici. Les arnaques connues sont déjà bloquées automatiquement.'))
                                         : (l10n?.tryAnotherSearch ?? 'Essayez avec un autre terme de recherche.'),
                                     textAlign: TextAlign.center,
-                                    style: const TextStyle(color: Colors.grey, fontSize: 13, height: 1.4),
+                                    style: TextStyle(color: AppTheme.textSecondary(isDark), fontSize: 13, height: 1.4),
                                   ),
                                   if (_searchFilter.isEmpty) ...[
                                     const SizedBox(height: 20),
@@ -1373,7 +1373,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                                     ),
                                   ),
                                   IconButton(
-                                    icon: const Icon(Icons.lock_open_rounded, size: 18, color: Colors.grey),
+                                    icon: Icon(Icons.lock_open_rounded, size: 18, color: AppTheme.textSecondary(isDark)),
                                     tooltip: l10n?.unblockActionBtn ?? (isEn ? 'Unblock' : 'Débloquer'),
                                     onPressed: () async {
                                       HapticFeedback.lightImpact();

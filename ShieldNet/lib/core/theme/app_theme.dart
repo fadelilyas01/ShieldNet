@@ -18,19 +18,19 @@ class AppTheme {
 
   // Mode Sombre : Noir Obsidienne OLED Pur & Surfaces Anthracite Haute Précision (S24 120Hz)
   static const Color backgroundDark = Color(0xFF000000); // Noir OLED Absolu
-  static const Color surfaceDark = Color(0xFF090D16); // Surface Sombre Haute Fidélité
-  static const Color surfaceSubtleDark = Color(0xFF111827); // Surface Secondaire
-  static const Color borderDark = Color(0x1AFFFFFF); // Bordure Hairline 10% Blanc (Standard Apple/Linear)
-  static const Color textPrimaryDark = Color(0xFFF9FAFB); // Blanc Titane
-  static const Color textSecondaryDark = Color(0xFF9CA3AF); // Gris Moyen Neutre
+  static const Color surfaceDark = Color(0xFF0A0F1D); // Surface Sombre Haute Fidélité
+  static const Color surfaceSubtleDark = Color(0xFF131A2E); // Surface Secondaire
+  static const Color borderDark = Color(0x24FFFFFF); // Bordure Hairline 14% Blanc (Standard Apple/Linear)
+  static const Color textPrimaryDark = Color(0xFFF8FAFC); // Blanc Titane
+  static const Color textSecondaryDark = Color(0xFF94A3B8); // Gris Moyen Neutre
 
-  // Mode Clair Adouci Anti-Fatigue : Teinte Titane / Papier Soie Haute Lisibilité (Anti-Éblouissement)
-  static const Color backgroundLight = Color(0xFFE5E9EE); // Gris Titane doux anti-éblouissement
-  static const Color surfaceLight = Color(0xFFF1F4F7); // Surface de carte feutrée
-  static const Color surfaceSubtleLight = Color(0xFFDBE2E8); // Surface secondaire / champs
-  static const Color borderLight = Color(0xFFCBD5E1); // Bordure 1px Slate 300 très nette
-  static const Color textPrimaryLight = Color(0xFF0F172A); // Encre Profonde Haute Définition
-  static const Color textSecondaryLight = Color(0xFF475569); // Slate 600 très lisible
+  // Mode Clair Sérénité Anti-Fatigue : Fond Gris Doux & Cartes Blanches Découpées (Ultra-Lisible & Zéro Éblouissement)
+  static const Color backgroundLight = Color(0xFFF1F4F8); // Fond feutré anti-éblouissement
+  static const Color surfaceLight = Color(0xFFFFFFFF); // Cartes blanches nettes et découpées
+  static const Color surfaceSubtleLight = Color(0xFFE2E8F0); // Surface secondaire / champs de saisie
+  static const Color borderLight = Color(0xFFCBD5E1); // Bordure 1px nette Slate 300
+  static const Color textPrimaryLight = Color(0xFF0B132B); // Encre ultra-noire, 100% lisible
+  static const Color textSecondaryLight = Color(0xFF334155); // Slate foncé très contrasté (contraste 9.5:1)
 
   // Dégradés Professionnels Sobres (Ton sur Ton)
   static const LinearGradient shieldActiveGradient = LinearGradient(
@@ -55,6 +55,8 @@ class AppTheme {
   static Color cardBg(bool isDark) => isDark ? surfaceDark : surfaceLight;
   static Color cardSubtleBg(bool isDark) => isDark ? surfaceSubtleDark : surfaceSubtleLight;
   static Color borderColor(bool isDark) => isDark ? borderDark : borderLight;
+  static Color textPrimary(bool isDark) => isDark ? textPrimaryDark : textPrimaryLight;
+  static Color textSecondary(bool isDark) => isDark ? textSecondaryDark : textSecondaryLight;
 
   // Accessibilité & Mode Interface Simplifiée (Seniors / Aînés)
   static const double seniorFontMultiplier = 1.25;

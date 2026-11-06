@@ -357,13 +357,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           const SizedBox(height: 18),
 
-          // 6. Boîte à outils professionnelle & Diagnostic
-          _buildSectionHeader(isEn ? 'PROFESSIONAL TOOLKIT & DIAGNOSTICS' : 'OUTILS PROFESSIONNELS & DIAGNOSTIC'),
+          // 6. Boîte à outils de sécurité simplifiée & humaine
+          _buildSectionHeader(isEn ? 'SECURITY TOOLS & DIAGNOSTICS' : 'BOÎTE À OUTILS SÉCURITÉ'),
           _buildCard(
             cardBg: cardBg,
             borderColor: borderColor,
             children: [
-              // 1. Inspecteur SMS & URLs Anti-Hameçonnage
+              // 1. Vérificateur de SMS & Liens Douteux
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 leading: Container(
@@ -379,16 +379,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   child: const Icon(Icons.mark_email_read_rounded, color: AppTheme.accentCyan, size: 20),
                 ),
                 title: Text(
-                  isEn ? 'SMS & URL Threat Inspector' : 'Inspecteur SMS & Liens Sécurisé',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  isEn ? 'Suspicious SMS & Link Checker' : 'Vérificateur de SMS & Liens Douteux',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: AppTheme.textPrimary(isDark),
+                  ),
                 ),
                 subtitle: Text(
                   isEn
-                      ? 'Local heuristic analysis of parcel scams & fake bank alerts'
-                      : 'Analyse heuristique locale 100% hors-ligne des faux SMS',
+                      ? 'Inspect suspicious messages without sharing your personal data'
+                      : 'Vérifiez un SMS ou un colis suspect sans partager vos messages',
                   style: TextStyle(
                     fontSize: 12,
-                    color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
+                    color: AppTheme.textSecondary(isDark),
                   ),
                 ),
                 trailing: Row(
@@ -400,10 +404,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         color: AppTheme.accentCyan.withValues(alpha: isDark ? 0.18 : 0.1),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Text('OFFLINE', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppTheme.accentCyan)),
+                      child: Text(
+                        isEn ? 'PRIVATE' : 'PRIVÉ',
+                        style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppTheme.accentCyan),
+                      ),
                     ),
                     const SizedBox(width: 8),
-                    const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                    Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppTheme.textSecondary(isDark)),
                   ],
                 ),
                 onTap: () {
@@ -415,7 +422,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
               Divider(height: 1, indent: 56, color: borderColor),
 
-              // 2. Numéros d'urgence & Contacts sacralisés
+              // 2. Numéros d'urgence & Contacts prioritaires
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 leading: Container(
@@ -431,16 +438,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   child: const Icon(Icons.health_and_safety_rounded, color: AppTheme.accentGreen, size: 20),
                 ),
                 title: Text(
-                  isEn ? 'Emergency & Whitelisted Contacts' : 'Numéros d\'Urgence & Liste Sacralisée',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  isEn ? 'Emergency & Priority Contacts' : 'Contacts d\'Urgence & Famille',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: AppTheme.textPrimary(isDark),
+                  ),
                 ),
                 subtitle: Text(
                   isEn
-                      ? '911, 811 and medical contacts guaranteed never blocked'
-                      : '911, 811 et contacts médicaux garantis sans filtrage',
+                      ? '911, 811 and medical contacts will always ring normally'
+                      : 'Le 911, le 811 et vos proches prioritaires ne sont jamais filtrés',
                   style: TextStyle(
                     fontSize: 12,
-                    color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
+                    color: AppTheme.textSecondary(isDark),
                   ),
                 ),
                 trailing: Row(
@@ -452,10 +463,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.18 : 0.1),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Text('PRIORITÉ', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppTheme.accentGreen)),
+                      child: Text(
+                        isEn ? 'ALLOWED' : 'AUTORISÉ',
+                        style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppTheme.accentGreen),
+                      ),
                     ),
                     const SizedBox(width: 8),
-                    const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                    Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppTheme.textSecondary(isDark)),
                   ],
                 ),
                 onTap: () {
@@ -467,7 +481,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
               Divider(height: 1, indent: 56, color: borderColor),
 
-              // 3. Diagnostic & Intégrité Télécom Native
+              // 3. Diagnostic de bon fonctionnement
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 leading: Container(
@@ -480,19 +494,23 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       width: 1,
                     ),
                   ),
-                  child: const Icon(Icons.terminal_rounded, color: AppTheme.primaryLightColor, size: 20),
+                  child: const Icon(Icons.shield_rounded, color: AppTheme.primaryLightColor, size: 20),
                 ),
                 title: Text(
-                  isEn ? 'Telecom Engine & SQLite Diagnostic' : 'Diagnostic Moteur Télécom & SQLite',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  isEn ? 'Call Blocker Self-Test' : 'Diagnostic du Bloqueur d\'Appels',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: AppTheme.textPrimary(isDark),
+                  ),
                 ),
                 subtitle: Text(
                   isEn
-                      ? 'Native CallScreening bridge, WAL sync & API latency gauge'
-                      : 'Pont natif Android, validation WAL & latence API',
+                      ? 'Quick check ensuring call protection is running on your phone'
+                      : 'Vérifie que la protection fonctionne parfaitement sur votre appareil',
                   style: TextStyle(
                     fontSize: 12,
-                    color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
+                    color: AppTheme.textSecondary(isDark),
                   ),
                 ),
                 trailing: Row(
@@ -504,10 +522,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.18 : 0.1),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Text('MOTEUR', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppTheme.primaryLightColor)),
+                      child: Text(
+                        isEn ? 'CHECK' : 'CONTRÔLE',
+                        style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppTheme.primaryLightColor),
+                      ),
                     ),
                     const SizedBox(width: 8),
-                    const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                    Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppTheme.textSecondary(isDark)),
                   ],
                 ),
                 onTap: () {
@@ -519,7 +540,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
               Divider(height: 1, indent: 56, color: borderColor),
 
-              // 4. Observabilité & Télémétrie Système
+              // 4. Rapport d'activité & Efficacité
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 leading: Container(
@@ -535,16 +556,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   child: const Icon(Icons.insights_rounded, color: Color(0xFFA78BFA), size: 20),
                 ),
                 title: Text(
-                  isEn ? 'System Telemetry & Health Metrics' : 'Télémétrie Système & Métriques',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  isEn ? 'Protection Activity & Impact' : 'Rapport d\'Activité & Efficacité',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: AppTheme.textPrimary(isDark),
+                  ),
                 ),
                 subtitle: Text(
                   isEn
-                      ? 'Interception performance, filter hit rate & feedback logs'
-                      : 'Taux de réussite des filtres, performance & logs',
+                      ? 'Overview of prevented spam calls and overall protection state'
+                      : 'Consultez les menaces neutralisées et l\'état de votre sécurité',
                   style: TextStyle(
                     fontSize: 12,
-                    color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
+                    color: AppTheme.textSecondary(isDark),
                   ),
                 ),
                 trailing: Row(
@@ -556,10 +581,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         color: const Color(0xFF8B5CF6).withValues(alpha: isDark ? 0.18 : 0.1),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Text('SANTÉ', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFFA78BFA))),
+                      child: Text(
+                        isEn ? 'REPORT' : 'BILAN',
+                        style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFFA78BFA)),
+                      ),
                     ),
                     const SizedBox(width: 8),
-                    const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                    Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppTheme.textSecondary(isDark)),
                   ],
                 ),
                 onTap: () {

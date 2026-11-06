@@ -35,6 +35,13 @@ class MetricsStrip extends StatelessWidget {
           color: isDark ? AppTheme.borderDark : AppTheme.borderLight,
           width: 1,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Row(
         children: [
