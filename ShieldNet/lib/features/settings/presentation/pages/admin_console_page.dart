@@ -491,6 +491,8 @@ class _AdminConsolePageState extends ConsumerState<AdminConsolePage> with Single
     final l10n = AppLocalizations.of(context);
     final isEn = (l10n?.localeName == 'en') || (Localizations.localeOf(context).languageCode == 'en');
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -532,7 +534,7 @@ class _AdminConsolePageState extends ConsumerState<AdminConsolePage> with Single
           controller: _tabController,
           isScrollable: true,
           labelColor: isSuperAdmin ? AppTheme.accentOrange : AppTheme.primaryColor,
-          unselectedLabelColor: Colors.grey,
+          unselectedLabelColor: AppTheme.textSecondary(isDark),
           indicatorColor: isSuperAdmin ? AppTheme.accentOrange : AppTheme.primaryColor,
           tabs: [
             Tab(icon: const Icon(Icons.dashboard_rounded), text: l10n?.adminTabOverview ?? (isEn ? 'Overview' : 'Vue d\'ensemble')),

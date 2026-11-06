@@ -93,24 +93,32 @@ class AdminOverviewTab extends ConsumerWidget {
         // Métriques globales
         Text(
           isEn ? 'REAL-TIME SERVER METRICS' : 'MÉTRIQUES SERVEUR EN TEMPS RÉEL',
-          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.grey, letterSpacing: 1.1),
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppTheme.textSecondary(isDark), letterSpacing: 1.1),
         ),
         const SizedBox(height: 8),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 1.38,
-          children: [
-            _buildStatBox(isEn ? 'Active Users' : 'Utilisateurs Actifs', '${stats?['active_users'] ?? stats?['total_users'] ?? 0}', AppTheme.accentOrange, Icons.people_alt_rounded, cardBg, borderColor),
-            _buildStatBox(isEn ? 'Blocked Numbers' : 'Numéros Bloqués', '${stats?['total_blocked'] ?? 0}', AppTheme.accentRed, Icons.block_rounded, cardBg, borderColor),
-            _buildStatBox(isEn ? 'Filtered Calls' : 'Appels Filtrés', '${stats?['filtered_calls_count'] ?? (stats?['total_reports'] != null ? (stats!['total_reports'] * 8) : 0)}', AppTheme.accentCyan, Icons.phone_disabled_rounded, cardBg, borderColor),
-            _buildStatBox(isEn ? 'False Positives Prevented' : 'Faux Positifs Évités', '${stats?['false_positives_prevented'] ?? stats?['total_auto_consensus'] ?? 0}', AppTheme.accentGreen, Icons.verified_user_rounded, cardBg, borderColor),
-            _buildStatBox(isEn ? 'Citizen Reports' : 'Signalements Citoyens', '${stats?['total_reports'] ?? 0}', AppTheme.primaryColor, Icons.report_problem_rounded, cardBg, borderColor),
-            _buildStatBox(isEn ? 'Approved Numbers' : 'Numéros Autorisés', '${stats?['total_whitelisted'] ?? 0}', Colors.teal, Icons.how_to_reg_rounded, cardBg, borderColor),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final int crossAxisCount = width > 760 ? 4 : (width < 340 ? 1 : 2);
+            final double childAspectRatio = width > 760 ? 1.5 : (width < 340 ? 2.8 : 1.35);
+
+            return GridView.count(
+              crossAxisCount: crossAxisCount,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              childAspectRatio: childAspectRatio,
+              children: [
+                _buildStatBox(isEn ? 'Active Users' : 'Utilisateurs Actifs', '${stats?['active_users'] ?? stats?['total_users'] ?? 0}', AppTheme.accentOrange, Icons.people_alt_rounded, cardBg, borderColor),
+                _buildStatBox(isEn ? 'Blocked Numbers' : 'Numéros Bloqués', '${stats?['total_blocked'] ?? 0}', AppTheme.accentRed, Icons.block_rounded, cardBg, borderColor),
+                _buildStatBox(isEn ? 'Filtered Calls' : 'Appels Filtrés', '${stats?['filtered_calls_count'] ?? (stats?['total_reports'] != null ? (stats!['total_reports'] * 8) : 0)}', AppTheme.accentCyan, Icons.phone_disabled_rounded, cardBg, borderColor),
+                _buildStatBox(isEn ? 'False Positives Prevented' : 'Faux Positifs Évités', '${stats?['false_positives_prevented'] ?? stats?['total_auto_consensus'] ?? 0}', AppTheme.accentGreen, Icons.verified_user_rounded, cardBg, borderColor),
+                _buildStatBox(isEn ? 'Citizen Reports' : 'Signalements Citoyens', '${stats?['total_reports'] ?? 0}', AppTheme.primaryColor, Icons.report_problem_rounded, cardBg, borderColor),
+                _buildStatBox(isEn ? 'Approved Numbers' : 'Numéros Autorisés', '${stats?['total_whitelisted'] ?? 0}', Colors.teal, Icons.how_to_reg_rounded, cardBg, borderColor),
+              ],
+            );
+          },
         ),
         const SizedBox(height: 24),
 
