@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shieldnet/core/providers/app_providers.dart';
@@ -12,6 +13,7 @@ import 'package:shieldnet/features/settings/presentation/pages/preferences_page.
 import 'package:shieldnet/features/settings/presentation/pages/settings_page.dart';
 import 'package:shieldnet/features/settings/presentation/widgets/auth_bottom_sheet.dart';
 import 'package:shieldnet/features/settings/presentation/widgets/admin_overview_tab.dart';
+import 'package:shieldnet/l10n/app_localizations.dart';
 
 class FakeResponsiveAuthNotifier extends StateNotifier<UserModel?> implements AuthNotifier {
   FakeResponsiveAuthNotifier(super.initialState);
@@ -285,12 +287,20 @@ void main() {
                 seniorModeProvider.overrideWithValue(isSenior),
               ],
               child: MaterialApp(
+                locale: const Locale('fr'),
+                localizationsDelegates: const [
+                  AppLocalizations.delegate,
+                  GlobalMaterialLocalizations.delegate,
+                  GlobalWidgetsLocalizations.delegate,
+                  GlobalCupertinoLocalizations.delegate,
+                ],
+                supportedLocales: const [Locale('fr'), Locale('en')],
                 home: MediaQuery(
                   data: MediaQueryData(
                     size: vpSize,
                     textScaler: scaler,
                   ),
-                  child: const Scaffold(body: DashboardPage()),
+                  child: const DashboardPage(),
                 ),
               ),
             ),
@@ -317,12 +327,20 @@ void main() {
                 seniorModeProvider.overrideWithValue(isSenior),
               ],
               child: MaterialApp(
+                locale: const Locale('fr'),
+                localizationsDelegates: const [
+                  AppLocalizations.delegate,
+                  GlobalMaterialLocalizations.delegate,
+                  GlobalWidgetsLocalizations.delegate,
+                  GlobalCupertinoLocalizations.delegate,
+                ],
+                supportedLocales: const [Locale('fr'), Locale('en')],
                 home: MediaQuery(
                   data: MediaQueryData(
                     size: vpSize,
                     textScaler: scaler,
                   ),
-                  child: const Scaffold(body: PreferencesPage()),
+                  child: const PreferencesPage(),
                 ),
               ),
             ),
@@ -349,12 +367,20 @@ void main() {
                 seniorModeProvider.overrideWithValue(isSenior),
               ],
               child: MaterialApp(
+                locale: const Locale('fr'),
+                localizationsDelegates: const [
+                  AppLocalizations.delegate,
+                  GlobalMaterialLocalizations.delegate,
+                  GlobalWidgetsLocalizations.delegate,
+                  GlobalCupertinoLocalizations.delegate,
+                ],
+                supportedLocales: const [Locale('fr'), Locale('en')],
                 home: MediaQuery(
                   data: MediaQueryData(
                     size: vpSize,
                     textScaler: scaler,
                   ),
-                  child: const Scaffold(body: ActivityPage()),
+                  child: const ActivityPage(),
                 ),
               ),
             ),

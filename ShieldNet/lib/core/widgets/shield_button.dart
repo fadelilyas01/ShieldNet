@@ -320,45 +320,49 @@ class _ShieldButtonState extends State<ShieldButton> {
         color: foregroundColor,
         letterSpacing: -0.2,
       ),
+      maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );
 
-    final content = _effectiveLoading
-        ? Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.2,
-                  valueColor: AlwaysStoppedAnimation<Color>(foregroundColor),
-                ),
-              ),
-              if (widget.loadingLabel != null) ...[
-                const SizedBox(width: 10),
-                Flexible(child: labelWidget),
-              ],
-            ],
-          )
-        : Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (widget.icon != null) ...[
-                IconTheme(
-                  data: IconThemeData(
-                    color: foregroundColor,
-                    size: fontSize + 3,
+    final content = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: _effectiveLoading
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    valueColor: AlwaysStoppedAnimation<Color>(foregroundColor),
                   ),
-                  child: widget.icon!,
                 ),
-                const SizedBox(width: 8),
+                if (widget.loadingLabel != null) ...[
+                  const SizedBox(width: 10),
+                  labelWidget,
+                ],
               ],
-              Flexible(child: labelWidget),
-            ],
-          );
+            )
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (widget.icon != null) ...[
+                  IconTheme(
+                    data: IconThemeData(
+                      color: foregroundColor,
+                      size: fontSize + 3,
+                    ),
+                    child: widget.icon!,
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                labelWidget,
+              ],
+            ),
+    );
 
     final buttonWidget = AnimatedContainer(
       duration: const Duration(milliseconds: 150),
