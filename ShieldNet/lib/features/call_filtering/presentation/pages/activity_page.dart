@@ -16,6 +16,7 @@ import '../../domain/entities/blacklisted_entry.dart';
 import '../../../../core/services/call_log_helper.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../core/widgets/shield_button.dart';
+import '../../../../core/widgets/shield_badge.dart';
 import '../../../../core/utils/safe_state.dart';
 import '../../../../core/error/user_friendly_error.dart';
 
@@ -998,21 +999,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
           final titleText = call.name?.isNotEmpty == true ? call.name! : (rawNum.isNotEmpty ? CryptoUtils.maskPhoneNumber(rawNum) : defaultUnknown);
 
           final itemWidget = Container(
-            decoration: BoxDecoration(
-              color: cardBg,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isDark ? AppTheme.borderDark : AppTheme.borderLight,
-                width: 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.02),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
+            decoration: AppTheme.cardDecoration(isDark, customBg: cardBg),
             child: ListTile(
               leading: Container(
                 padding: const EdgeInsets.all(10),
@@ -1051,20 +1038,9 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                 overflow: TextOverflow.ellipsis,
               ),
               trailing: isBlocked
-                  ? Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppTheme.accentRed.withValues(alpha: isDark ? 0.15 : 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: AppTheme.accentRed.withValues(alpha: isDark ? 0.3 : 0.2),
-                          width: 1,
-                        ),
-                      ),
-                      child: Text(
-                        l10n?.badgeBlocked ?? 'Bloqué',
-                        style: const TextStyle(color: AppTheme.accentRed, fontWeight: FontWeight.bold, fontSize: 11),
-                      ),
+                  ? ShieldBadge(
+                      label: l10n?.badgeBlocked ?? 'Bloqué',
+                      variant: ShieldBadgeVariant.danger,
                     )
                   : IconButton(
                       icon: const Icon(Icons.shield_outlined, color: AppTheme.accentRed, size: 20),
@@ -1315,10 +1291,10 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                           final catColor = _getCategoryColor(item.category);
 
                           final tileWidget = Container(
-                            decoration: BoxDecoration(
-                              color: cardBg,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: borderColor),
+                            decoration: AppTheme.cardDecoration(
+                              isDark,
+                              customBg: cardBg,
+                              customBorderColor: borderColor,
                             ),
                             child: ListTile(
                               onTap: () => _showBlockedDetailsModal(context, item),
@@ -1339,18 +1315,11 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                               subtitle: Row(
                                 children: [
                                   Flexible(
-                                    child: Container(
-                                      margin: const EdgeInsets.only(top: 4),
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: catColor.withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        _formatCategory(item.category, isEn),
-                                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: catColor),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: ShieldBadge(
+                                        label: _formatCategory(item.category, isEn),
+                                        customColor: catColor,
                                       ),
                                     ),
                                   ),
@@ -1359,16 +1328,9 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: AppTheme.accentRed.withValues(alpha: 0.1),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      '${item.riskScore}% ${l10n?.riskWord ?? "risque"}',
-                                      style: const TextStyle(color: AppTheme.accentRed, fontWeight: FontWeight.bold, fontSize: 11),
-                                    ),
+                                  ShieldBadge(
+                                    label: '${item.riskScore}% ${l10n?.riskWord ?? "risque"}',
+                                    variant: ShieldBadgeVariant.danger,
                                   ),
                                   IconButton(
                                     icon: Icon(Icons.lock_open_rounded, size: 18, color: AppTheme.textSecondary(isDark)),

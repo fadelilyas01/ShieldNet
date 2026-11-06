@@ -17,11 +17,11 @@
         <span class="soc-status-badge" role="status" aria-label="Statut du système">
           <span class="status-dot"></span> Opérationnel &bull; Latence &lt; 2 ms
         </span>
-        <a href="/admin/operations/triage/" class="btn-senior btn-senior-primary">
+        <a href="{% url 'admin-triage-dashboard' %}" class="btn-senior btn-senior-primary">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
           <span>File de Triage</span>
         </a>
-        <a href="/admin/operations/sandbox/" class="btn-senior btn-senior-secondary">
+        <a href="{% url 'admin-sandbox-dashboard' %}" class="btn-senior btn-senior-secondary">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
           <span>Auditer un Numéro</span>
         </a>
@@ -96,7 +96,7 @@
             <h2 class="surface-title">Signalements en Attente d'Arbitrage</h2>
             <p class="surface-subtitle">Numéros nécessitant une validation par un opérateur SOC</p>
           </div>
-          <a href="/admin/operations/triage/" class="link-subtle">Accéder au triage &rarr;</a>
+          <a href="{% url 'admin-triage-dashboard' %}" class="link-subtle">Accéder au triage &rarr;</a>
         </div>
 
         <div class="table-container">
@@ -126,7 +126,7 @@
                 </td>
                 <td class="font-tabular">{{ item.reports_count|default:"1" }}</td>
                 <td style="text-align: right;">
-                  <a href="/admin/operations/triage/" class="btn-table-action" title="Examiner dans le centre de triage">
+                  <a href="{% url 'admin-triage-dashboard' %}" class="btn-table-action" title="Examiner dans le centre de triage">
                     Examiner
                   </a>
                 </td>

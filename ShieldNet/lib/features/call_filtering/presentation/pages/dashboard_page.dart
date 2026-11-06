@@ -26,6 +26,7 @@ import '../../../../core/services/home_widget_sync_service.dart';
 import '../../../../core/widgets/shield_button.dart';
 import '../../../../core/widgets/shield_icon_button.dart';
 import '../../../../core/widgets/shield_skeleton.dart';
+import '../../../../core/widgets/shield_badge.dart';
 import '../../../../core/utils/safe_state.dart';
 
 class DashboardPage extends ConsumerStatefulWidget {
@@ -704,11 +705,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
               ),
               loading: () => Container(
                 padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
-                decoration: BoxDecoration(
-                  color: cardBg,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: AppTheme.borderColor(isDark)),
-                ),
+                decoration: AppTheme.cardDecoration(isDark, customBg: cardBg),
                 child: const Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -778,11 +775,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
             blacklistAsync.when(
               loading: () => Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: BoxDecoration(
-                  color: cardBg,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppTheme.borderColor(isDark)),
-                ),
+                decoration: AppTheme.cardDecoration(isDark, customBg: cardBg),
                 child: Column(
                   children: List.generate(
                     3,
@@ -815,21 +808,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                 if (userEntries.isEmpty) {
                   return Container(
                     padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
-                    decoration: BoxDecoration(
-                      color: cardBg,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: AppTheme.borderColor(isDark),
-                        width: 1,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.02),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
+                    decoration: AppTheme.cardDecoration(isDark, customBg: cardBg),
                     child: Column(
                       children: [
                         Container(
@@ -874,21 +853,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
 
                 final recentItems = userEntries.take(4).toList();
                 return Container(
-                  decoration: BoxDecoration(
-                    color: cardBg,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: AppTheme.borderColor(isDark),
-                      width: 1,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: isDark ? 0.14 : 0.02),
-                        blurRadius: 10,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
+                  decoration: AppTheme.cardDecoration(isDark, customBg: cardBg),
+                  clipBehavior: Clip.antiAlias,
                   child: ListView.separated(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
@@ -939,20 +905,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        trailing: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                          decoration: BoxDecoration(
-                            color: catColor.withValues(alpha: isDark ? 0.18 : 0.12),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: catColor.withValues(alpha: isDark ? 0.35 : 0.22),
-                              width: 1,
-                            ),
-                          ),
-                          child: Text(
-                            l10n?.badgeBlocked ?? 'Bloqué',
-                            style: TextStyle(color: catColor, fontSize: 10.5, fontWeight: FontWeight.w800),
-                          ),
+                        trailing: ShieldBadge(
+                          label: l10n?.badgeBlocked ?? 'Bloqué',
+                          customColor: catColor,
                         ),
                       );
                     },

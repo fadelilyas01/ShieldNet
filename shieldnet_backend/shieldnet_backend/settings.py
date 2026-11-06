@@ -298,8 +298,13 @@ STORAGES = {
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-LOGIN_REDIRECT_URL = '/admin/'
-LOGIN_URL = '/admin/login/'
+# URL d'administration secrète et dynamique (Obscurcissement contre le ciblage automatisé des bots SOC)
+DJANGO_ADMIN_URL = os.environ.get('DJANGO_ADMIN_URL', 'shield-ops-gateway').strip().strip('/')
+if not DJANGO_ADMIN_URL:
+    DJANGO_ADMIN_URL = 'shield-ops-gateway'
+
+LOGIN_REDIRECT_URL = f'/{DJANGO_ADMIN_URL}/'
+LOGIN_URL = f'/{DJANGO_ADMIN_URL}/login/'
 
 # Configuration CORS et CSRF durcie pour la production
 if DEBUG:

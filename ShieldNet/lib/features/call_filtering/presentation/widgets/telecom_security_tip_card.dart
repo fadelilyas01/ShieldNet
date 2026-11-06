@@ -99,18 +99,7 @@ class _TelecomSecurityTipCardState extends State<TelecomSecurityTipCard> {
     final current = tips[_tipIndex];
 
     return Container(
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: borderColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+      decoration: AppTheme.cardDecoration(isDark, customBg: cardBg, customBorderColor: borderColor),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

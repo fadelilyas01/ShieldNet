@@ -58,6 +58,48 @@ class AppTheme {
   static Color textPrimary(bool isDark) => isDark ? textPrimaryDark : textPrimaryLight;
   static Color textSecondary(bool isDark) => isDark ? textSecondaryDark : textSecondaryLight;
 
+  // Géométrie & Rayons Harmoniques (Harmonized Geometry Scale — Linear / Apple HIG)
+  static const double cardBorderRadius = 20.0;
+  static const double inputBorderRadius = 14.0;
+  static const double badgeBorderRadius = 8.0;
+
+  static final BorderRadius cardRadius = BorderRadius.circular(cardBorderRadius);
+  static final BorderRadius inputRadius = BorderRadius.circular(inputBorderRadius);
+  static final BorderRadius badgeRadius = BorderRadius.circular(badgeBorderRadius);
+
+  /// Décoration unifiée pour toutes les cartes de l'application (Éradication du patchwork visuel)
+  static BoxDecoration cardDecoration(
+    bool isDark, {
+    Color? customBorderColor,
+    Color? customBg,
+    List<BoxShadow>? customShadow,
+  }) {
+    return BoxDecoration(
+      color: customBg ?? cardBg(isDark),
+      borderRadius: cardRadius,
+      border: Border.all(
+        color: customBorderColor ?? borderColor(isDark),
+        width: 1.0,
+      ),
+      boxShadow: customShadow ??
+          (isDark
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.22),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
+              : [
+                  BoxShadow(
+                    color: const Color(0xFF64748B).withValues(alpha: 0.08),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ]),
+    );
+  }
+
   // Accessibilité & Mode Interface Simplifiée (Seniors / Aînés)
   static const double seniorFontMultiplier = 1.25;
   static const double seniorMinButtonHeight = 58.0;

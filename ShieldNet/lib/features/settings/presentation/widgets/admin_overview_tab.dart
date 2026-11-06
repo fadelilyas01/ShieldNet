@@ -48,7 +48,7 @@ class AdminOverviewTab extends ConsumerWidget {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             gradient: AppTheme.brandGradient,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: AppTheme.cardRadius,
           ),
           child: Row(
             children: [
@@ -130,7 +130,7 @@ class AdminOverviewTab extends ConsumerWidget {
         const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: cardBg, borderRadius: BorderRadius.circular(16), border: Border.all(color: borderColor)),
+          decoration: AppTheme.cardDecoration(isDark, customBg: cardBg, customBorderColor: borderColor),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -156,7 +156,7 @@ class AdminOverviewTab extends ConsumerWidget {
         const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: cardBg, borderRadius: BorderRadius.circular(16), border: Border.all(color: borderColor)),
+          decoration: AppTheme.cardDecoration(isDark, customBg: cardBg, customBorderColor: borderColor),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -201,7 +201,7 @@ class AdminOverviewTab extends ConsumerWidget {
         const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: cardBg, borderRadius: BorderRadius.circular(16), border: Border.all(color: borderColor)),
+          decoration: AppTheme.cardDecoration(isDark, customBg: cardBg, customBorderColor: borderColor),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -342,7 +342,7 @@ class AdminOverviewTab extends ConsumerWidget {
         const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: cardBg, borderRadius: BorderRadius.circular(16), border: Border.all(color: borderColor)),
+          decoration: AppTheme.cardDecoration(isDark, customBg: cardBg, customBorderColor: borderColor),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -403,7 +403,7 @@ class AdminOverviewTab extends ConsumerWidget {
         const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: cardBg, borderRadius: BorderRadius.circular(16), border: Border.all(color: borderColor)),
+          decoration: AppTheme.cardDecoration(isDark, customBg: cardBg, customBorderColor: borderColor),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -473,7 +473,7 @@ class AdminOverviewTab extends ConsumerWidget {
         const SizedBox(height: 8),
         if (ref.watch(authNotifierProvider)?.isSuperAdmin == true) ...[
           Container(
-            decoration: BoxDecoration(color: cardBg, borderRadius: BorderRadius.circular(16), border: Border.all(color: borderColor)),
+            decoration: AppTheme.cardDecoration(isDark, customBg: cardBg, customBorderColor: borderColor),
             child: ListTile(
               leading: Container(
                 padding: const EdgeInsets.all(8),
@@ -503,7 +503,7 @@ class AdminOverviewTab extends ConsumerWidget {
   Widget _buildStatBox(String label, String value, Color color, IconData icon, Color bg, Color border, bool isDark) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(16), border: Border.all(color: border)),
+      decoration: AppTheme.cardDecoration(isDark, customBg: bg, customBorderColor: border),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,

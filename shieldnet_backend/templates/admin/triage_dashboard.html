@@ -95,7 +95,7 @@
       </select>
       <button type="submit" class="ops-btn ops-btn-primary">Filtrer</button>
       {% if search_query or category_filter %}
-        <a href="/admin/operations/triage/" class="ops-btn">Réinitialiser</a>
+        <a href="{% url 'admin-triage-dashboard' %}" class="ops-btn">Réinitialiser</a>
       {% endif %}
     </form>
   </div>
@@ -180,7 +180,7 @@
               <div class="soc-empty-title">Aucun signalement en attente</div>
               <p class="soc-empty-desc">Aucun numéro ne correspond à vos critères de filtrage actuels.</p>
               {% if search_query or category_filter %}
-                <a href="/admin/operations/triage/" class="ops-btn" style="margin-top: 8px;">
+                <a href="{% url 'admin-triage-dashboard' %}" class="ops-btn" style="margin-top: 8px;">
                   <span>Réinitialiser les filtres</span>
                 </a>
               {% endif %}
@@ -244,7 +244,7 @@ function executeTriage(reportId, action) {
   buttons.forEach(b => { b.disabled = true; b.style.opacity = '0.5'; });
 
   const csrftoken = getCookie('csrftoken');
-  fetch('/admin/operations/triage/action/', {
+  fetch("{% url 'admin-triage-action' %}", {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

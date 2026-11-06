@@ -267,7 +267,7 @@ function runSandboxAudit() {
     runBtn.style.opacity = '0.6';
   }
 
-  fetch(`/admin/operations/sandbox/check/?phone_number=${encodeURIComponent(phone)}`)
+  fetch(`{% url 'admin-sandbox-check' %}?phone_number=${encodeURIComponent(phone)}`)
   .then(r => r.json())
   .then(data => {
     if (data.error) {
@@ -425,7 +425,7 @@ function runSandboxAudit() {
 function executeSandboxAction(action) {
   if (!currentTestedPhone) return;
   const csrftoken = getCookie('csrftoken');
-  fetch('/admin/operations/sandbox/action/', {
+  fetch("{% url 'admin-sandbox-action' %}", {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
