@@ -511,3 +511,19 @@ def admin_honeypot_view(request, subpath=''):
     raise Http404("Page non trouvée.")
 
 
+def custom_csrf_failure_view(request, reason=""):
+    """
+    Gestionnaire élégant et sécurisé des échecs CSRF (Zero-Vulnerability & UI/UX Excellence).
+    Si le jeton a expiré ou si un formulaire de connexion était en cache navigateur,
+    redirige automatiquement l'administrateur vers la page de connexion avec un jeton tout neuf
+    au lieu d'exposer une page d'erreur 403 brute.
+    """
+    from django.shortcuts import redirect
+    from django.conf import settings
+    admin_slug = getattr(settings, 'DJANGO_ADMIN_URL', 'shield-ops-gateway').strip('/')
+    if request.path.startswith(f'/{admin_slug}/login') or request.path.startswith('/admin/login'):
+        return redirect(f'/{admin_slug}/login/?csrf_refresh=1')
+    return render(request, 'public/csrf_error.html', {'reason': reason}, status=403)
+
+
+

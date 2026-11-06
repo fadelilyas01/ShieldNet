@@ -410,6 +410,12 @@
       <p class="login-subtitle">Veuillez renseigner vos accès pour gérer la plateforme ShieldNet.</p>
     </div>
 
+    {% if request.GET.csrf_refresh %}
+      <p class="errornote" style="background: rgba(37, 99, 235, 0.12) !important; border-color: rgba(37, 99, 235, 0.3) !important; color: #60a5fa !important;">
+        Votre session a été rafraîchie en toute sécurité. Veuillez renseigner vos identifiants pour vous connecter.
+      </p>
+    {% endif %}
+
     {% if form.errors and not form.non_field_errors %}
       <p class="errornote">Identifiant ou mot de passe incorrect. Veuillez vérifier votre saisie.</p>
     {% endif %}
