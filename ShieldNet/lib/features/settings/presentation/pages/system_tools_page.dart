@@ -218,44 +218,46 @@ class SystemToolsPage extends ConsumerWidget {
                     );
                   },
                 ),
-                Divider(height: 1, indent: 56, color: borderColor),
+                if (user.isSuperAdmin) ...[
+                  Divider(height: 1, indent: 56, color: borderColor),
 
-                // 3. Télémétrie & Observabilité
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF8B5CF6).withValues(alpha: isDark ? 0.2 : 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: const Color(0xFF8B5CF6).withValues(alpha: isDark ? 0.35 : 0.2),
+                  // 3. Télémétrie & Observabilité (Super-Administrateur)
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                    leading: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF8B5CF6).withValues(alpha: isDark ? 0.2 : 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: const Color(0xFF8B5CF6).withValues(alpha: isDark ? 0.35 : 0.2),
+                        ),
+                      ),
+                      child: const Icon(Icons.insights_rounded, color: Color(0xFFA78BFA), size: 22),
+                    ),
+                    title: Text(
+                      isEn ? 'Telemetry & Server Metrics' : 'Télémétrie & Observabilité Serveur',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        color: AppTheme.textPrimary(isDark),
                       ),
                     ),
-                    child: const Icon(Icons.insights_rounded, color: Color(0xFFA78BFA), size: 22),
-                  ),
-                  title: Text(
-                    isEn ? 'Telemetry & Neutralized Threats' : 'Télémétrie & Menaces Neutralisées',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                      color: AppTheme.textPrimary(isDark),
+                    subtitle: Text(
+                      isEn
+                          ? 'Technical charts, latency metrics and community impact'
+                          : 'Graphiques techniques, latence serveurs et santé de l\'infrastructure',
+                      style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
                     ),
+                    trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const ObservabilityPage()),
+                      );
+                    },
                   ),
-                  subtitle: Text(
-                    isEn
-                        ? 'Technical charts, latency metrics and community impact'
-                        : 'Graphiques techniques, latence et impact communautaire',
-                    style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
-                  ),
-                  trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const ObservabilityPage()),
-                    );
-                  },
-                ),
+                ],
               ],
             ),
           ),

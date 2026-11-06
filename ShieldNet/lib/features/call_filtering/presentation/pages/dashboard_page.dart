@@ -186,44 +186,47 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                 ),
               ],
             ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n?.dialogCheckPrompt ??
-                      (isEn
-                          ? 'Received a call from an unfamiliar number? Check here instantly to know if it is safe to answer:'
-                          : 'Vous avez reçu un appel d\'un numéro inconnu ? Vérifiez immédiatement s\'il s\'agit d\'un correspondant fiable ou d\'un spam :'),
-                  style: const TextStyle(fontSize: 13, color: Colors.grey, height: 1.4),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _quickCheckController,
-                  keyboardType: TextInputType.phone,
-                  autofocus: true,
-                  decoration: InputDecoration(
-                    hintText: '+1 800 123 4567',
-                    prefixIcon: const Icon(Icons.phone_outlined, size: 20),
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.content_paste_rounded, size: 20, color: AppTheme.primaryColor),
-                      tooltip: isEn ? 'Paste from clipboard' : 'Coller depuis le presse-papier',
-                      onPressed: () async {
-                        try {
-                          final data = await Clipboard.getData(Clipboard.kTextPlain);
-                          final text = data?.text?.trim();
-                          if (text != null && text.isNotEmpty) {
-                            setDialogState(() {
-                              _quickCheckController.text = text;
-                            });
-                          }
-                        } catch (_) {}
-                      },
-                    ),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            content: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n?.dialogCheckPrompt ??
+                        (isEn
+                            ? 'Received a call from an unfamiliar number? Check here instantly to know if it is safe to answer:'
+                            : 'Vous avez reçu un appel d\'un numéro inconnu ? Vérifiez immédiatement s\'il s\'agit d\'un correspondant fiable ou d\'un spam :'),
+                    style: const TextStyle(fontSize: 13, color: Colors.grey, height: 1.4),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _quickCheckController,
+                    keyboardType: TextInputType.phone,
+                    autofocus: true,
+                    decoration: InputDecoration(
+                      hintText: '+1 800 123 4567',
+                      prefixIcon: const Icon(Icons.phone_outlined, size: 20),
+                      suffixIcon: IconButton(
+                        icon: const Icon(Icons.content_paste_rounded, size: 20, color: AppTheme.primaryColor),
+                        tooltip: isEn ? 'Paste from clipboard' : 'Coller depuis le presse-papier',
+                        onPressed: () async {
+                          try {
+                            final data = await Clipboard.getData(Clipboard.kTextPlain);
+                            final text = data?.text?.trim();
+                            if (text != null && text.isNotEmpty) {
+                              setDialogState(() {
+                                _quickCheckController.text = text;
+                              });
+                            }
+                          } catch (_) {}
+                        },
+                      ),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ],
+              ),
             ),
             actions: [
               ShieldButton.ghost(
@@ -434,7 +437,10 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
                               isEn ? 'PROTECTION ARMED' : 'BOUCLIER ACTIF',
@@ -445,7 +451,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                                 color: isDark ? AppTheme.primaryLightColor : AppTheme.primaryDarkColor,
                               ),
                             ),
-                            const SizedBox(width: 6),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
@@ -464,13 +469,19 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                           ],
                         ),
                         const SizedBox(height: 3),
-                        Text(
-                          isEn ? 'Protection Center' : 'Tableau de Bord',
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.5,
-                            color: isDark ? AppTheme.textPrimaryDark : AppTheme.textPrimaryLight,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            isEn ? 'Protection Center' : 'Tableau de Bord',
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -0.5,
+                              color: isDark ? AppTheme.textPrimaryDark : AppTheme.textPrimaryLight,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],

@@ -439,7 +439,10 @@ class AdminOverviewTab extends ConsumerWidget {
                       icon: isSyncingClient
                           ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                           : const Icon(Icons.flash_on_rounded, size: 16),
-                      label: const Text('Delta Sync', style: TextStyle(fontSize: 12)),
+                      label: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Delta Sync', style: TextStyle(fontSize: 12)),
+                      ),
                       style: ElevatedButton.styleFrom(backgroundColor: Colors.cyan, foregroundColor: Colors.white),
                       onPressed: isSyncingClient ? null : onDeltaSync,
                     ),
@@ -448,7 +451,10 @@ class AdminOverviewTab extends ConsumerWidget {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.cloud_download_rounded, size: 16),
-                      label: Text(isEn ? 'Full Sync' : 'Sync Totale', style: const TextStyle(fontSize: 12)),
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(isEn ? 'Full Sync' : 'Sync Totale', style: const TextStyle(fontSize: 12)),
+                      ),
                       onPressed: isSyncingClient ? null : onFullSync,
                     ),
                   ),
@@ -539,15 +545,18 @@ class AdminOverviewTab extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              children: [
-                Icon(icon, size: 14, color: color),
-                const SizedBox(width: 6),
-                Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-              ],
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
+            const SizedBox(width: 8),
             Text('$percent%', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: color)),
           ],
         ),

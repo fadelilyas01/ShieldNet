@@ -554,16 +554,17 @@ class _AdminConsolePageState extends ConsumerState<AdminConsolePage> with Single
           ],
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.analytics_outlined),
-            tooltip: isEn ? 'Observability & Feedback' : 'Observabilité & Retours Utilisateurs',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const ObservabilityPage()),
-              );
-            },
-          ),
+          if (isSuperAdmin)
+            IconButton(
+              icon: const Icon(Icons.analytics_outlined),
+              tooltip: isEn ? 'Observability & Feedback' : 'Observabilité & Retours Utilisateurs',
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ObservabilityPage()),
+                );
+              },
+            ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             tooltip: l10n?.adminRefreshAll ?? (isEn ? 'Refresh all' : 'Tout actualiser'),

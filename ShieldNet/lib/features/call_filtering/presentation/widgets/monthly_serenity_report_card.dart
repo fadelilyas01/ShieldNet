@@ -283,14 +283,21 @@ class _MonthlySerenityReportCardState extends ConsumerState<MonthlySerenityRepor
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    _expanded
-                        ? (isEn ? 'Hide details' : 'Masquer les précisions')
-                        : (isEn ? 'View protection highlights' : 'Voir les points clés'),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? AppTheme.accentCyan : const Color(0xFF0284C7),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        _expanded
+                            ? (isEn ? 'Hide details' : 'Masquer les précisions')
+                            : (isEn ? 'View protection highlights' : 'Voir les points clés'),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: isDark ? AppTheme.accentCyan : const Color(0xFF0284C7),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 4),
@@ -350,16 +357,19 @@ class _MonthlySerenityReportCardState extends ConsumerState<MonthlySerenityRepor
               ),
             ),
             const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-                color: textSecondary,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: textSecondary,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
             ),
           ],
         ),

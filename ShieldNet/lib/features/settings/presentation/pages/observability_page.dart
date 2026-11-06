@@ -476,15 +476,20 @@ class _ObservabilityPageState extends ConsumerState<ObservabilityPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        isEn ? 'STRUCTURED USER FEEDBACK' : 'RETOURS UTILISATEURS STRUCTURÉS',
-                        style: const TextStyle(
-                          color: Colors.white54,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.1,
+                      Expanded(
+                        child: Text(
+                          isEn ? 'STRUCTURED USER FEEDBACK' : 'RETOURS UTILISATEURS STRUCTURÉS',
+                          style: const TextStyle(
+                            color: Colors.white54,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 1.1,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      const SizedBox(width: 8),
                       TextButton.icon(
                         icon: const Icon(Icons.add, size: 16),
                         label: Text(isEn ? 'Add' : 'Ajouter'),

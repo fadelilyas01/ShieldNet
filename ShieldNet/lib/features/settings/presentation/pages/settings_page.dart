@@ -178,6 +178,29 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
+  Future<void> _openAdminConsole({required bool isSuperAdmin}) async {
+    final isEn = ref.read(localeProvider).languageCode == 'en';
+    final biometricEnabled = await _biometricService.isBiometricEnabled();
+    if (biometricEnabled) {
+      final ok = await _biometricService.authenticate(
+        reason: isEn
+            ? (isSuperAdmin
+                ? 'Biometric authentication required to access Administration Console'
+                : 'Biometric authentication required to access Moderation Console')
+            : (isSuperAdmin
+                ? 'Authentification biométrique requise pour accéder à la Console Admin'
+                : 'Authentification biométrique requise pour accéder à la Console de Modération'),
+      );
+      if (!ok) return;
+    }
+    if (mounted) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const AdminConsolePage()),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -415,8 +438,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           const SizedBox(height: 20),
 
-          // 4. Pilier 3 : SYSTÈME & DIAGNOSTICS
-          _buildSectionHeader(isEn ? 'SYSTEM & DIAGNOSTICS' : 'SYSTÈME & DIAGNOSTICS'),
+          // 4. Pilier 3 : BOUCLIER & SYNCHRONISATION (Épuré pour l'utilisateur)
+          _buildSectionHeader(isEn ? 'PROTECTION & UPDATES' : 'BOUCLIER & SYNCHRONISATION'),
           _buildCard(
             cardBg: cardBg,
             borderColor: borderColor,
@@ -528,42 +551,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   );
                 },
               ),
-
-              Divider(height: 1, indent: 56, color: borderColor),
-
-              // Outils & Diagnostics Système
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppTheme.accentCyan.withValues(alpha: isDark ? 0.2 : 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.build_circle_rounded, color: AppTheme.accentCyan, size: 22),
-                ),
-                title: Text(
-                  isEn ? 'Diagnostics & Technical Tools' : 'Outils & Diagnostics',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                    color: AppTheme.textPrimary(isDark),
-                  ),
-                ),
-                subtitle: Text(
-                  isEn
-                      ? 'Call screening simulator, SMS inspector and telemetry'
-                      : 'Simulateur d\'appels, vérificateur SMS et télémétrie',
-                  style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
-                ),
-                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const SystemToolsPage()),
-                  );
-                },
-              ),
             ],
           ),
           const SizedBox(height: 20),
@@ -637,17 +624,88 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           const SizedBox(height: 20),
 
-          // 6. Section Conditionnelle : ADMINISTRATION
-          if (user != null && user.canModerate) ...[
-            _buildSectionHeader(
-              user.isSuperAdmin
-                  ? (l10n?.sectionAdmin ?? (isEn ? 'ADMINISTRATION' : 'ADMINISTRATION'))
-                  : (l10n?.sectionModeration ?? (isEn ? 'MODERATION' : 'MODÉRATION')),
-            ),
+          // 6. Section Privilégiée : GESTIONNAIRE TÉLÉCOM
+          if (user != null && user.isManager) ...[
+            _buildSectionHeader(isEn ? 'TELECOM MODERATION' : 'ESPACE GESTIONNAIRE TÉLÉCOM'),
             _buildCard(
               cardBg: cardBg,
               borderColor: borderColor,
               children: [
+                // Console de Modération
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.2 : 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.verified_user_rounded, color: AppTheme.primaryLightColor, size: 22),
+                  ),
+                  title: Text(
+                    l10n?.consoleModerationTitle ?? (isEn ? 'Moderation Console' : 'Console de Modération Télécom'),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                      color: AppTheme.textPrimary(isDark),
+                    ),
+                  ),
+                  subtitle: Text(
+                    isEn
+                        ? 'Arbitrate reports and consult community blacklist'
+                        : 'Arbitrage des signalements et consultation de la liste noire',
+                    style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
+                  ),
+                  trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                  onTap: () => _openAdminConsole(isSuperAdmin: false),
+                ),
+                Divider(height: 1, indent: 56, color: borderColor),
+                // Outils d'Investigation Télécom
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.accentCyan.withValues(alpha: isDark ? 0.2 : 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.screen_search_desktop_rounded, color: AppTheme.accentCyan, size: 22),
+                  ),
+                  title: Text(
+                    isEn ? 'Investigation Tools' : 'Outils d\'Investigation Télécom',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                      color: AppTheme.textPrimary(isDark),
+                    ),
+                  ),
+                  subtitle: Text(
+                    isEn
+                        ? 'SMS link inspector and call screening test'
+                        : 'Inspecteur SMS/liens et simulateur de filtrage d\'appels',
+                    style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
+                  ),
+                  trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const SystemToolsPage()),
+                    );
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+          ],
+
+          // 7. Section Privilégiée : ADMINISTRATEUR SOC
+          if (user != null && user.isSuperAdmin) ...[
+            _buildSectionHeader(isEn ? 'SYSTEM ADMINISTRATION' : 'CONTRÔLE ADMINISTRATEUR SOC'),
+            _buildCard(
+              cardBg: cardBg,
+              borderColor: borderColor,
+              children: [
+                // Console d'Administration Complète
                 ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   leading: Container(
@@ -656,16 +714,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       color: AppTheme.accentOrange.withValues(alpha: isDark ? 0.2 : 0.12),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(
-                      user.isSuperAdmin ? Icons.admin_panel_settings_rounded : Icons.verified_user_rounded,
-                      color: AppTheme.accentOrange,
-                      size: 22,
-                    ),
+                    child: const Icon(Icons.admin_panel_settings_rounded, color: AppTheme.accentOrange, size: 22),
                   ),
                   title: Text(
-                    user.isSuperAdmin
-                        ? (l10n?.adminConsoleTitle ?? (isEn ? 'Admin Console' : 'Console d\'Administration'))
-                        : (l10n?.consoleModerationTitle ?? (isEn ? 'Moderation Console' : 'Console de Modération')),
+                    l10n?.adminConsoleTitle ?? (isEn ? 'Full Admin Console' : 'Console d\'Administration Complète'),
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 14,
@@ -673,26 +725,46 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     ),
                   ),
                   subtitle: Text(
-                    isEn ? 'Manage community blacklist and reports' : 'Gérez la liste noire collective et les signalements',
+                    isEn
+                        ? 'Blacklist, user RBAC roles and SHA-256 audit log'
+                        : 'Liste noire, rôles RBAC utilisateurs et registres d\'audit SHA-256',
                     style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
                   ),
                   trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
-                  onTap: () async {
-                    final biometricEnabled = await _biometricService.isBiometricEnabled();
-                    if (biometricEnabled) {
-                      final ok = await _biometricService.authenticate(
-                        reason: isEn
-                            ? 'Biometric authentication required to access Admin Console'
-                            : 'Authentification biométrique requise pour accéder à la Console Admin',
-                      );
-                      if (!ok) return;
-                    }
-                    if (context.mounted) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const AdminConsolePage()),
-                      );
-                    }
+                  onTap: () => _openAdminConsole(isSuperAdmin: true),
+                ),
+                Divider(height: 1, indent: 56, color: borderColor),
+                // Diagnostics & Observabilité Système
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF8B5CF6).withValues(alpha: isDark ? 0.2 : 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.terminal_rounded, color: Color(0xFFA78BFA), size: 22),
+                  ),
+                  title: Text(
+                    isEn ? 'System Diagnostics & Telemetry' : 'Diagnostics & Observabilité Système',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                      color: AppTheme.textPrimary(isDark),
+                    ),
+                  ),
+                  subtitle: Text(
+                    isEn
+                        ? 'SQLite WAL engine, telemetry charts and simulator'
+                        : 'Moteur SQLite WAL, latence serveurs et simulateur',
+                    style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
+                  ),
+                  trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const SystemToolsPage()),
+                    );
                   },
                 ),
               ],

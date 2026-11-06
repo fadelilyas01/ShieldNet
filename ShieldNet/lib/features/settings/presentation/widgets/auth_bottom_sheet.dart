@@ -382,14 +382,17 @@ class _AuthBottomSheetState extends ConsumerState<AuthBottomSheet> with SafeStat
                     children: [
                       const Icon(Icons.verified_user_outlined, color: AppTheme.primaryColor, size: 18),
                       const SizedBox(width: 8),
-                      Text(
-                        _isLogin
-                            ? (isEn ? 'Your account, your peace of mind' : 'Votre compte, votre sérénité')
-                            : (isEn ? 'Why create a ShieldNet account?' : 'Pourquoi créer un compte ?'),
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                          color: AppTheme.primaryColor,
+                      Expanded(
+                        child: Text(
+                          _isLogin
+                              ? (isEn ? 'Your account, your peace of mind' : 'Votre compte, votre sérénité')
+                              : (isEn ? 'Why create a ShieldNet account?' : 'Pourquoi créer un compte ?'),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                            color: AppTheme.primaryColor,
+                          ),
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
@@ -588,11 +591,14 @@ class _AuthBottomSheetState extends ConsumerState<AuthBottomSheet> with SafeStat
               children: [
                 const Icon(Icons.shield_outlined, size: 13, color: Colors.grey),
                 const SizedBox(width: 6),
-                Text(
-                  isEn
-                      ? 'Strict privacy protection • Zero data sold'
-                      : 'Respect de la vie privée • Zéro partage de vos données',
-                  style: const TextStyle(fontSize: 10, color: Colors.grey),
+                Flexible(
+                  child: Text(
+                    isEn
+                        ? 'Strict privacy protection • Zero data sold'
+                        : 'Respect de la vie privée • Zéro partage de vos données',
+                    style: const TextStyle(fontSize: 10, color: Colors.grey),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ],
             ),
