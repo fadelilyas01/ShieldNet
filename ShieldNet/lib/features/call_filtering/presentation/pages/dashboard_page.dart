@@ -20,7 +20,6 @@ import '../widgets/regional_threat_card.dart';
 import '../../../community/presentation/widgets/citizen_impact_card.dart';
 import '../../../../core/widgets/app_logo.dart';
 import '../widgets/telecom_security_tip_card.dart';
-import '../widgets/peace_of_mind_summary_card.dart';
 import '../../../../core/widgets/shield_button.dart';
 import '../../../../core/widgets/shield_icon_button.dart';
 import '../../../../core/utils/safe_state.dart';
@@ -307,37 +306,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     }
   }
 
-  Widget _buildCalmBadge({
-    required IconData icon,
-    required String label,
-    required Color color,
-    required bool isDark,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: isDark ? 0.14 : 0.08),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: color),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-              color: color,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     ref.watch(localeProvider);
@@ -348,7 +316,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     final impactAsync = ref.watch(citizenImpactProvider(_interceptedCallsCount));
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = AppTheme.cardBg(isDark);
-    final borderColor = AppTheme.borderColor(isDark);
 
     final totalBlocked = blacklistAsync.value?.where((e) => e.isUserReported).length ?? 0;
     final l10n = AppLocalizations.of(context);
@@ -384,42 +351,47 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
         child: ListView(
           padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
           children: [
-            // Salutation humaine & bienveillante avec badge de statut
+            // En-tête épuré et contemporain avec indicateur de statut en direct
             Padding(
-              padding: const EdgeInsets.only(bottom: 16.0, top: 2.0),
+              padding: const EdgeInsets.only(bottom: 20.0, top: 4.0),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          isEn ? 'Hello!' : 'Bonjour !',
-                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+                          isEn ? 'Welcome to' : 'Bouclier Télécom',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
+                          ),
                         ),
-                        const SizedBox(height: 3),
+                        const SizedBox(height: 2),
                         Text(
-                          isProtectionActive
-                              ? (isEn
-                                  ? 'Your phone is protected. Have a peaceful day!'
-                                  : 'Votre téléphone veille sur vous. Passez une excellente journée !')
-                              : (isEn
-                                  ? 'Protection is paused. Tap below to shield your calls.'
-                                  : 'Protection suspendue. Touchez le bouclier pour réactiver.'),
-                          style: const TextStyle(fontSize: 13, color: Colors.grey),
+                          'ShieldNet',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.5,
+                            color: isDark ? AppTheme.textPrimaryDark : AppTheme.textPrimaryLight,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
-                      color: (isProtectionActive ? AppTheme.accentGreen : Colors.grey).withValues(alpha: 0.12),
+                      color: (isProtectionActive ? AppTheme.accentGreen : AppTheme.accentRed)
+                          .withValues(alpha: isDark ? 0.12 : 0.08),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                        color: (isProtectionActive ? AppTheme.accentGreen : Colors.grey).withValues(alpha: 0.3),
+                        color: (isProtectionActive ? AppTheme.accentGreen : AppTheme.accentRed)
+                            .withValues(alpha: isDark ? 0.3 : 0.2),
                         width: 1,
                       ),
                     ),
@@ -427,22 +399,29 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          width: 7,
-                          height: 7,
+                          width: 8,
+                          height: 8,
                           decoration: BoxDecoration(
-                            color: isProtectionActive ? AppTheme.accentGreen : Colors.grey,
+                            color: isProtectionActive ? AppTheme.accentGreen : AppTheme.accentRed,
                             shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: (isProtectionActive ? AppTheme.accentGreen : AppTheme.accentRed)
+                                    .withValues(alpha: 0.5),
+                                blurRadius: 4,
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 7),
                         Text(
                           isProtectionActive
                               ? (isEn ? 'Protected' : 'Protégé')
                               : (isEn ? 'Paused' : 'En pause'),
                           style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: isProtectionActive ? AppTheme.accentGreen : Colors.grey,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: isProtectionActive ? AppTheme.accentGreen : AppTheme.accentRed,
                           ),
                         ),
                       ],
@@ -620,29 +599,22 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
               children: [
                 Expanded(
                   child: SimpleMetricCard(
+                    icon: Icons.shield_rounded,
+                    color: AppTheme.primaryColor,
+                    count: '$totalBlocked',
+                    label: l10n?.statNumbersBlocked ?? 'Numéros protégés',
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: SimpleMetricCard(
                     icon: Icons.call_end_rounded,
                     color: AppTheme.accentRed,
                     count: '$_interceptedCallsCount',
                     label: l10n?.statSpamIntercepted ?? 'Spams interceptés',
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: SimpleMetricCard(
-                    icon: Icons.shield_outlined,
-                    color: AppTheme.primaryColor,
-                    count: '$totalBlocked',
-                    label: l10n?.statNumbersBlocked ?? 'Numéros protégés',
-                  ),
-                ),
               ],
-            ),
-            const SizedBox(height: 18),
-
-            // Bilan valorisant de tranquillité au quotidien
-            PeaceOfMindSummaryCard(
-              interceptedCount: _interceptedCallsCount,
-              isProtectionActive: isProtectionActive,
             ),
             const SizedBox(height: 24),
 
@@ -650,29 +622,36 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Expanded(
-                  child: Text(
-                    l10n?.recentBlockedSpams ?? 'Derniers Spams Bloqués',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    overflow: TextOverflow.ellipsis,
+                Text(
+                  l10n?.recentBlockedSpams ?? 'Derniers Spams Bloqués',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                    color: isDark ? AppTheme.textPrimaryDark : AppTheme.textPrimaryLight,
                   ),
                 ),
-                Flexible(
-                  child: TextButton(
-                    onPressed: () => _showQuickVerificationDialog(context),
-                    child: Text(
-                      l10n?.verifyCallAction ?? 'Vérifier un appel',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                TextButton(
+                  onPressed: () => _showQuickVerificationDialog(context),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: Text(
+                    l10n?.verifyCallAction ?? 'Vérifier un appel',
+                    style: const TextStyle(
+                      color: AppTheme.primaryColor,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
 
             blacklistAsync.when(
-              loading: () => const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator())),
+              loading: () => const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())),
               error: (err, stack) => const SizedBox(),
               data: (entries) {
                 final userEntries = entries.where((e) => e.isUserReported).toList();
@@ -681,55 +660,43 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                     padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
                     decoration: BoxDecoration(
                       color: cardBg,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: borderColor),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: isDark ? AppTheme.borderDark : AppTheme.borderLight,
+                        width: 1,
+                      ),
                     ),
                     child: Column(
                       children: [
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: AppTheme.accentGreen.withValues(alpha: 0.1),
+                            color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.15 : 0.1),
                             shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.25 : 0.15),
+                              width: 1,
+                            ),
                           ),
-                          child: const Icon(Icons.check_circle_outline_rounded, color: AppTheme.accentGreen, size: 36),
+                          child: const Icon(Icons.verified_user_rounded, color: AppTheme.accentGreen, size: 30),
                         ),
                         const SizedBox(height: 12),
                         Text(
                           l10n?.calmLineTitle ?? 'Ligne calme et sécurisée',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                            color: isDark ? AppTheme.textPrimaryDark : AppTheme.textPrimaryLight,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           l10n?.calmLineDesc ?? 'Aucune menace récente détectée sur votre appareil.',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(color: Colors.grey, fontSize: 12),
-                        ),
-                        const SizedBox(height: 14),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          alignment: WrapAlignment.center,
-                          children: [
-                            _buildCalmBadge(
-                              icon: Icons.check_rounded,
-                              label: isEn ? 'Real-time protection' : 'Protection active',
-                              color: AppTheme.accentGreen,
-                              isDark: isDark,
-                            ),
-                            _buildCalmBadge(
-                              icon: Icons.shield_outlined,
-                              label: isEn ? 'Up to date' : 'Protection à jour',
-                              color: AppTheme.primaryColor,
-                              isDark: isDark,
-                            ),
-                            _buildCalmBadge(
-                              icon: Icons.health_and_safety_outlined,
-                              label: isEn ? 'Emergency 911/811 priority' : 'Urgences 911 prioritaires',
-                              color: Colors.teal,
-                              isDark: isDark,
-                            ),
-                          ],
+                          style: TextStyle(
+                            color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
+                            fontSize: 12,
+                          ),
                         ),
                       ],
                     ),
@@ -741,41 +708,60 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                   decoration: BoxDecoration(
                     color: cardBg,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: borderColor),
+                    border: Border.all(
+                      color: isDark ? AppTheme.borderDark : AppTheme.borderLight,
+                      width: 1,
+                    ),
                   ),
                   child: ListView.separated(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     itemCount: recentItems.length,
-                    separatorBuilder: (context, index) => const Divider(height: 1, indent: 56),
+                    separatorBuilder: (context, index) => Divider(
+                      height: 1,
+                      indent: 56,
+                      color: isDark ? AppTheme.borderDark : AppTheme.borderLight,
+                    ),
                     itemBuilder: (ctx, index) {
                       final item = recentItems[index];
                       return ListTile(
                         leading: Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: AppTheme.accentRed.withValues(alpha: 0.1),
+                            color: AppTheme.accentRed.withValues(alpha: isDark ? 0.15 : 0.1),
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(Icons.call_end_rounded, color: AppTheme.accentRed, size: 18),
                         ),
                         title: Text(
                           item.maskedNumber.isNotEmpty ? item.maskedNumber : (l10n?.maskedNumberDefault ?? 'Numéro masqué'),
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                            letterSpacing: -0.2,
+                            color: isDark ? AppTheme.textPrimaryDark : AppTheme.textPrimaryLight,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         subtitle: Text(
                           _formatCategory(item.category, isEn),
-                          style: const TextStyle(fontSize: 11, color: Colors.grey),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         trailing: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: AppTheme.accentRed.withValues(alpha: 0.1),
+                            color: AppTheme.accentRed.withValues(alpha: isDark ? 0.15 : 0.1),
                             borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: AppTheme.accentRed.withValues(alpha: isDark ? 0.3 : 0.2),
+                              width: 1,
+                            ),
                           ),
                           child: Text(
                             l10n?.badgeBlocked ?? 'Bloqué',

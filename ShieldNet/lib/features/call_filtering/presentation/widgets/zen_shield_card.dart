@@ -46,19 +46,21 @@ class ZenShieldCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: isDark ? AppTheme.surfaceDark : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: isDark
+            ? (isActive ? Color.alphaBlend(statusColor.withValues(alpha: 0.05), AppTheme.surfaceDark) : AppTheme.surfaceDark)
+            : (isActive ? Color.alphaBlend(statusColor.withValues(alpha: 0.03), Colors.white) : Colors.white),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isActive
-              ? statusColor.withValues(alpha: 0.3)
+              ? statusColor.withValues(alpha: isDark ? 0.35 : 0.25)
               : (isDark ? AppTheme.borderDark : AppTheme.borderLight),
-          width: isActive ? 1.5 : 1.0,
+          width: 1.0,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: (isActive ? statusColor : Colors.black).withValues(alpha: isDark ? 0.08 : 0.03),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -69,23 +71,29 @@ class ZenShieldCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Indicateur visuel d'état
+              // Indicateur visuel d'état haute définition
               Container(
-                width: 44,
-                height: 44,
+                width: 48,
+                height: 48,
                 decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
+                  color: statusColor.withValues(alpha: isDark ? 0.15 : 0.1),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: statusColor.withValues(alpha: isDark ? 0.3 : 0.2),
+                    width: 1,
+                  ),
                 ),
-                child: Icon(
-                  isActive
-                      ? (isContactsOnly ? Icons.verified_user_rounded : Icons.shield_rounded)
-                      : Icons.shield_outlined,
-                  color: statusColor,
-                  size: 24,
+                child: Center(
+                  child: Icon(
+                    isActive
+                        ? (isContactsOnly ? Icons.verified_user_rounded : Icons.shield_rounded)
+                        : Icons.shield_outlined,
+                    color: statusColor,
+                    size: 26,
+                  ),
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 16),
 
               // Titre et sous-titre
               Expanded(
@@ -97,7 +105,12 @@ class ZenShieldCard extends StatelessWidget {
                         Flexible(
                           child: Text(
                             titleText,
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 16,
+                              letterSpacing: -0.3,
+                              color: isDark ? AppTheme.textPrimaryDark : AppTheme.textPrimaryLight,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -109,16 +122,26 @@ class ZenShieldCard extends StatelessWidget {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: statusColor,
+                            boxShadow: [
+                              BoxShadow(
+                                color: statusColor.withValues(alpha: 0.6),
+                                blurRadius: 4,
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 3),
                     Text(
                       isActive
                           ? (isEn ? 'Automatic protection active' : 'Protection automatique active')
                           : (isEn ? 'Protection paused' : 'Protection en pause'),
-                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -128,10 +151,13 @@ class ZenShieldCard extends StatelessWidget {
 
               // Commutateur interactif rapide
               Transform.scale(
-                scale: 0.85,
+                scale: 0.9,
                 child: Switch.adaptive(
                   value: isActive,
+                  activeThumbColor: Colors.white,
                   activeTrackColor: AppTheme.accentGreen,
+                  inactiveThumbColor: isDark ? Colors.grey[400] : Colors.grey[600],
+                  inactiveTrackColor: isDark ? AppTheme.surfaceSubtleDark : AppTheme.surfaceSubtleLight,
                   onChanged: (val) {
                     HapticFeedback.mediumImpact();
                     if (!isActive) {
@@ -145,8 +171,11 @@ class ZenShieldCard extends StatelessWidget {
             ],
           ),
 
-          const SizedBox(height: 12),
-          const Divider(height: 1),
+          const SizedBox(height: 14),
+          Divider(
+            height: 1,
+            color: isDark ? AppTheme.borderDark : AppTheme.borderLight,
+          ),
           const SizedBox(height: 12),
 
           // Description détaillée
@@ -154,7 +183,8 @@ class ZenShieldCard extends StatelessWidget {
             descText,
             style: TextStyle(
               fontSize: 13,
-              height: 1.4,
+              height: 1.45,
+              fontWeight: FontWeight.w400,
               color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
             ),
           ),
