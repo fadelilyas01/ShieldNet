@@ -27,7 +27,7 @@ class PreferencesPage extends ConsumerWidget {
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.only(left: 16, right: 16, top: 12, bottom: 40),
         children: [
           // Section 1 : Affichage et Accessibilité
           _buildSectionHeader(isEn ? 'DISPLAY & ACCESSIBILITY' : 'AFFICHAGE & ACCESSIBILITÉ'),
@@ -42,24 +42,38 @@ class PreferencesPage extends ConsumerWidget {
                 },
                 title: Text(
                   l10n?.settingSeniorMode ?? (isEn ? 'Simplified Interface (Seniors)' : 'Mode Interface Simplifiée (Aînés)'),
-                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: AppTheme.textPrimary(isDark)),
                 ),
                 subtitle: Text(
                   l10n?.settingSeniorModeDesc ?? (isEn ? 'Enlarges text, boosts contrast, and streamlines the interface' : 'Agrandit les textes, renforce les contrastes et simplifie l\'accueil'),
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
                 ),
-                secondary: const Icon(Icons.accessibility_new_rounded, color: AppTheme.primaryColor, size: 24),
+                secondary: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.accessibility_new_rounded, color: AppTheme.primaryLightColor, size: 20),
+                ),
               ),
-              const Divider(height: 1, indent: 56),
+              Divider(height: 1, indent: 56, color: borderColor),
               ListTile(
-                leading: const Icon(Icons.palette_rounded, color: AppTheme.accentOrange, size: 24),
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentOrange.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.palette_rounded, color: AppTheme.accentOrange, size: 20),
+                ),
                 title: Text(
                   l10n?.settingTheme ?? (isEn ? 'Theme' : 'Thème visuel'),
-                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: AppTheme.textPrimary(isDark)),
                 ),
                 subtitle: Text(
                   isEn ? 'Choose between light, dark, or system mode' : 'Choisir entre mode clair, sombre ou automatique',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
                 ),
                 trailing: DropdownButtonHideUnderline(
                   child: DropdownButton<ThemeMode>(
@@ -87,14 +101,21 @@ class PreferencesPage extends ConsumerWidget {
             borderColor: borderColor,
             children: [
               ListTile(
-                leading: const Icon(Icons.language_rounded, color: AppTheme.primaryColor, size: 24),
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.language_rounded, color: AppTheme.primaryLightColor, size: 20),
+                ),
                 title: Text(
                   l10n?.settingLanguage ?? (isEn ? 'Language' : 'Langue d\'affichage'),
-                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: AppTheme.textPrimary(isDark)),
                 ),
                 subtitle: Text(
                   isEn ? 'Application interface language' : 'Langue utilisée dans l\'application',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
                 ),
                 trailing: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(

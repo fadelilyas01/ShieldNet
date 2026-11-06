@@ -109,6 +109,7 @@ class _ReportPageState extends ConsumerState<ReportPage> with SafeState<ReportPa
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final isEn = (l10n?.localeName == 'en') || (Localizations.localeOf(context).languageCode == 'en');
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
@@ -124,7 +125,7 @@ class _ReportPageState extends ConsumerState<ReportPage> with SafeState<ReportPa
           children: [
             Text(
               l10n?.reportHelpCommunity ?? (isEn ? 'Protect the community' : 'Aidez la communauté'),
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: AppTheme.textPrimary(isDark)),
             ),
             const SizedBox(height: 8),
             Text(
@@ -132,7 +133,7 @@ class _ReportPageState extends ConsumerState<ReportPage> with SafeState<ReportPa
                   (isEn
                       ? 'Report a suspicious number to block it and warn other ShieldNet users.'
                       : 'Signalez un numéro suspect pour le bloquer et avertir les autres utilisateurs de ShieldNet.'),
-              style: const TextStyle(color: Colors.grey, fontSize: 14, height: 1.4),
+              style: TextStyle(color: AppTheme.textSecondary(isDark), fontSize: 14, height: 1.4),
             ),
             const SizedBox(height: 32),
             TextField(
@@ -190,14 +191,14 @@ class _ReportPageState extends ConsumerState<ReportPage> with SafeState<ReportPa
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.lock_outline_rounded, size: 14, color: Colors.grey),
+                Icon(Icons.lock_outline_rounded, size: 14, color: AppTheme.textSecondary(isDark)),
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(
                     isEn
                         ? '100% private: your personal identity is never disclosed.'
                         : '100% confidentiel : votre identité n\'est jamais communiquée.',
-                    style: const TextStyle(fontSize: 11, color: Colors.grey),
+                    style: TextStyle(fontSize: 11, color: AppTheme.textSecondary(isDark)),
                     textAlign: TextAlign.center,
                   ),
                 ),

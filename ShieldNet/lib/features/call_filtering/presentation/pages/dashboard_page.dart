@@ -391,28 +391,28 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                       children: [
                         Row(
                           children: [
-                            const Text(
-                              'SHIELDNET OS',
+                            Text(
+                              isEn ? 'PROTECTION ARMED' : 'BOUCLIER ACTIF',
                               style: TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 1.1,
-                                color: AppTheme.primaryLightColor,
+                                color: isDark ? AppTheme.primaryLightColor : AppTheme.primaryDarkColor,
                               ),
                             ),
                             const SizedBox(width: 6),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
-                                color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.2 : 0.1),
+                                color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.2 : 0.12),
                                 borderRadius: BorderRadius.circular(4),
                               ),
-                              child: const Text(
-                                'LOI 25 • CRTC',
-                                style: TextStyle(
+                              child: Text(
+                                isEn ? '100% PRIVATE' : 'CONFIDENTIEL',
+                                style: const TextStyle(
                                   fontSize: 8.5,
                                   fontWeight: FontWeight.w800,
-                                  color: AppTheme.primaryLightColor,
+                                  color: AppTheme.accentGreen,
                                 ),
                               ),
                             ),

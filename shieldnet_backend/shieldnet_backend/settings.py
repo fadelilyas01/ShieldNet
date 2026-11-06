@@ -366,8 +366,15 @@ REST_FRAMEWORK = {
         'rest_framework.throttling.UserRateThrottle',
     ],
     'DEFAULT_THROTTLE_RATES': {
-        'anon': '120/minute',  # Protection contre les attaques DoS / Brute-force
+        'anon': '120/minute',  # Protection globale contre les attaques DoS / Brute-force
         'user': '600/minute',
+        'sensitive_auth': '10/minute',       # Anti-brute force sur Login, Apple/Google OAuth, Password Change
+        'sensitive_otp': '5/minute',         # Anti-bombardement d'e-mails et brute-force OTP
+        'sensitive_register': '5/minute',    # Anti-création de comptes automatisés
+        'strict_report': '15/hour',          # Anti-pollution de réputation et spam reports
+        'phone_check': '60/minute',          # Anti-scraping / moissonnage unitaire
+        'batch_phone_check': '10/minute',    # Anti-exfiltration groupée
+        'ai_diagnose': '10/minute',          # Protection des ressources IA / calcul intensif
     },
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'EXCEPTION_HANDLER': 'shield_api.exceptions.shieldnet_exception_handler',

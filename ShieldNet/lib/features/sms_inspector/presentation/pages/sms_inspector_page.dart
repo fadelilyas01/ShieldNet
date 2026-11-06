@@ -186,7 +186,7 @@ class _SmsInspectorPageState extends ConsumerState<SmsInspectorPage> with SafeSt
                   isEn
                       ? 'REGIONAL SMS SCAM SAMPLES ($countryFlag $provinceName)'
                       : 'EXEMPLES DE SMS FRAUDULEUX RÉELS ($countryFlag $provinceName)',
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.grey, letterSpacing: 0.8),
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppTheme.textSecondary(isDark), letterSpacing: 0.8),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -360,7 +360,7 @@ class _SmsInspectorPageState extends ConsumerState<SmsInspectorPage> with SafeSt
                     const SizedBox(height: 2),
                     Text(
                       '$scoreLabel : ${res.riskScore}/100',
-                      style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w600),
+                      style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark), fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
@@ -390,7 +390,7 @@ class _SmsInspectorPageState extends ConsumerState<SmsInspectorPage> with SafeSt
                 Expanded(
                   child: Text(
                     isEn ? 'DETECTED SUSPICIOUS LINKS' : 'LIENS SUSPECTS DÉTECTÉS',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.grey, letterSpacing: 1.0),
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppTheme.textSecondary(isDark), letterSpacing: 1.0),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -475,7 +475,7 @@ class _SmsInspectorPageState extends ConsumerState<SmsInspectorPage> with SafeSt
             const SizedBox(height: 14),
             Text(
               l10n?.smsIndicatorsLabel ?? (isEn ? 'SUSPICION INDICATORS' : 'INDICATEURS DE SUSPICION'),
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.grey, letterSpacing: 1.0),
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppTheme.textSecondary(isDark), letterSpacing: 1.0),
             ),
             const SizedBox(height: 6),
             ...res.detectedRedFlags.map((flag) => Padding(
@@ -498,7 +498,7 @@ class _SmsInspectorPageState extends ConsumerState<SmsInspectorPage> with SafeSt
             const SizedBox(height: 14),
             Text(
               l10n?.smsAdviceLabel ?? (isEn ? 'SECURITY ADVICE' : 'CONSEILS DE SÉCURITÉ'),
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.grey, letterSpacing: 1.0),
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppTheme.textSecondary(isDark), letterSpacing: 1.0),
             ),
             const SizedBox(height: 6),
             ...res.recommendations.map((rec) => Padding(

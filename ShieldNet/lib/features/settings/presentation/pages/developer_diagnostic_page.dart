@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../core/database/database_helper.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -23,12 +22,10 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
   bool _isTestingPhone = false;
   String? _apiTestResult;
   bool _isTestingApi = false;
-  String _dbPath = '';
 
   @override
   void initState() {
     super.initState();
-    _loadDbPath();
     _runBridgeDiagnostic(silent: true);
   }
 
@@ -36,13 +33,6 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
   void dispose() {
     _testPhoneController.dispose();
     super.dispose();
-  }
-
-  Future<void> _loadDbPath() async {
-    try {
-      final db = await DatabaseHelper.instance.database;
-      if (mounted) setState(() => _dbPath = db.path);
-    } catch (_) {}
   }
 
   Future<void> _runBridgeDiagnostic({bool silent = false}) async {
@@ -196,13 +186,17 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
                 color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.2 : 0.12),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(Icons.terminal_rounded, size: 18, color: AppTheme.primaryLightColor),
+              child: const Icon(Icons.shield_rounded, size: 18, color: AppTheme.primaryLightColor),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                isEn ? 'Technical Diagnostics' : 'Diagnostic Moteur & Outils',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                isEn ? 'Protection Self-Test' : 'Diagnostic du Bloqueur',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 17,
+                  color: AppTheme.textPrimary(isDark),
+                ),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -212,7 +206,7 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
       body: ListView(
         padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 40),
         children: [
-          // 1. État du Pont Natif Android CallScreening ↔ SQLite
+          // 1. État du Bloqueur d'Appels
           _buildCard(
             cardBg: cardBg,
             borderColor: borderColor,
@@ -232,7 +226,7 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
                     ),
                   ),
                   child: Icon(
-                    Icons.memory_rounded,
+                    Icons.security_rounded,
                     color: isBridgeOk ? AppTheme.accentGreen : AppTheme.accentRed,
                     size: 22,
                   ),
@@ -241,8 +235,12 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
                   children: [
                     Expanded(
                       child: Text(
-                        isEn ? 'Native Telecom Bridge' : 'Pont Natif Télécom Android',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
+                        isEn ? 'Call Protection Engine' : 'Moteur de blocage d\'appels',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14.5,
+                          color: AppTheme.textPrimary(isDark),
+                        ),
                       ),
                     ),
                     Container(
@@ -257,7 +255,7 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
                         ),
                       ),
                       child: Text(
-                        isBridgeOk ? (isEn ? 'OPERATIONAL' : 'OPÉRATIONNEL') : (isEn ? 'OFFLINE' : 'DÉCONNECTÉ'),
+                        isBridgeOk ? (isEn ? 'ACTIVE' : 'ACTIF') : (isEn ? 'WAITING' : 'EN PAUSE'),
                         style: TextStyle(
                           fontSize: 9.5,
                           fontWeight: FontWeight.w800,
@@ -272,12 +270,12 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
                   child: Text(
                     isBridgeOk
                         ? (isEn
-                            ? '${_bridgeDiagnostic?['count'] ?? 0} security rules active in Android Kotlin kernel'
-                            : '${_bridgeDiagnostic?['count'] ?? 0} règles chargées dans le noyau Kotlin')
-                        : (isEn ? 'Native CallScreeningService bridge inactive' : 'Liaison IPC native inactive'),
+                            ? '${_bridgeDiagnostic?['count'] ?? 0} security rules armed directly on your phone'
+                            : '${_bridgeDiagnostic?['count'] ?? 0} numéros suspects enregistrés sur votre téléphone')
+                        : (isEn ? 'Call blocker waiting for permissions' : 'Protection en attente des autorisations'),
                     style: TextStyle(
                       fontSize: 12,
-                      color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
+                      color: AppTheme.textSecondary(isDark),
                     ),
                   ),
                 ),
@@ -289,8 +287,12 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      isEn ? 'Bridge Protocol Check' : 'Contrôle du protocole IPC',
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                      isEn ? 'Check Protection Status' : 'Vérifier la protection',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.textPrimary(isDark),
+                      ),
                     ),
                     ElevatedButton.icon(
                       onPressed: _isTestingBridge ? null : () => _runBridgeDiagnostic(silent: false),
@@ -309,7 +311,7 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
                             )
                           : const Icon(Icons.refresh_rounded, size: 16),
                       label: Text(
-                        isEn ? 'Test Bridge' : 'Tester le Pont',
+                        isEn ? 'Test Now' : 'Tester',
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -320,7 +322,7 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
           ),
           const SizedBox(height: 16),
 
-          // 2. Simulateur de Filtrage Telecom Direct (Kotlin CallScreening Test)
+          // 2. Tester un numéro de téléphone
           _buildCard(
             cardBg: cardBg,
             borderColor: borderColor,
@@ -347,12 +349,19 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                isEn ? 'Direct Kernel Call Screening' : 'Test Direct Moteur d\'Appel (Kotlin)',
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                isEn ? 'Simulate an Incoming Call' : 'Tester la réaction sur un numéro',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  color: AppTheme.textPrimary(isDark),
+                                ),
                               ),
                               Text(
-                                isEn ? 'Simulates an incoming call verdict' : 'Simule le verdict sur un appel entrant',
-                                style: const TextStyle(fontSize: 11.5, color: Colors.grey),
+                                isEn ? 'Checks if a number would be blocked or allowed' : 'Vérifie si ce numéro sonnera ou sera bloqué',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: AppTheme.textSecondary(isDark),
+                                ),
                               ),
                             ],
                           ),
@@ -387,7 +396,7 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
                           ),
                           child: _isTestingPhone
                               ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                              : Text(isEn ? 'Inspect' : 'Auditer', style: const TextStyle(fontWeight: FontWeight.bold)),
+                              : Text(isEn ? 'Check' : 'Tester', style: const TextStyle(fontWeight: FontWeight.bold)),
                         ),
                       ],
                     ),
@@ -415,8 +424,8 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
                             Expanded(
                               child: Text(
                                 _testPhoneBlockedResult == true
-                                    ? (isEn ? 'VERDICT: BLOCKED (Identified in threat hash index)' : 'VERDICT : BLOQUÉ (Index de menaces local)')
-                                    : (isEn ? 'VERDICT: ALLOWED (Legitimate caller)' : 'VERDICT : AUTORISÉ (Correspondant sain)'),
+                                    ? (isEn ? 'VERDICT: THIS NUMBER WILL BE BLOCKED SILENTLY' : 'RÉSULTAT : CE NUMÉRO SERA BLOQUÉ SANS SONNERIE')
+                                    : (isEn ? 'VERDICT: THIS CALL WILL RING NORMALLY' : 'RÉSULTAT : CE NUMÉRO POURRA VOUS JOINDRE NORMALEMENT'),
                                 style: TextStyle(
                                   color: _testPhoneBlockedResult == true ? AppTheme.accentRed : AppTheme.accentGreen,
                                   fontWeight: FontWeight.bold,
@@ -435,7 +444,7 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
           ),
           const SizedBox(height: 16),
 
-          // 3. Intégrité SQLite & Checkpoint WAL
+          // 3. Sauvegarde locale des protections
           _buildCard(
             cardBg: cardBg,
             borderColor: borderColor,
@@ -452,12 +461,19 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
                   child: const Icon(Icons.storage_rounded, color: AppTheme.accentOrange, size: 22),
                 ),
                 title: Text(
-                  isEn ? 'SQLite WAL Journal Sync' : 'Synchronisation Journal SQLite WAL',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  isEn ? 'Save Rules to Phone' : 'Sauvegarder les règles de blocage',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    color: AppTheme.textPrimary(isDark),
+                  ),
                 ),
                 subtitle: Text(
-                  isEn ? 'Flushes atomic transactions to persistent physical storage' : 'Force la validation atomique du journal vers le stockage',
-                  style: const TextStyle(fontSize: 11.5, color: Colors.grey),
+                  isEn ? 'Ensures all blocked numbers are saved permanently on your device' : 'Garantit que tous les numéros bloqués sont enregistrés dans l\'appareil',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: AppTheme.textSecondary(isDark),
+                  ),
                 ),
                 trailing: OutlinedButton(
                   onPressed: _forceWALCheckpoint,
@@ -467,32 +483,14 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   ),
-                  child: Text(isEn ? 'Force Sync' : 'Forcer WAL', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                  child: Text(isEn ? 'Save' : 'Sauvegarder', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
                 ),
               ),
-              if (_dbPath.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.folder_outlined, size: 14, color: Colors.grey),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          _dbPath,
-                          style: const TextStyle(fontSize: 10.5, fontFamily: 'monospace', color: Colors.grey),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
             ],
           ),
           const SizedBox(height: 16),
 
-          // 4. Connectivité API & Latence Réseau Live
+          // 4. Test de connexion au serveur de sécurité
           _buildCard(
             cardBg: cardBg,
             borderColor: borderColor,
@@ -509,14 +507,19 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
                   child: const Icon(Icons.cloud_done_rounded, color: AppTheme.accentGreen, size: 22),
                 ),
                 title: Text(
-                  isEn ? 'Cloud Threat API Probe' : 'Sonde API & Télécom Cloud',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  isEn ? 'Security Server Connection' : 'Connexion au serveur de sécurité',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    color: AppTheme.textPrimary(isDark),
+                  ),
                 ),
                 subtitle: Text(
-                  dotenv.env['API_BASE_URL'] ?? 'https://shieldnet-production.up.railway.app/api/v1',
-                  style: const TextStyle(fontSize: 11, color: Colors.grey),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  isEn ? 'Verify cloud threat updates are reachable' : 'Vérifie que les mises à jour de protection peuvent être reçues',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppTheme.textSecondary(isDark),
+                  ),
                 ),
                 trailing: ElevatedButton(
                   onPressed: _isTestingApi ? null : _testApiConnection,
@@ -529,7 +532,7 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
                   ),
                   child: _isTestingApi
                       ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : Text(isEn ? 'Probe' : 'Tester', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                      : Text(isEn ? 'Test' : 'Tester', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                 ),
               ),
               if (_apiTestResult != null)
@@ -539,7 +542,7 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
                     children: [
                       Icon(
                         (_apiTestResult!.startsWith('Connecté') || _apiTestResult!.startsWith('Connected'))
-                            ? Icons.speed_rounded
+                            ? Icons.check_circle_rounded
                             : Icons.warning_rounded,
                         size: 16,
                         color: (_apiTestResult!.startsWith('Connecté') || _apiTestResult!.startsWith('Connected'))
@@ -564,7 +567,7 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
           ),
           const SizedBox(height: 16),
 
-          // 5. Raccourci vers Observabilité & Télémétrie
+          // 5. Activité & Statistiques du Bouclier
           _buildCard(
             cardBg: cardBg,
             borderColor: borderColor,
@@ -581,16 +584,23 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
                   child: const Icon(Icons.insights_rounded, color: Color(0xFFA78BFA), size: 22),
                 ),
                 title: Text(
-                  isEn ? 'System Telemetry & Event Stream' : 'Télémétrie & Flux d\'Événements',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  isEn ? 'Protection Activity & Logs' : 'Rapport d\'Activité du Bouclier',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    color: AppTheme.textPrimary(isDark),
+                  ),
                 ),
                 subtitle: Text(
                   isEn
-                      ? 'Detailed breakdown of filter hits, logs & anonymous telemetry'
-                      : 'Analyse des hits de filtrage, logs et métriques système',
-                  style: const TextStyle(fontSize: 11.5, color: Colors.grey),
+                      ? 'Detailed breakdown of blocked calls and shield efficiency'
+                      : 'Consultez les appels indésirables évités et l\'efficacité du bouclier',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: AppTheme.textSecondary(isDark),
+                  ),
                 ),
-                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                trailing: Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppTheme.textSecondary(isDark)),
                 onTap: () {
                   Navigator.push(
                     context,

@@ -159,47 +159,15 @@ def verify_apple_identity_token(identity_token):
         logger.warning(f"Échec validation cryptographique du jeton Apple: {e}")
         return None
 
-class StrictReportSubmissionThrottle(AnonRateThrottle):
-    """
-    Limiteur de debit strict anti-pollution: Max 10 signalements par heure par adresse IP anonyme.
-    """
-    rate = '10/hour'
-
-    def allow_request(self, request, view):
-        from django.conf import settings
-        if getattr(settings, 'IS_TESTING', False):
-            return True
-        return super().allow_request(request, view)
-
-class SensitiveAuthThrottle(AnonRateThrottle):
-    """Protection anti-brute force sur la connexion : Max 15 tentatives par minute par IP."""
-    rate = '15/minute'
-
-    def allow_request(self, request, view):
-        from django.conf import settings
-        if getattr(settings, 'IS_TESTING', False):
-            return True
-        return super().allow_request(request, view)
-
-class SensitiveOtpThrottle(AnonRateThrottle):
-    """Protection anti-bombardement de courriels (Email Bombing) : Max 5 demandes de code par minute."""
-    rate = '5/minute'
-
-    def allow_request(self, request, view):
-        from django.conf import settings
-        if getattr(settings, 'IS_TESTING', False):
-            return True
-        return super().allow_request(request, view)
-
-class SensitiveRegisterThrottle(AnonRateThrottle):
-    """Protection anti-creation massive de faux comptes par des bots : Max 10 inscriptions par minute."""
-    rate = '10/minute'
-
-    def allow_request(self, request, view):
-        from django.conf import settings
-        if getattr(settings, 'IS_TESTING', False):
-            return True
-        return super().allow_request(request, view)
+from .throttles import (
+    StrictReportSubmissionThrottle,
+    SensitiveAuthThrottle,
+    SensitiveOtpThrottle,
+    SensitiveRegisterThrottle,
+    PhoneCheckThrottle,
+    BatchPhoneCheckThrottle,
+    AIDiagnosticThrottle,
+)
 
 
 class IsStaffOrPrometheusToken(permissions.BasePermission):
@@ -399,6 +367,7 @@ class CheckNumberView(APIView):
     Supporte le paramètre optionnel ?attestation=A|B|C (norme STIR/SHAKEN).
     """
     permission_classes = [HasAPIKeyOrAuthenticated]
+    throttle_classes = [PhoneCheckThrottle]
 
     @extend_schema(responses={200: CheckNumberResponseSerializer})
     def get(self, request, phone_hash):
@@ -454,6 +423,7 @@ class BatchCheckNumberView(APIView):
     Permet à l'application mobile de vérifier localement l'historique d'appels en une seule passe réseau.
     """
     permission_classes = [HasAPIKeyOrAuthenticated]
+    throttle_classes = [BatchPhoneCheckThrottle]
 
     def post(self, request):
         serializer = BatchCheckRequestSerializer(data=request.data)
@@ -1626,6 +1596,7 @@ class AIDiagnoseView(APIView):
     et détail des facteurs explicatifs du score.
     """
     permission_classes = [HasAPIKeyOrAuthenticated]
+    throttle_classes = [AIDiagnosticThrottle]
 
     def get(self, request):
         phone_number = request.query_params.get('phone_number', '').strip()[:32]
