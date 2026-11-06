@@ -19,6 +19,61 @@ class SystemToolsPage extends ConsumerWidget {
     final cardBg = AppTheme.cardBg(isDark);
     final borderColor = AppTheme.borderColor(isDark);
 
+    final user = ref.watch(authNotifierProvider);
+
+    final user = ref.watch(authNotifierProvider);
+    if (user == null || !user.canModerate) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(
+            isEn ? 'Access Restricted' : 'Accès Réservé',
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentRed.withValues(alpha: isDark ? 0.2 : 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.lock_rounded, color: AppTheme.accentRed, size: 48),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  isEn ? 'Technical Privileges Required' : 'Droits Techniques Requis',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: AppTheme.textPrimary(isDark)),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  isEn
+                      ? 'This diagnostic hub is reserved for authorized staff and technical administrators.'
+                      : 'Cet espace de diagnostic technique est réservé aux modérateurs et administrateurs autorisés.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: AppTheme.textSecondary(isDark)),
+                ),
+                const SizedBox(height: 24),
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primaryColor,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: Text(isEn ? 'Go Back' : 'Retour'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: Text(

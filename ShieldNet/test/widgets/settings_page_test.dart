@@ -28,7 +28,7 @@ void main() {
       // Vérification des 4 sections majeures
       expect(find.text('SÉCURITÉ & BOUCLIER'), findsOneWidget);
       expect(find.text('EXPÉRIENCE & CONFIDENTIALITÉ'), findsOneWidget);
-      expect(find.text('SYSTÈME & OUTILS AVANCÉS'), findsOneWidget);
+      expect(find.text('SYSTÈME & DIAGNOSTICS'), findsOneWidget);
       expect(find.text('ASSISTANCE'), findsOneWidget);
 
       // Vérification du bloc profil / protection locale

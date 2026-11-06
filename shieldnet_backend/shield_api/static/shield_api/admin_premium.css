@@ -111,6 +111,9 @@ html, body {
   line-height: 1.6 !important;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  max-width: 100vw !important;
+  overflow-x: hidden !important;
+  width: 100% !important;
 }
 
 p, span, div, td, th, li, label, input, select, textarea {
@@ -168,6 +171,9 @@ html {
 .soc-shell {
   display: flex;
   min-height: 100vh;
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
   background: var(--bg-dark);
 }
 
@@ -672,7 +678,8 @@ html {
   padding: 8px 14px !important;
   border-radius: 8px !important;
   font-size: 12px !important;
-  min-width: 280px !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
 }
 
 .actions button.button {
@@ -942,8 +949,10 @@ input[type="text"], input[type="password"], input[type="email"], input[type="url
   font-size: 13px !important;
   line-height: 1.5 !important;
   color: var(--text-main) !important;
-  min-width: 320px !important;
+  min-width: 0 !important;
+  width: 100% !important;
   max-width: 580px !important;
+  box-sizing: border-box !important;
   transition: all 0.15s ease !important;
 }
 
@@ -1404,8 +1413,10 @@ ul.errorlist li {
 }
 .sandbox-phone-field {
   flex: 1;
-  min-width: 300px;
+  min-width: 0;
+  width: 100%;
   max-width: 500px;
+  box-sizing: border-box;
   background: var(--bg-input) !important;
   border: 1px solid var(--border-color) !important;
   border-radius: 8px !important;
@@ -1687,9 +1698,15 @@ ul.errorlist li {
   padding: 24px;
   margin-bottom: 24px;
   box-shadow: var(--card-shadow);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+  width: 100%;
+  box-sizing: border-box;
 }
 .triage-table {
   width: 100%;
+  min-width: 650px;
   border-collapse: collapse;
 }
 .triage-table th {
@@ -4541,6 +4558,9 @@ html.light-mode .theme-icon-moon,
 .soc-shell {
   display: flex !important;
   min-height: 100vh !important;
+  width: 100% !important;
+  max-width: 100vw !important;
+  overflow-x: hidden !important;
   background: var(--bg-dark) !important;
   color: var(--text-main) !important;
 }
@@ -4548,6 +4568,9 @@ html.light-mode .theme-icon-moon,
 .soc-content-pane {
   flex: 1 !important;
   min-width: 0 !important;
+  max-width: 100% !important;
+  width: 100% !important;
+  overflow-x: hidden !important;
   display: flex !important;
   flex-direction: column !important;
   background: var(--bg-dark) !important;
@@ -5628,10 +5651,46 @@ textarea:focus-visible {
     gap: 16px !important;
   }
 
-  /* Listes de changement Django Admin */
+  /* Grilles de graphiques et conformité */
+  .charts-senior-grid {
+    grid-template-columns: 1fr !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .chart-canvas-wrapper {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    height: 250px !important;
+  }
+
+  .compliance-cards-grid {
+    grid-template-columns: 1fr !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  /* Listes de changement Django Admin & Protection Anti-Débordement Flex */
   #changelist {
     flex-direction: column !important;
     gap: 20px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  #changelist-form {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .changelist-form-container {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
   }
 
   #changelist-filter {
@@ -5639,6 +5698,17 @@ textarea:focus-visible {
     min-width: 0 !important;
     order: 2 !important;
     margin-top: 16px !important;
+  }
+
+  .triage-panel {
+    overflow-x: auto !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  .triage-table {
+    min-width: 650px !important;
   }
 }
 
@@ -5751,6 +5821,11 @@ textarea:focus-visible {
     width: 100% !important;
     padding-bottom: 6px !important;
     gap: 6px !important;
+    flex-wrap: nowrap !important;
+    scrollbar-width: none !important;
+  }
+  .soc-tabs::-webkit-scrollbar {
+    display: none !important;
   }
 
   .soc-tab-btn {
@@ -5919,6 +5994,108 @@ textarea:focus-visible {
     text-align: center !important;
   }
 
+  /* Django Admin Barre d'outils objet (Boutons Ajouter / Historique) */
+  ul.object-tools {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    margin: 0 0 16px 0 !important;
+    padding: 0 !important;
+  }
+
+  ul.object-tools li {
+    width: 100% !important;
+    margin: 0 !important;
+  }
+
+  ul.object-tools a {
+    width: 100% !important;
+    justify-content: center !important;
+    min-height: 44px !important;
+    box-sizing: border-box !important;
+    text-align: center !important;
+  }
+
+  /* Barre de recherche Changelist */
+  #changelist-search {
+    width: 100% !important;
+  }
+
+  #changelist-search > div {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+
+  #searchbar {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    height: 44px !important;
+    box-sizing: border-box !important;
+  }
+
+  #changelist-search input[type="submit"] {
+    width: 100% !important;
+    height: 44px !important;
+  }
+
+  /* Barre d'actions groupées Changelist */
+  .actions {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    padding: 12px 10px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .actions label {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+
+  .actions select {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: 44px !important;
+    box-sizing: border-box !important;
+  }
+
+  .actions button.button {
+    width: 100% !important;
+    min-height: 44px !important;
+    justify-content: center !important;
+    text-align: center !important;
+  }
+
+  .actions .action-counter {
+    margin-left: 0 !important;
+    text-align: center !important;
+    width: 100% !important;
+  }
+
+  /* Pagination Changelist */
+  .paginator {
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    font-size: 12px !important;
+  }
+
+  /* Centre de triage : Bouton Retour */
+  .topbar-return-btn {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+
   /* Pied de Page Épuré */
   .soc-footer {
     padding: 16px 12px !important;
@@ -5962,5 +6139,30 @@ textarea:focus-visible {
 
   .brand-name {
     font-size: 14px !important;
+  }
+
+  .status-indicator {
+    display: none !important;
+  }
+
+  .soc-breadcrumbs {
+    max-width: 120px !important;
+    font-size: 11px !important;
+  }
+
+  .topbar-action-btn {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    padding: 4px !important;
+  }
+
+  .data-card, .surface-card, .triage-panel, .sandbox-results-panel {
+    padding: 12px 8px !important;
+  }
+
+  .triage-table th, .triage-table td {
+    padding: 8px 6px !important;
+    font-size: 11.5px !important;
   }
 }

@@ -415,8 +415,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           const SizedBox(height: 20),
 
-          // 4. Pilier 3 : SYSTÈME & OUTILS AVANCÉS
-          _buildSectionHeader(isEn ? 'SYSTEM & DIAGNOSTICS' : 'SYSTÈME & OUTILS AVANCÉS'),
+          // 4. Pilier 3 : SYSTÈME & DIAGNOSTICS
+          _buildSectionHeader(isEn ? 'SYSTEM & DIAGNOSTICS' : 'SYSTÈME & DIAGNOSTICS'),
           _buildCard(
             cardBg: cardBg,
             borderColor: borderColor,
@@ -528,9 +528,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   );
                 },
               ),
+
               Divider(height: 1, indent: 56, color: borderColor),
 
-              // Outils de diagnostic & Tests (renvoie vers SystemToolsPage)
+              // Outils & Diagnostics Système
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 leading: Container(
@@ -551,8 +552,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ),
                 subtitle: Text(
                   isEn
-                      ? 'SMS checker, call simulator and telemetry'
-                      : 'Vérificateur SMS, test du bloqueur et télémétrie',
+                      ? 'Call screening simulator, SMS inspector and telemetry'
+                      : 'Simulateur d\'appels, vérificateur SMS et télémétrie',
                   style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
                 ),
                 trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),

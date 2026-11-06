@@ -57,7 +57,9 @@ class _AdminConsolePageState extends ConsumerState<AdminConsolePage> with Single
     final isSuperAdmin = user?.isSuperAdmin ?? false;
     _tabController = TabController(length: isSuperAdmin ? 5 : 4, vsync: this);
     _blacklistScrollController.addListener(_onBlacklistScroll);
-    _loadAllAdminData();
+    if (user != null && user.canModerate) {
+      _loadAllAdminData();
+    }
   }
 
   void _onBlacklistScroll() {
@@ -490,8 +492,46 @@ class _AdminConsolePageState extends ConsumerState<AdminConsolePage> with Single
     final isSuperAdmin = user?.isSuperAdmin ?? false;
     final l10n = AppLocalizations.of(context);
     final isEn = (l10n?.localeName == 'en') || (Localizations.localeOf(context).languageCode == 'en');
-
     final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    // Protection d'accès stricte : Refus immédiat pour les utilisateurs non modérateurs
+    if (user == null || !user.canModerate) {
+      return Scaffold(
+        appBar: AppBar(title: Text(isEn ? 'Restricted Access' : 'Accès Réservé')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentOrange.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.lock_rounded, size: 48, color: AppTheme.accentOrange),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  isEn ? 'Staff Privileges Required' : 'Espace Réservé à l\'Équipe Autorisée',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textPrimary(isDark)),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  isEn
+                      ? 'This console is strictly restricted to verified ShieldNet administrators and telecom moderators.'
+                      : 'Cette console est strictement réservée aux administrateurs et modérateurs télécom vérifiés.',
+                  style: TextStyle(fontSize: 13, color: AppTheme.textSecondary(isDark), height: 1.4),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(

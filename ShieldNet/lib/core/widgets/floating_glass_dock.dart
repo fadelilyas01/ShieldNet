@@ -35,10 +35,10 @@ class FloatingGlassDock extends StatelessWidget {
           builder: (context, constraints) {
             final totalWidth = constraints.maxWidth;
             final itemWidth = totalWidth / items.length;
-            const dockHeight = 62.0;
+            const dockHeight = 64.0;
 
             return ClipRRect(
-              borderRadius: BorderRadius.circular(31),
+              borderRadius: BorderRadius.circular(32),
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
                 child: Container(
@@ -47,7 +47,7 @@ class FloatingGlassDock extends StatelessWidget {
                     color: isDark
                         ? const Color(0xEE080D1A) // Noir obsidienne profond feutré
                         : const Color(0xF2F1F5F9), // Titane satiné anti-éblouissement (non aveuglant)
-                    borderRadius: BorderRadius.circular(31),
+                    borderRadius: BorderRadius.circular(32),
                     border: Border.all(
                       color: isDark
                           ? const Color(0x33FFFFFF) // Liseré spéculaire subtil
@@ -92,7 +92,7 @@ class FloatingGlassDock extends StatelessWidget {
                                     end: Alignment.bottomCenter,
                                   )
                                 : null,
-                            borderRadius: BorderRadius.circular(26),
+                            borderRadius: BorderRadius.circular(27),
                             border: Border.all(
                               color: isDark
                                   ? const Color(0x5560A5FA)
@@ -132,54 +132,63 @@ class FloatingGlassDock extends StatelessWidget {
                                 highlightColor: Colors.transparent,
                                 child: SizedBox(
                                   height: dockHeight,
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      AnimatedScale(
-                                        scale: isSelected ? 1.08 : 0.94,
-                                        duration: const Duration(milliseconds: 200),
-                                        curve: Curves.easeOutBack,
-                                        child: Icon(
-                                          isSelected ? item.selectedIcon : item.icon,
-                                          color: isSelected ? activeColor : inactiveColor,
-                                          size: 21,
+                                  child: Center(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            AnimatedScale(
+                                              scale: isSelected ? 1.06 : 0.94,
+                                              duration: const Duration(milliseconds: 200),
+                                              curve: Curves.easeOutBack,
+                                              child: Icon(
+                                                isSelected ? item.selectedIcon : item.icon,
+                                                color: isSelected ? activeColor : inactiveColor,
+                                                size: 20,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            AnimatedDefaultTextStyle(
+                                              duration: const Duration(milliseconds: 200),
+                                              style: TextStyle(
+                                                fontSize: 10.0,
+                                                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                                                letterSpacing: -0.2,
+                                                color: isSelected ? activeLabelColor : inactiveColor,
+                                              ),
+                                              child: Text(
+                                                item.label,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                            // Micro-joyau lumineux sous l'onglet actif
+                                            AnimatedContainer(
+                                              duration: const Duration(milliseconds: 200),
+                                              margin: const EdgeInsets.only(top: 2),
+                                              width: isSelected ? 3.5 : 0,
+                                              height: isSelected ? 3.5 : 0,
+                                              decoration: BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                color: activeColor,
+                                                boxShadow: isSelected
+                                                    ? [
+                                                        BoxShadow(
+                                                          color: activeColor.withValues(alpha: 0.8),
+                                                          blurRadius: 3,
+                                                        ),
+                                                      ]
+                                                    : null,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
-                                      const SizedBox(height: 2),
-                                      AnimatedDefaultTextStyle(
-                                        duration: const Duration(milliseconds: 200),
-                                        style: TextStyle(
-                                          fontSize: 10.5,
-                                          fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                                          letterSpacing: -0.2,
-                                          color: isSelected ? activeLabelColor : inactiveColor,
-                                        ),
-                                        child: Text(
-                                          item.label,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                      // Micro-joyau lumineux sous l'onglet actif
-                                      AnimatedContainer(
-                                        duration: const Duration(milliseconds: 200),
-                                        margin: const EdgeInsets.only(top: 2),
-                                        width: isSelected ? 3.5 : 0,
-                                        height: isSelected ? 3.5 : 0,
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: activeColor,
-                                          boxShadow: isSelected
-                                              ? [
-                                                  BoxShadow(
-                                                    color: activeColor.withValues(alpha: 0.8),
-                                                    blurRadius: 3,
-                                                  ),
-                                                ]
-                                              : null,
-                                        ),
-                                      ),
-                                    ],
+                                    ),
                                   ),
                                 ),
                               ),

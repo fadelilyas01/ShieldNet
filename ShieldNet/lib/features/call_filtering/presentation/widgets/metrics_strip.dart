@@ -56,9 +56,9 @@ class MetricsStrip extends StatelessWidget {
           ),
 
           // Séparateur vertical
-          VerticalDivider(
+          Container(
             width: 1,
-            thickness: 1,
+            height: 28,
             color: isDark ? AppTheme.borderDark : AppTheme.borderLight,
           ),
 
@@ -73,9 +73,9 @@ class MetricsStrip extends StatelessWidget {
           ),
 
           // Séparateur vertical
-          VerticalDivider(
+          Container(
             width: 1,
-            thickness: 1,
+            height: 28,
             color: isDark ? AppTheme.borderDark : AppTheme.borderLight,
           ),
 

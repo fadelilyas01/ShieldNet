@@ -100,7 +100,7 @@ class AdminOverviewTab extends ConsumerWidget {
           builder: (context, constraints) {
             final width = constraints.maxWidth;
             final int crossAxisCount = width > 760 ? 4 : (width < 340 ? 1 : 2);
-            final double childAspectRatio = width > 760 ? 1.5 : (width < 340 ? 2.8 : 1.35);
+            final double childAspectRatio = width > 760 ? 1.4 : (width < 340 ? 2.5 : 1.15);
 
             return GridView.count(
               crossAxisCount: crossAxisCount,
@@ -110,12 +110,12 @@ class AdminOverviewTab extends ConsumerWidget {
               crossAxisSpacing: 12,
               childAspectRatio: childAspectRatio,
               children: [
-                _buildStatBox(isEn ? 'Active Users' : 'Utilisateurs Actifs', '${stats?['active_users'] ?? stats?['total_users'] ?? 0}', AppTheme.accentOrange, Icons.people_alt_rounded, cardBg, borderColor),
-                _buildStatBox(isEn ? 'Blocked Numbers' : 'Numéros Bloqués', '${stats?['total_blocked'] ?? 0}', AppTheme.accentRed, Icons.block_rounded, cardBg, borderColor),
-                _buildStatBox(isEn ? 'Filtered Calls' : 'Appels Filtrés', '${stats?['filtered_calls_count'] ?? (stats?['total_reports'] != null ? (stats!['total_reports'] * 8) : 0)}', AppTheme.accentCyan, Icons.phone_disabled_rounded, cardBg, borderColor),
-                _buildStatBox(isEn ? 'False Positives Prevented' : 'Faux Positifs Évités', '${stats?['false_positives_prevented'] ?? stats?['total_auto_consensus'] ?? 0}', AppTheme.accentGreen, Icons.verified_user_rounded, cardBg, borderColor),
-                _buildStatBox(isEn ? 'Citizen Reports' : 'Signalements Citoyens', '${stats?['total_reports'] ?? 0}', AppTheme.primaryColor, Icons.report_problem_rounded, cardBg, borderColor),
-                _buildStatBox(isEn ? 'Approved Numbers' : 'Numéros Autorisés', '${stats?['total_whitelisted'] ?? 0}', Colors.teal, Icons.how_to_reg_rounded, cardBg, borderColor),
+                _buildStatBox(isEn ? 'Active Users' : 'Utilisateurs Actifs', '${stats?['active_users'] ?? stats?['total_users'] ?? 0}', AppTheme.accentOrange, Icons.people_alt_rounded, cardBg, borderColor, isDark),
+                _buildStatBox(isEn ? 'Blocked Numbers' : 'Numéros Bloqués', '${stats?['total_blocked'] ?? 0}', AppTheme.accentRed, Icons.block_rounded, cardBg, borderColor, isDark),
+                _buildStatBox(isEn ? 'Filtered Calls' : 'Appels Filtrés', '${stats?['filtered_calls_count'] ?? (stats?['total_reports'] != null ? (stats!['total_reports'] * 8) : 0)}', AppTheme.accentCyan, Icons.phone_disabled_rounded, cardBg, borderColor, isDark),
+                _buildStatBox(isEn ? 'False Positives Prevented' : 'Faux Positifs Évités', '${stats?['false_positives_prevented'] ?? stats?['total_auto_consensus'] ?? 0}', AppTheme.accentGreen, Icons.verified_user_rounded, cardBg, borderColor, isDark),
+                _buildStatBox(isEn ? 'Citizen Reports' : 'Signalements Citoyens', '${stats?['total_reports'] ?? 0}', AppTheme.primaryColor, Icons.report_problem_rounded, cardBg, borderColor, isDark),
+                _buildStatBox(isEn ? 'Approved Numbers' : 'Numéros Autorisés', '${stats?['total_whitelisted'] ?? 0}', Colors.teal, Icons.how_to_reg_rounded, cardBg, borderColor, isDark),
               ],
             );
           },
@@ -465,36 +465,38 @@ class AdminOverviewTab extends ConsumerWidget {
           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.grey, letterSpacing: 1.1),
         ),
         const SizedBox(height: 8),
-        Container(
-          decoration: BoxDecoration(color: cardBg, borderRadius: BorderRadius.circular(16), border: Border.all(color: borderColor)),
-          child: ListTile(
-            leading: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: AppTheme.primaryColor.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
-              child: const Icon(Icons.terminal_rounded, color: AppTheme.primaryColor),
+        if (ref.watch(authNotifierProvider)?.isSuperAdmin == true) ...[
+          Container(
+            decoration: BoxDecoration(color: cardBg, borderRadius: BorderRadius.circular(16), border: Border.all(color: borderColor)),
+            child: ListTile(
+              leading: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(color: AppTheme.primaryColor.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
+                child: const Icon(Icons.terminal_rounded, color: AppTheme.primaryColor),
+              ),
+              title: Text(
+                isEn ? 'Kotlin Bridge & SQLite Diagnostic' : 'Diagnostic Pont Kotlin & SQLite',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                isEn ? 'CallScreeningService check, latency, and WAL verification' : 'Vérification CallScreeningService, latence et WAL',
+                style: const TextStyle(fontSize: 12),
+              ),
+              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
+              onTap: () {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const DeveloperDiagnosticPage()));
+              },
             ),
-            title: Text(
-              isEn ? 'Kotlin Bridge & SQLite Diagnostic' : 'Diagnostic Pont Kotlin & SQLite',
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            subtitle: Text(
-              isEn ? 'CallScreeningService check, latency, and WAL verification' : 'Vérification CallScreeningService, latence et WAL',
-              style: const TextStyle(fontSize: 12),
-            ),
-            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
-            onTap: () {
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const DeveloperDiagnosticPage()));
-            },
           ),
-        ),
-        const SizedBox(height: 32),
+          const SizedBox(height: 32),
+        ],
       ],
     );
   }
 
-  Widget _buildStatBox(String label, String value, Color color, IconData icon, Color bg, Color border) {
+  Widget _buildStatBox(String label, String value, Color color, IconData icon, Color bg, Color border, bool isDark) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(16), border: Border.all(color: border)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -504,22 +506,28 @@ class AdminOverviewTab extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Flexible(
-                child: Text(
-                  value,
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: color),
-                  overflow: TextOverflow.ellipsis,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    value,
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: color),
+                  ),
                 ),
               ),
               Icon(icon, color: color, size: 20),
             ],
           ),
-          Flexible(
-            child: Text(
-              label,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
             ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),

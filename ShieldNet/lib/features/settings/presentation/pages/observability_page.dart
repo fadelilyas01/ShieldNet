@@ -18,7 +18,14 @@ class _ObservabilityPageState extends ConsumerState<ObservabilityPage> {
   @override
   void initState() {
     super.initState();
-    _loadData();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final user = ref.read(authNotifierProvider);
+      if (user != null && user.canModerate) {
+        _loadData();
+      } else {
+        if (mounted) setState(() => _isLoading = false);
+      }
+    });
   }
 
   Future<void> _loadData() async {
@@ -222,6 +229,61 @@ class _ObservabilityPageState extends ConsumerState<ObservabilityPage> {
   Widget build(BuildContext context) {
     ref.watch(localeProvider);
     final isEn = ref.watch(localeProvider).languageCode == 'en';
+    final user = ref.watch(authNotifierProvider);
+
+    if (user == null || !user.canModerate) {
+      return Scaffold(
+        backgroundColor: const Color(0xFF0F172A),
+        appBar: AppBar(
+          title: Text(
+            isEn ? 'Access Restricted' : 'Accès Réservé',
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          backgroundColor: const Color(0xFF1E293B),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.redAccent.withValues(alpha: 0.15),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.lock_rounded, color: Colors.redAccent, size: 48),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  isEn ? 'Staff Privileges Required' : 'Droits Techniques Requis',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  isEn
+                      ? 'This telemetry console is reserved for authorized staff and technical personnel.'
+                      : 'Cette console de télémétrie est réservée au personnel technique et modérateurs autorisés.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13, color: Colors.white70),
+                ),
+                const SizedBox(height: 24),
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF2563EB),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: Text(isEn ? 'Go Back' : 'Retour'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     final featureLabels = isEn
         ? {
