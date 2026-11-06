@@ -10,6 +10,7 @@ import '../../../../core/services/biometric_service.dart';
 import '../../../../core/services/night_shield_service.dart';
 import '../../../../core/services/home_widget_sync_service.dart';
 import '../../../../core/widgets/change_password_sheet.dart';
+import '../../../../core/widgets/section_header.dart';
 import '../../../call_filtering/presentation/widgets/live_caller_id_overlay.dart';
 import '../widgets/auth_bottom_sheet.dart';
 import 'emergency_whitelist_page.dart';
@@ -674,17 +675,9 @@ class _SecuritySettingsPageState extends ConsumerState<SecuritySettingsPage> {
   }
 
   Widget _buildSectionHeader(String title, Color textColor) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-          color: textColor,
-          letterSpacing: 1.0,
-        ),
-      ),
+    return SectionHeader(
+      title: title,
+      padding: const EdgeInsets.only(left: 4, bottom: 8, top: 4),
     );
   }
 
@@ -693,21 +686,15 @@ class _SecuritySettingsPageState extends ConsumerState<SecuritySettingsPage> {
     required Color borderColor,
     required List<Widget> children,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+      decoration: AppTheme.cardDecoration(
+        isDark,
+        customBg: cardBg,
+        customBorderColor: borderColor,
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppTheme.cardRadius,
         child: Column(children: children),
       ),
     );

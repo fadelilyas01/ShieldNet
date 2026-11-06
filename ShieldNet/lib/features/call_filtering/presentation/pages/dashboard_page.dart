@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:shieldnet/core/utils/logger.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -43,6 +44,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
   String? _detectedClipboardContent;
   bool _isClipboardLinkOrSms = false;
   String? _dismissedClipboardContent;
+  Timer? _initTimer;
 
   @override
   void initState() {
@@ -50,7 +52,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // Différer les I/O secondaires pour garantir une fluidité absolue dès le lancement (60 fps)
-      Future.delayed(const Duration(milliseconds: 700), () {
+      _initTimer = Timer(const Duration(milliseconds: 700), () {
         if (mounted) {
           _loadInterceptedMetrics();
           _checkClipboard();
@@ -61,6 +63,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
 
   @override
   void dispose() {
+    _initTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _quickCheckController.dispose();
     super.dispose();

@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shieldnet/core/providers/auth_provider.dart';
+import 'package:shieldnet/core/providers/app_providers.dart';
 import 'package:shieldnet/core/services/auth_service.dart';
 import 'package:shieldnet/core/widgets/floating_glass_dock.dart';
+import 'package:shieldnet/features/call_filtering/presentation/pages/activity_page.dart';
+import 'package:shieldnet/features/call_filtering/presentation/pages/dashboard_page.dart';
 import 'package:shieldnet/features/call_filtering/presentation/widgets/metrics_strip.dart';
 import 'package:shieldnet/features/call_filtering/presentation/widgets/monthly_serenity_report_card.dart';
+import 'package:shieldnet/features/settings/presentation/pages/preferences_page.dart';
 import 'package:shieldnet/features/settings/presentation/pages/settings_page.dart';
 import 'package:shieldnet/features/settings/presentation/widgets/auth_bottom_sheet.dart';
 import 'package:shieldnet/features/settings/presentation/widgets/admin_overview_tab.dart';
@@ -264,6 +267,102 @@ void main() {
 
           await tester.pumpAndSettle();
           expect(tester.binding.takeException(), isNull, reason: 'AdminOverviewTab ne doit pas déborder sur $vpName ($tsLabel)');
+        });
+
+        testWidgets('DashboardPage sans overflow sur $vpName avec texte $tsLabel', (tester) async {
+          tester.view.physicalSize = Size(vpSize.width * 2, vpSize.height * 2);
+          tester.view.devicePixelRatio = 2.0;
+          addTearDown(() {
+            tester.view.resetPhysicalSize();
+            tester.view.resetDevicePixelRatio();
+          });
+
+          final isSenior = tsLabel.contains('Aînés');
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                authNotifierProvider.overrideWith((ref) => FakeResponsiveAuthNotifier(null)),
+                seniorModeProvider.overrideWithValue(isSenior),
+              ],
+              child: MaterialApp(
+                home: MediaQuery(
+                  data: MediaQueryData(
+                    size: vpSize,
+                    textScaler: scaler,
+                  ),
+                  child: const Scaffold(body: DashboardPage()),
+                ),
+              ),
+            ),
+          );
+
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(tester.binding.takeException(), isNull, reason: 'DashboardPage ne doit pas déborder sur $vpName ($tsLabel)');
+        });
+
+        testWidgets('PreferencesPage sans overflow sur $vpName avec texte $tsLabel', (tester) async {
+          tester.view.physicalSize = Size(vpSize.width * 2, vpSize.height * 2);
+          tester.view.devicePixelRatio = 2.0;
+          addTearDown(() {
+            tester.view.resetPhysicalSize();
+            tester.view.resetDevicePixelRatio();
+          });
+
+          final isSenior = tsLabel.contains('Aînés');
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                authNotifierProvider.overrideWith((ref) => FakeResponsiveAuthNotifier(null)),
+                seniorModeProvider.overrideWithValue(isSenior),
+              ],
+              child: MaterialApp(
+                home: MediaQuery(
+                  data: MediaQueryData(
+                    size: vpSize,
+                    textScaler: scaler,
+                  ),
+                  child: const Scaffold(body: PreferencesPage()),
+                ),
+              ),
+            ),
+          );
+
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(tester.binding.takeException(), isNull, reason: 'PreferencesPage ne doit pas déborder sur $vpName ($tsLabel)');
+        });
+
+        testWidgets('ActivityPage sans overflow sur $vpName avec texte $tsLabel', (tester) async {
+          tester.view.physicalSize = Size(vpSize.width * 2, vpSize.height * 2);
+          tester.view.devicePixelRatio = 2.0;
+          addTearDown(() {
+            tester.view.resetPhysicalSize();
+            tester.view.resetDevicePixelRatio();
+          });
+
+          final isSenior = tsLabel.contains('Aînés');
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                authNotifierProvider.overrideWith((ref) => FakeResponsiveAuthNotifier(null)),
+                seniorModeProvider.overrideWithValue(isSenior),
+              ],
+              child: MaterialApp(
+                home: MediaQuery(
+                  data: MediaQueryData(
+                    size: vpSize,
+                    textScaler: scaler,
+                  ),
+                  child: const Scaffold(body: ActivityPage()),
+                ),
+              ),
+            ),
+          );
+
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(tester.binding.takeException(), isNull, reason: 'ActivityPage ne doit pas déborder sur $vpName ($tsLabel)');
         });
       }
     }

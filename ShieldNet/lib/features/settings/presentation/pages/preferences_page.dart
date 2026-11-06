@@ -2,11 +2,137 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/section_header.dart';
 import '../../../../l10n/app_localizations.dart';
 
 /// Page dédiée regroupant les préférences d'affichage, d'accessibilité et de langue
 class PreferencesPage extends ConsumerWidget {
   const PreferencesPage({super.key});
+
+  String _getThemeLabel(ThemeMode mode, AppLocalizations? l10n, bool isEn) {
+    switch (mode) {
+      case ThemeMode.system:
+        return l10n?.themeSystem ?? (isEn ? 'System' : 'Système');
+      case ThemeMode.light:
+        return l10n?.themeLight ?? (isEn ? 'Light' : 'Clair');
+      case ThemeMode.dark:
+        return l10n?.themeDark ?? (isEn ? 'Dark' : 'Sombre');
+    }
+  }
+
+  void _showThemePicker(BuildContext context, WidgetRef ref, ThemeMode currentMode, bool isEn, AppLocalizations? l10n, bool isDark) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: BoxDecoration(
+          color: AppTheme.cardBg(isDark),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          border: Border.all(color: AppTheme.borderColor(isDark)),
+        ),
+        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 8, bottom: 12),
+                child: Text(
+                  isEn ? 'Select Theme' : 'Choisir le thème',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                ),
+              ),
+              _buildPickerTile(
+                label: l10n?.themeSystem ?? (isEn ? 'System (Automatic)' : 'Système (Automatique)'),
+                isSelected: currentMode == ThemeMode.system,
+                isDark: isDark,
+                onTap: () {
+                  ref.read(themeModeProvider.notifier).setThemeMode(ThemeMode.system);
+                  Navigator.pop(ctx);
+                },
+              ),
+              _buildPickerTile(
+                label: l10n?.themeLight ?? (isEn ? 'Light Mode' : 'Mode Clair'),
+                isSelected: currentMode == ThemeMode.light,
+                isDark: isDark,
+                onTap: () {
+                  ref.read(themeModeProvider.notifier).setThemeMode(ThemeMode.light);
+                  Navigator.pop(ctx);
+                },
+              ),
+              _buildPickerTile(
+                label: l10n?.themeDark ?? (isEn ? 'Dark Mode' : 'Mode Sombre'),
+                isSelected: currentMode == ThemeMode.dark,
+                isDark: isDark,
+                onTap: () {
+                  ref.read(themeModeProvider.notifier).setThemeMode(ThemeMode.dark);
+                  Navigator.pop(ctx);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showLanguagePicker(BuildContext context, WidgetRef ref, String currentLang, bool isEn, bool isDark) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: BoxDecoration(
+          color: AppTheme.cardBg(isDark),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          border: Border.all(color: AppTheme.borderColor(isDark)),
+        ),
+        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 8, bottom: 12),
+                child: Text(
+                  isEn ? 'Select Language' : 'Choisir la langue',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                ),
+              ),
+              _buildPickerTile(
+                label: 'Français (Canada / France)',
+                isSelected: currentLang == 'fr',
+                isDark: isDark,
+                onTap: () {
+                  ref.read(localeProvider.notifier).setLocale('fr');
+                  Navigator.pop(ctx);
+                },
+              ),
+              _buildPickerTile(
+                label: 'English (US / Canada)',
+                isSelected: currentLang == 'en',
+                isDark: isDark,
+                onTap: () {
+                  ref.read(localeProvider.notifier).setLocale('en');
+                  Navigator.pop(ctx);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPickerTile({required String label, required bool isSelected, required bool isDark, required VoidCallback onTap}) {
+    return ListTile(
+      title: Text(label, style: TextStyle(fontWeight: isSelected ? FontWeight.bold : FontWeight.w500)),
+      trailing: isSelected ? const Icon(Icons.check_rounded, color: AppTheme.primaryColor) : null,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      onTap: onTap,
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -30,8 +156,9 @@ class PreferencesPage extends ConsumerWidget {
         padding: const EdgeInsets.only(left: 16, right: 16, top: 12, bottom: 40),
         children: [
           // Section 1 : Affichage et Accessibilité
-          _buildSectionHeader(isEn ? 'DISPLAY & ACCESSIBILITY' : 'AFFICHAGE & ACCESSIBILITÉ'),
+          SectionHeader(title: isEn ? 'DISPLAY & ACCESSIBILITY' : 'AFFICHAGE & ACCESSIBILITÉ'),
           _buildCard(
+            context: context,
             cardBg: cardBg,
             borderColor: borderColor,
             children: [
@@ -75,28 +202,30 @@ class PreferencesPage extends ConsumerWidget {
                   isEn ? 'Choose between light, dark, or system mode' : 'Choisir entre mode clair, sombre ou automatique',
                   style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
                 ),
-                trailing: DropdownButtonHideUnderline(
-                  child: DropdownButton<ThemeMode>(
-                    value: themeMode,
-                    icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
-                    items: [
-                      DropdownMenuItem(value: ThemeMode.system, child: Text(l10n?.themeSystem ?? (isEn ? 'System' : 'Système'))),
-                      DropdownMenuItem(value: ThemeMode.light, child: Text(l10n?.themeLight ?? (isEn ? 'Light' : 'Clair'))),
-                      DropdownMenuItem(value: ThemeMode.dark, child: Text(l10n?.themeDark ?? (isEn ? 'Dark' : 'Sombre'))),
-                    ],
-                    onChanged: (mode) {
-                      if (mode != null) ref.read(themeModeProvider.notifier).setThemeMode(mode);
-                    },
-                  ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        _getThemeLabel(themeMode, l10n, isEn),
+                        style: TextStyle(color: AppTheme.textSecondary(isDark), fontSize: 13, fontWeight: FontWeight.w600),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.chevron_right_rounded, color: Colors.grey, size: 20),
+                  ],
                 ),
+                onTap: () => _showThemePicker(context, ref, themeMode, isEn, l10n, isDark),
               ),
             ],
           ),
           const SizedBox(height: 20),
 
           // Section 2 : Langue
-          _buildSectionHeader(isEn ? 'LANGUAGE' : 'LANGUE'),
+          SectionHeader(title: isEn ? 'LANGUAGE' : 'LANGUE'),
           _buildCard(
+            context: context,
             cardBg: cardBg,
             borderColor: borderColor,
             children: [
@@ -117,21 +246,21 @@ class PreferencesPage extends ConsumerWidget {
                   isEn ? 'Application interface language' : 'Langue utilisée dans l\'application',
                   style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
                 ),
-                trailing: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: currentLocale.languageCode,
-                    icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
-                    items: [
-                      DropdownMenuItem(value: 'fr', child: Text(l10n?.langFrench ?? 'Français')),
-                      DropdownMenuItem(value: 'en', child: Text(l10n?.langEnglish ?? 'English')),
-                    ],
-                    onChanged: (langCode) {
-                      if (langCode != null) {
-                        ref.read(localeProvider.notifier).setLocale(langCode);
-                      }
-                    },
-                  ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        currentLocale.languageCode == 'fr' ? 'Français' : 'English',
+                        style: TextStyle(color: AppTheme.textSecondary(isDark), fontSize: 13, fontWeight: FontWeight.w600),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.chevron_right_rounded, color: Colors.grey, size: 20),
+                  ],
                 ),
+                onTap: () => _showLanguagePicker(context, ref, currentLocale.languageCode, isEn, isDark),
               ),
             ],
           ),
@@ -140,41 +269,21 @@ class PreferencesPage extends ConsumerWidget {
     );
   }
 
-  Widget _buildSectionHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-          color: Colors.grey,
-          letterSpacing: 1.0,
-        ),
-      ),
-    );
-  }
-
   Widget _buildCard({
+    required BuildContext context,
     required Color cardBg,
     required Color borderColor,
     required List<Widget> children,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+      decoration: AppTheme.cardDecoration(
+        isDark,
+        customBg: cardBg,
+        customBorderColor: borderColor,
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppTheme.cardRadius,
         child: Column(children: children),
       ),
     );

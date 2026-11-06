@@ -7,6 +7,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/services/emergency_whitelist_service.dart';
 import '../../../../core/database/database_helper.dart';
 import '../../../../core/widgets/empty_state_widget.dart';
+import '../../../../core/widgets/section_header.dart';
+import '../../../../core/widgets/shield_badge.dart';
 import '../../../../l10n/app_localizations.dart';
 
 class EmergencyWhitelistPage extends ConsumerStatefulWidget {
@@ -304,7 +306,7 @@ class _EmergencyWhitelistPageState extends ConsumerState<EmergencyWhitelistPage>
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.12 : 0.08),
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: AppTheme.cardRadius,
                     border: Border.all(
                       color: AppTheme.accentGreen.withValues(alpha: 0.3),
                     ),
@@ -347,27 +349,12 @@ class _EmergencyWhitelistPageState extends ConsumerState<EmergencyWhitelistPage>
                 const SizedBox(height: 20),
 
                 // Section des numéros personnels ajoutés par l'utilisateur
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        l10n?.customEmergencyContactsHeader ?? (isEn ? 'USER PRIORITY CONTACTS' : 'CONTACTS PRIORITAIRES UTILISATEUR'),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey,
-                          letterSpacing: 0.5,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '${customContacts.length}',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.accentGreen),
-                    ),
-                  ],
+                SectionHeader(
+                  title: l10n?.customEmergencyContactsHeader ?? (isEn ? 'USER PRIORITY CONTACTS' : 'CONTACTS PRIORITAIRES UTILISATEUR'),
+                  trailing: Text(
+                    '${customContacts.length}',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.accentGreen),
+                  ),
                 ),
                 const SizedBox(height: 8),
 
@@ -375,11 +362,7 @@ class _EmergencyWhitelistPageState extends ConsumerState<EmergencyWhitelistPage>
                   Container(
                     margin: const EdgeInsets.only(bottom: 16),
                     padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-                    decoration: BoxDecoration(
-                      color: isDark ? AppTheme.surfaceDark : Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: isDark ? AppTheme.borderDark : AppTheme.borderLight),
-                    ),
+                    decoration: AppTheme.cardDecoration(isDark),
                     child: EmptyStateWidget(
                       icon: Icons.contact_emergency_rounded,
                       iconColor: AppTheme.accentGreen,
@@ -392,11 +375,8 @@ class _EmergencyWhitelistPageState extends ConsumerState<EmergencyWhitelistPage>
                   )
                 else
                   Container(
-                    decoration: BoxDecoration(
-                      color: isDark ? AppTheme.surfaceDark : Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: isDark ? AppTheme.borderDark : AppTheme.borderLight),
-                    ),
+                    decoration: AppTheme.cardDecoration(isDark),
+                    clipBehavior: Clip.antiAlias,
                     child: ListView.separated(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
@@ -431,47 +411,18 @@ class _EmergencyWhitelistPageState extends ConsumerState<EmergencyWhitelistPage>
                 const SizedBox(height: 24),
 
                 // Services publics d'urgence préconfigurés (non modifiables)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        l10n?.nationalEmergencyServicesHeader ?? (isEn ? 'NATIONAL EMERGENCY SERVICES (CANADA / US)' : 'SERVICES D\'URGENCE NATIONAUX (CANADA/QC)'),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey,
-                          letterSpacing: 0.5,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: AppTheme.primaryColor.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        l10n?.inviolableBadge ?? (isEn ? 'Inviolable' : 'Inviolable'),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.primaryLightColor,
-                        ),
-                      ),
-                    ),
-                  ],
+                SectionHeader(
+                  title: l10n?.nationalEmergencyServicesHeader ?? (isEn ? 'NATIONAL EMERGENCY SERVICES (CANADA / US)' : 'SERVICES D\'URGENCE NATIONAUX (CANADA/QC)'),
+                  trailing: ShieldBadge(
+                    label: l10n?.inviolableBadge ?? (isEn ? 'Inviolable' : 'Inviolable'),
+                    variant: ShieldBadgeVariant.primary,
+                  ),
                 ),
                 const SizedBox(height: 8),
 
                 Container(
-                  decoration: BoxDecoration(
-                    color: isDark ? AppTheme.surfaceDark : Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: isDark ? AppTheme.borderDark : AppTheme.borderLight),
-                  ),
+                  decoration: AppTheme.cardDecoration(isDark),
+                  clipBehavior: Clip.antiAlias,
                   child: ListView.separated(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
