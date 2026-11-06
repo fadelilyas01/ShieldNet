@@ -5501,3 +5501,466 @@ textarea:focus-visible {
     transform: none !important;
   }
 }
+
+/* =====================================================================
+   9. SENIOR ULTRA-RESPONSIVE ADAPTIVE SYSTEM (MOBILE, TABLET & DESKTOP)
+   ===================================================================== */
+
+/* Menu Hamburger Mobile & Bouton Fermeture */
+.soc-mobile-menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  color: var(--text-main);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+.soc-mobile-menu-btn:hover {
+  background: var(--bg-hover);
+  color: var(--primary);
+}
+.soc-mobile-menu-btn svg {
+  stroke: currentColor;
+}
+
+.sidebar-close-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: transparent;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  color: var(--text-muted);
+  cursor: pointer;
+  margin-left: auto;
+  transition: all 0.15s ease;
+}
+.sidebar-close-btn:hover {
+  color: var(--text-main);
+  background: var(--bg-hover);
+}
+.sidebar-close-btn svg {
+  stroke: currentColor;
+}
+
+/* Voile d'ombrage flouté (Backdrop) */
+.soc-sidebar-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 9998;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+/* =====================================================================
+   BREAKPOINT 1 : TABLETTES & ÉCRANS ÉTROITS (< 1024px)
+   ===================================================================== */
+@media (max-width: 1023px) {
+  .soc-mobile-menu-btn {
+    display: inline-flex !important;
+  }
+  .sidebar-close-btn {
+    display: inline-flex !important;
+  }
+  .soc-sidebar-backdrop.is-visible {
+    display: block !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+  body.sidebar-locked {
+    overflow: hidden !important;
+  }
+
+  /* Transformation de la Sidebar en Tiroir Latéral Glissant */
+  .soc-sidebar {
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    width: 280px !important;
+    max-width: 85vw !important;
+    min-width: 0 !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    z-index: 9999 !important;
+    transform: translateX(-100%) !important;
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    box-shadow: 0 0 35px rgba(0, 0, 0, 0.6) !important;
+  }
+
+  .soc-sidebar.is-open {
+    transform: translateX(0) !important;
+  }
+
+  .sidebar-brand {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+  }
+
+  .soc-content-pane {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .soc-topbar {
+    padding: 0 18px !important;
+  }
+
+  /* Grilles à 2 colonnes transformées en colonne simple */
+  .tables-dual-grid {
+    grid-template-columns: 1fr !important;
+    gap: 16px !important;
+  }
+
+  /* Listes de changement Django Admin */
+  #changelist {
+    flex-direction: column !important;
+    gap: 20px !important;
+  }
+
+  #changelist-filter {
+    width: 100% !important;
+    min-width: 0 !important;
+    order: 2 !important;
+    margin-top: 16px !important;
+  }
+}
+
+/* =====================================================================
+   BREAKPOINT 2 : SMARTPHONES & APPAREILS MOBILES (< 768px)
+   ===================================================================== */
+@media (max-width: 767px) {
+  /* Barre Supérieure Compacte */
+  .soc-topbar {
+    padding: 0 12px !important;
+    height: 56px !important;
+  }
+
+  .topbar-left {
+    gap: 10px !important;
+    flex: 1 !important;
+    min-width: 0 !important;
+  }
+
+  .soc-breadcrumbs {
+    font-size: 12px !important;
+    max-width: 180px !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  .topbar-right {
+    gap: 6px !important;
+  }
+
+  /* Masquer les labels longs pour préserver l'espace */
+  .status-text,
+  .theme-btn-text,
+  .refresh-btn span:last-child {
+    display: none !important;
+  }
+
+  .topbar-action-btn {
+    padding: 6px !important;
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    justify-content: center !important;
+    border-radius: 8px !important;
+  }
+
+  .status-indicator {
+    padding: 6px 8px !important;
+  }
+
+  /* Conteneur de Page & Espacements */
+  .soc-body-container,
+  #content,
+  #content-main {
+    padding: 14px 10px !important;
+    max-width: 100vw !important;
+    overflow-x: hidden !important;
+  }
+
+  .soc-page-header {
+    margin-bottom: 16px !important;
+    padding-bottom: 12px !important;
+  }
+
+  .soc-header-content {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 12px !important;
+  }
+
+  .soc-title-group h1,
+  .soc-page-title,
+  .page-main-title {
+    font-size: 18px !important;
+    line-height: 1.3 !important;
+  }
+
+  .soc-page-subtitle,
+  .page-subtitle {
+    font-size: 12px !important;
+  }
+
+  .soc-header-actions {
+    width: 100% !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  .soc-header-actions .btn-senior {
+    flex: 1 1 calc(50% - 4px) !important;
+    justify-content: center !important;
+    font-size: 12px !important;
+    padding: 9px 12px !important;
+    min-height: 40px !important;
+  }
+
+  .soc-status-badge {
+    width: 100% !important;
+    justify-content: center !important;
+    font-size: 11.5px !important;
+  }
+
+  /* Onglets Horizontaux Défilables */
+  .soc-tabs {
+    display: flex !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    width: 100% !important;
+    padding-bottom: 6px !important;
+    gap: 6px !important;
+  }
+
+  .soc-tab-btn {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    font-size: 12px !important;
+    padding: 8px 14px !important;
+  }
+
+  /* Grilles de Métriques KPI : 2 Colonnes Fluides */
+  .metrics-grid,
+  .kpi-grid,
+  .sandbox-metrics-grid {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 10px !important;
+    margin-bottom: 16px !important;
+  }
+
+  .metric-card,
+  .kpi-card,
+  .sb-metric-box {
+    padding: 12px 10px !important;
+    border-radius: 10px !important;
+  }
+
+  .metric-label,
+  .kpi-label,
+  .sb-metric-label {
+    font-size: 10.5px !important;
+  }
+
+  .metric-value,
+  .kpi-val,
+  .sb-score-val {
+    font-size: 20px !important;
+  }
+
+  .metric-hint,
+  .kpi-sub-text {
+    font-size: 10px !important;
+  }
+
+  /* Tableaux Adaptatifs avec Défilement Doux */
+  .table-container,
+  .results,
+  #result_list {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    display: block !important;
+    border-radius: 10px !important;
+  }
+
+  .data-table th,
+  .data-table td,
+  #result_list th,
+  #result_list td {
+    padding: 10px 8px !important;
+    font-size: 12px !important;
+    white-space: nowrap !important;
+  }
+
+  .surface-card,
+  .triage-header-card,
+  .sandbox-header-card,
+  .sandbox-input-card,
+  .sandbox-results-panel {
+    padding: 16px 12px !important;
+    border-radius: 12px !important;
+  }
+
+  .triage-header-card,
+  .sandbox-header-card {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 12px !important;
+  }
+
+  .header-right {
+    width: 100% !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  .header-right .ops-btn {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+
+  /* Formulaires de Filtre et Recherche */
+  .filter-form,
+  .sandbox-search-row {
+    flex-direction: column !important;
+    width: 100% !important;
+    gap: 10px !important;
+  }
+
+  .search-input-wrap,
+  .select-category-field,
+  .sandbox-phone-field,
+  .filter-form .ops-btn,
+  .sandbox-search-row .ops-btn {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 44px !important;
+  }
+
+  .results-top-bar {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 12px !important;
+  }
+
+  .result-actions-wrap {
+    width: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+
+  .triage-action-btn {
+    width: 100% !important;
+    justify-content: center !important;
+    min-height: 42px !important;
+  }
+
+  /* Django Admin Formulaires d'Édition */
+  .form-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+    padding: 10px 0 !important;
+  }
+
+  .form-row label {
+    width: 100% !important;
+    font-size: 12.5px !important;
+    margin-bottom: 4px !important;
+  }
+
+  .form-row input[type="text"],
+  .form-row input[type="password"],
+  .form-row input[type="email"],
+  .form-row select,
+  .form-row textarea {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 44px !important;
+    font-size: 14.5px !important;
+  }
+
+  .submit-row {
+    flex-direction: column !important;
+    gap: 10px !important;
+    align-items: stretch !important;
+    padding: 16px 0 !important;
+  }
+
+  .submit-row input[type="submit"],
+  .submit-row a {
+    width: 100% !important;
+    min-height: 44px !important;
+    justify-content: center !important;
+    text-align: center !important;
+  }
+
+  /* Pied de Page Épuré */
+  .soc-footer {
+    padding: 16px 12px !important;
+  }
+
+  .footer-inner {
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+    gap: 8px !important;
+  }
+
+  .footer-left {
+    flex-direction: column !important;
+    gap: 4px !important;
+    font-size: 11px !important;
+  }
+
+  .footer-right {
+    font-size: 10.5px !important;
+  }
+
+  .footer-divider {
+    display: none !important;
+  }
+}
+
+/* =====================================================================
+   BREAKPOINT 3 : TRÈS PETITS SMARTPHONES (< 420px)
+   ===================================================================== */
+@media (max-width: 419px) {
+  .metrics-grid,
+  .kpi-grid,
+  .sandbox-metrics-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .soc-header-actions .btn-senior {
+    flex: 1 1 100% !important;
+  }
+
+  .brand-name {
+    font-size: 14px !important;
+  }
+}

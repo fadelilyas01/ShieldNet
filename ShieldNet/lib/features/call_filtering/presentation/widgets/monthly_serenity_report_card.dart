@@ -381,3 +381,4 @@ class _MonthlySerenityReportCardState extends ConsumerState<MonthlySerenityRepor
     );
   }
 }
+
