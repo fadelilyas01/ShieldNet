@@ -356,6 +356,7 @@ else:
     csrf_origins_set.update(['http://localhost:8000', 'http://127.0.0.1:8000'])
 
 CSRF_TRUSTED_ORIGINS = sorted(list(csrf_origins_set))
+CSRF_FAILURE_VIEW = 'shield_api.admin_views.custom_csrf_failure_view'
 
 # Configuration Django REST Framework, Sécurité & Rate Limiting (Throttling)
 REST_FRAMEWORK = {
