@@ -745,10 +745,10 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
       appBar: AppBar(
         title: Text(l10n?.activityTitle ?? 'Activité Téléphonique', style: const TextStyle(fontWeight: FontWeight.bold)),
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(48),
+          preferredSize: const Size.fromHeight(52),
           child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            height: 40,
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            height: 42,
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF131824) : const Color(0xFFE2E8F0),
               borderRadius: BorderRadius.circular(12),
@@ -761,6 +761,8 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
               controller: _tabController,
               indicatorSize: TabBarIndicatorSize.tab,
               dividerColor: Colors.transparent,
+              padding: const EdgeInsets.all(2),
+              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
               indicator: BoxDecoration(
                 color: AppTheme.primaryColor,
                 borderRadius: BorderRadius.circular(10),
@@ -778,30 +780,44 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
               unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
               tabs: [
                 Tab(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.history_rounded, size: 16),
-                        const SizedBox(width: 6),
-                        Text(l10n?.tabRecentCalls ?? 'Appels Récents'),
-                      ],
+                  height: 38,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.history_rounded, size: 16),
+                          const SizedBox(width: 5),
+                          Text(
+                            l10n?.tabRecentCalls ?? 'Appels Récents',
+                            maxLines: 1,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
                 Tab(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.shield_outlined, size: 16),
-                        const SizedBox(width: 6),
-                        Text(l10n?.tabBlockedNumbers ?? 'Numéros Bloqués'),
-                      ],
+                  height: 38,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.shield_outlined, size: 16),
+                          const SizedBox(width: 5),
+                          Text(
+                            l10n?.tabBlockedNumbers ?? 'Numéros Bloqués',
+                            maxLines: 1,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -1277,9 +1293,13 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                                         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
                                       ),
                                       icon: const Icon(Icons.shield_outlined, size: 18),
-                                      label: Text(
-                                        l10n?.blockManualBtn ?? 'Bloquer un numéro',
-                                        style: const TextStyle(fontWeight: FontWeight.bold),
+                                      label: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          l10n?.blockManualBtn ?? 'Bloquer un numéro',
+                                          style: const TextStyle(fontWeight: FontWeight.bold),
+                                          maxLines: 1,
+                                        ),
                                       ),
                                       onPressed: () => _showManualBlockModal(context),
                                     ),
