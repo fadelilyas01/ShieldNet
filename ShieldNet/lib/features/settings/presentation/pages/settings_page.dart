@@ -16,6 +16,7 @@ import 'faq_page.dart';
 import '../../../../core/widgets/app_logo.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../../core/widgets/shield_badge.dart';
+import '../../../../core/widgets/shield_card.dart';
 import '../../../../core/services/biometric_service.dart';
 import 'legal_compliance_page.dart';
 import 'security_settings_page.dart';
@@ -919,17 +920,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     required Color borderColor,
     required List<Widget> children,
   }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      decoration: AppTheme.cardDecoration(
-        isDark,
-        customBg: cardBg,
-        customBorderColor: borderColor,
-      ),
-      child: ClipRRect(
-        borderRadius: AppTheme.cardRadius,
-        child: Column(children: children),
-      ),
+    return ShieldCard(
+      customBg: cardBg,
+      customBorderColor: borderColor,
+      children: children,
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../core/database/database_helper.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/shield_card.dart';
 import 'observability_page.dart';
 
 /// Console de Diagnostic Technique & Outils Avancés (Standard Senior Engineer / DevTools)
@@ -688,26 +689,10 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
     required bool isDark,
     required List<Widget> children,
   }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: borderColor, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: children,
-        ),
-      ),
+    return ShieldCard(
+      customBg: cardBg,
+      customBorderColor: borderColor,
+      children: children,
     );
   }
 }

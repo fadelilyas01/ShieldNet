@@ -9,6 +9,7 @@ import '../../../../core/database/database_helper.dart';
 import '../../../../core/widgets/empty_state_widget.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../../core/widgets/shield_badge.dart';
+import '../../../../core/widgets/shield_card.dart';
 import '../../../../l10n/app_localizations.dart';
 
 class EmergencyWhitelistPage extends ConsumerStatefulWidget {
@@ -374,9 +375,7 @@ class _EmergencyWhitelistPageState extends ConsumerState<EmergencyWhitelistPage>
                     ),
                   )
                 else
-                  Container(
-                    decoration: AppTheme.cardDecoration(isDark),
-                    clipBehavior: Clip.antiAlias,
+                  ShieldCard(
                     child: ListView.separated(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
@@ -420,9 +419,7 @@ class _EmergencyWhitelistPageState extends ConsumerState<EmergencyWhitelistPage>
                 ),
                 const SizedBox(height: 8),
 
-                Container(
-                  decoration: AppTheme.cardDecoration(isDark),
-                  clipBehavior: Clip.antiAlias,
+                ShieldCard(
                   child: ListView.separated(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
