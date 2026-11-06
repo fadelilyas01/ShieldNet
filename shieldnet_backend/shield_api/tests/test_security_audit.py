@@ -15,7 +15,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 from shield_api.models import SafeReport
 from shield_api.services import mask_email, get_canonical_email
-from shield_api.views import verify_google_id_token
+from shield_api.views import verify_google_id_token, verify_apple_identity_token
 
 
 class SecurityAuditHardeningTests(APITestCase):
@@ -71,7 +71,7 @@ class SecurityAuditHardeningTests(APITestCase):
     def test_verify_google_token_accepts_valid_matching_audience(self, mock_urlopen):
         expected_client_id = 'shieldnet-legit-client-id.apps.googleusercontent.com'
         mock_resp = MagicMock()
-        mock_resp.read.return_value = f'{{"aud": "{expected_client_id}", "email": "legit@gmail.com", "email_verified": true}}'.encode('utf-8')
+        mock_resp.read.return_value = f'{{"iss": "https://accounts.google.com", "aud": "{expected_client_id}", "email": "legit@gmail.com", "email_verified": true}}'.encode('utf-8')
         mock_resp.__enter__.return_value = mock_resp
         mock_urlopen.return_value = mock_resp
 
@@ -85,7 +85,7 @@ class SecurityAuditHardeningTests(APITestCase):
         web_id = 'web-client.apps.googleusercontent.com'
         android_id = 'android-client.apps.googleusercontent.com'
         mock_resp = MagicMock()
-        mock_resp.read.return_value = f'{{"aud": "{android_id}", "email": "android.user@gmail.com"}}'.encode('utf-8')
+        mock_resp.read.return_value = f'{{"iss": "https://accounts.google.com", "aud": "{android_id}", "email": "android.user@gmail.com", "email_verified": true}}'.encode('utf-8')
         mock_resp.__enter__.return_value = mock_resp
         mock_urlopen.return_value = mock_resp
 
@@ -186,3 +186,56 @@ class SecurityAuditHardeningTests(APITestCase):
         # Tentative d'evasion par sous-adressage (+alias) (ex: shieldnet.target+spamattack@gmail.com)
         resp_evasion_plus = self.client.post(url, {'email': 'shieldnet.target+spamattack@gmail.com', 'enforce_otp_ratelimit': True}, format='json')
         self.assertEqual(resp_evasion_plus.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+    # --- 5. Sign in with Apple : Verification cryptographique JWKS RS256 ---
+    def test_verify_apple_token_rejects_empty_and_corrupt(self):
+        self.assertIsNone(verify_apple_identity_token(''))
+        self.assertIsNone(verify_apple_identity_token(None))
+        self.assertIsNone(verify_apple_identity_token('corrupted.token.payload'))
+
+    @patch('jwt.PyJWKClient')
+    @patch('jwt.decode')
+    def test_verify_apple_token_accepts_valid_signature_and_claims(self, mock_jwt_decode, mock_jwk_client_cls):
+        mock_jwk_instance = MagicMock()
+        mock_jwk_client_cls.return_value = mock_jwk_instance
+        mock_key = MagicMock()
+        mock_jwk_instance.get_signing_key_from_jwt.return_value = mock_key
+
+        mock_jwt_decode.side_effect = [
+            {'iss': 'https://appleid.apple.com', 'sub': 'apple.sub.123'},
+            {'iss': 'https://appleid.apple.com', 'sub': 'apple.sub.123', 'email': 'apple.user@privaterelay.appleid.com', 'email_verified': True}
+        ]
+
+        with override_settings(APPLE_CLIENT_ID='com.shieldnet.app', IS_TESTING=False):
+            claims = verify_apple_identity_token('valid.sample.apple.jwt')
+            self.assertIsNotNone(claims)
+            self.assertEqual(claims['email'], 'apple.user@privaterelay.appleid.com')
+
+    def test_apple_login_endpoint_auto_provisions_user(self):
+        url = reverse('auth-apple')
+        resp = self.client.post(url, {
+            'email': 'apple.dev@shieldnet.app',
+            'name': 'Apple Dev User',
+            'country': 'CA',
+            'province_or_state': 'QC'
+        }, format='json')
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp.data['user']['email'], 'apple.dev@shieldnet.app')
+        self.assertIn('tokens', resp.data)
+        self.assertIsNotNone(resp.data['tokens']['access'])
+
+    def test_apple_login_rejects_staff_user(self):
+        url = reverse('auth-apple')
+        resp = self.client.post(url, {
+            'email': 'analyst@shieldnet.app',
+            'name': 'Analyst'
+        }, format='json')
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertIn('privileges administratifs', resp.data['detail'])
+
+    def test_apple_login_rejects_missing_token_in_production(self):
+        url = reverse('auth-apple')
+        with override_settings(IS_TESTING=False):
+            resp = self.client.post(url, {'email': 'somebody@shieldnet.app'}, format='json')
+            self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+            self.assertIn('identity_token', resp.data['detail'])

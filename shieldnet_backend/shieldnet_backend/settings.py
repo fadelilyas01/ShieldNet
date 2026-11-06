@@ -84,8 +84,9 @@ if not HASH_SALT:
         HASH_SALT = secrets.token_hex(32)
         warnings.warn("AVERTISSEMENT : HASH_SALT absent, sel cryptographique généré.")
 
-# Sécurité OAuth Google et Collecte des Métriques Prometheus (Pillars 1 & 8)
+# Sécurité OAuth Google, Apple & Collecte des Métriques Prometheus (Pillars 1 & 8)
 GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '').strip().strip('"\'')
+APPLE_CLIENT_ID = os.environ.get('APPLE_CLIENT_ID', os.environ.get('APPLE_BUNDLE_ID', '')).strip().strip('"\'')
 PROMETHEUS_METRICS_TOKEN = os.environ.get('PROMETHEUS_METRICS_TOKEN', '').strip().strip('"\'')
 
 # 4. ALLOWED_HOSTS : Parsing résilient & auto-inclusion des domaines Railway et locaux

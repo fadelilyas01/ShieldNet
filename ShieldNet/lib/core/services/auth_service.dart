@@ -240,6 +240,50 @@ class AuthService {
     }
   }
 
+  /// Connexion transparente avec un compte Apple (Sign in with Apple / RS256 JWKS)
+  Future<UserModel> appleLogin({
+    required String identityToken,
+    String? email,
+    String? name,
+    String? country,
+    String? provinceOrState,
+  }) async {
+    try {
+      final response = await _dio.post(
+        'auth/apple/',
+        data: {
+          'identity_token': identityToken,
+          if (email != null && email.isNotEmpty) 'email': email.trim().toLowerCase(),
+          if (name != null && name.isNotEmpty) 'name': name.trim(),
+          if (country != null && country.isNotEmpty) 'country': country,
+          if (provinceOrState != null && provinceOrState.isNotEmpty) 'province_or_state': provinceOrState,
+        },
+      );
+
+      if (response.statusCode == 200 && response.data != null) {
+        final data = response.data as Map<String, dynamic>;
+        final user = UserModel.fromJson(data['user'] as Map<String, dynamic>);
+        final tokens = data['tokens'] as Map<String, dynamic>;
+
+        await _storage.write(key: _kAccessToken, value: tokens['access'] as String);
+        await _storage.write(key: _kRefreshToken, value: tokens['refresh'] as String);
+        await _storage.write(key: _kUserData, value: jsonEncode(user.toJson()));
+
+        return user;
+      }
+      throw Exception("Réponse invalide du serveur");
+    } on DioException catch (e) {
+      if (e.type == DioExceptionType.connectionError || e.type == DioExceptionType.connectionTimeout) {
+        throw Exception("Impossible de contacter le serveur ShieldNet. Vérifiez votre connexion.");
+      }
+      final detail = e.response?.data;
+      if (detail is Map && detail['detail'] != null) {
+        throw Exception(detail['detail']);
+      }
+      throw Exception("Erreur lors de la connexion avec Apple.");
+    }
+  }
+
   /// Envoie un code OTP à 6 chiffres par courriel pour la réinitialisation de mot de passe
   Future<String> sendPasswordResetOtp(String email) async {
     try {
