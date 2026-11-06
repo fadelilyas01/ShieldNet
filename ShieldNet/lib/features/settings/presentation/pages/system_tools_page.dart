@@ -20,8 +20,6 @@ class SystemToolsPage extends ConsumerWidget {
     final borderColor = AppTheme.borderColor(isDark);
 
     final user = ref.watch(authNotifierProvider);
-
-    final user = ref.watch(authNotifierProvider);
     if (user == null || !user.canModerate) {
       return Scaffold(
         appBar: AppBar(
