@@ -1,56 +1,59 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Système de design officiel ShieldNet : Identité Télécom & Cybersécurité (Standard Pro / WireGuard & Signal)
+/// Système de design officiel ShieldNet : Identité Télécom & Cybersécurité Haute Fidélité (Standard Apple HIG / Linear)
 class AppTheme {
-  // Brand Identity : Bleu Télécom Cobalt & Ardoise Institutionnelle
-  static const Color primaryColor = Color(0xFF1D4ED8); // Bleu Cobalt Sécurité
-  static const Color primaryDarkColor = Color(0xFF1E3A8A); // Bleu Marine Profond
-  static const Color primaryLightColor = Color(0xFF3B82F6); // Bleu Ciel Professionnel
+  // Brand Identity : Bleu Télécom Haute Précision
+  static const Color primaryColor = Color(0xFF2563EB); // Royal Blue Sécurité
+  static const Color primaryDarkColor = Color(0xFF1D4ED8); // Cobalt Profond
+  static const Color primaryLightColor = Color(0xFF3B82F6); // Électrique Lumineux
 
-  // Sécurité & Protection Active (Émeraude Posée & Bleu Ardoise)
-  static const Color accentGreen = Color(0xFF059669); // Vert de Confiance (WCAG AAA)
-  static const Color accentCyan = Color(0xFF0284C7); // Bleu Acier Télécom
-
+  // Sécurité & Protection Active (Émeraude Posée & Cyan Acier)
+  static const Color accentGreen = Color(0xFF10B981); // Vert de Confiance (WCAG AAA)
+  static const Color accentCyan = Color(0xFF06B6D4); // Cyan Télécom
+  
   // Alertes & Menaces (Rouge Alerte & Ambre Sobre)
-  static const Color accentRed = Color(0xFFDC2626); // Rouge Sécurité Réglementaire
-  static const Color accentOrange = Color(0xFFD97706); // Ambre Avertissement
+  static const Color accentRed = Color(0xFFEF4444); // Rouge Sécurité
+  static const Color accentOrange = Color(0xFFF59E0B); // Ambre Avertissement
 
-  // Mode Sombre : Ardoise Neutre & Mat (Style Bitwarden / Proton)
-  static const Color backgroundDark = Color(0xFF0F172A); // Ardoise 900 Neutre
-  static const Color surfaceDark = Color(0xFF1E293B); // Ardoise 800 Structurée
-  static const Color borderDark = Color(0xFF334155); // Bordure Subtile Ardoise 700
-  static const Color textPrimaryDark = Color(0xFFF8FAFC);
-  static const Color textSecondaryDark = Color(0xFF94A3B8);
+  // Mode Sombre : Noir Obsidienne & Surfaces Anthracite Haute Définition (OLED S24)
+  static const Color backgroundDark = Color(0xFF090D16); // Obsidienne Profonde
+  static const Color surfaceDark = Color(0xFF111827); // Carte Anthracite 900
+  static const Color surfaceSubtleDark = Color(0xFF1E293B); // Surface Secondaire 800
+  static const Color borderDark = Color(0xFF1F2937); // Bordure Fine 1px Slate 800
+  static const Color textPrimaryDark = Color(0xFFF9FAFB); // Blanc Titane
+  static const Color textSecondaryDark = Color(0xFF9CA3AF); // Gris Moyen Neutre
 
   // Mode Clair : Fond Neutre & Surfaces Blanc Pur
   static const Color backgroundLight = Color(0xFFF8FAFC);
   static const Color surfaceLight = Colors.white;
+  static const Color surfaceSubtleLight = Color(0xFFF1F5F9);
   static const Color borderLight = Color(0xFFE2E8F0);
   static const Color textPrimaryLight = Color(0xFF0F172A); // Bleu Nuit Encre Profond
-  static const Color textSecondaryLight = Color(0xFF475569);
+  static const Color textSecondaryLight = Color(0xFF64748B);
 
   // Dégradés Professionnels Sobres (Ton sur Ton)
   static const LinearGradient shieldActiveGradient = LinearGradient(
-    colors: [Color(0xFF047857), Color(0xFF059669)],
+    colors: [Color(0xFF059669), Color(0xFF10B981)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const LinearGradient shieldInactiveGradient = LinearGradient(
-    colors: [Color(0xFFB91C1C), Color(0xFFDC2626)],
+    colors: [Color(0xFFDC2626), Color(0xFFEF4444)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const LinearGradient brandGradient = LinearGradient(
-    colors: [Color(0xFF1E3A8A), Color(0xFF1D4ED8), Color(0xFF2563EB)],
+    colors: [Color(0xFF1E40AF), Color(0xFF2563EB), Color(0xFF3B82F6)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   // Aides Sémantiques
   static Color cardBg(bool isDark) => isDark ? surfaceDark : surfaceLight;
+  static Color cardSubtleBg(bool isDark) => isDark ? surfaceSubtleDark : surfaceSubtleLight;
   static Color borderColor(bool isDark) => isDark ? borderDark : borderLight;
 
   // Accessibilité & Mode Interface Simplifiée (Seniors / Aînés)
@@ -132,6 +135,8 @@ class AppTheme {
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: surfaceLight,
+        elevation: 0,
+        height: 64,
         indicatorColor: primaryColor.withValues(alpha: 0.12),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
@@ -219,7 +224,9 @@ class AppTheme {
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: surfaceDark,
-        indicatorColor: primaryColor.withValues(alpha: 0.2),
+        elevation: 0,
+        height: 64,
+        indicatorColor: primaryColor.withValues(alpha: 0.18),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return GoogleFonts.plusJakartaSans(color: primaryLightColor, fontWeight: FontWeight.bold, fontSize: 12);

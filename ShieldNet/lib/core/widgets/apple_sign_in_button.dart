@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'apple_logo.dart';
 
 /// Bouton officiel Sign in with Apple conforme aux directives Apple Human Interface Guidelines (HIG)
 /// et durci contre le spam de clics (Debounce & Anti-Double Tap).
@@ -103,9 +104,8 @@ class _AppleSignInButtonState extends State<AppleSignInButton> {
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
-                          Icons.apple,
-                          size: 24,
+                        AppleLogo(
+                          size: 20,
                           color: fgColor,
                         ),
                         const SizedBox(width: 10),

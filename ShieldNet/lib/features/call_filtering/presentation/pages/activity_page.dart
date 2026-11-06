@@ -755,7 +755,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
         controller: _tabController,
         children: [
           // TAB 1: HISTORIQUE DES APPELS
-          _buildCallsTab(blacklistAsync.value ?? [], cardBg, borderColor, l10n),
+          _buildCallsTab(blacklistAsync.value ?? [], cardBg, borderColor, isDark, l10n),
 
           // TAB 2: NUMÉROS BLOQUÉS
           _buildBlockedListTab(blacklistAsync, cardBg, borderColor, isDark, l10n),
@@ -805,7 +805,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
     }
   }
 
-  Widget _buildCallsTab(List<BlacklistedEntry> blockedList, Color cardBg, Color borderColor, AppLocalizations? l10n) {
+  Widget _buildCallsTab(List<BlacklistedEntry> blockedList, Color cardBg, Color borderColor, bool isDark, AppLocalizations? l10n) {
     if (_isLoadingCalls) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -952,14 +952,28 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
             decoration: BoxDecoration(
               color: cardBg,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: borderColor),
+              border: Border.all(
+                color: isDark ? AppTheme.borderDark : AppTheme.borderLight,
+                width: 1,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.02),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+              ],
             ),
             child: ListTile(
               leading: Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: callColor.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
+                  color: callColor.withValues(alpha: isDark ? 0.15 : 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: callColor.withValues(alpha: isDark ? 0.25 : 0.15),
+                    width: 1,
+                  ),
                 ),
                 child: Icon(
                   callIcon,
@@ -969,13 +983,21 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
               ),
               title: Text(
                 titleText,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                  letterSpacing: -0.2,
+                  color: isDark ? AppTheme.textPrimaryDark : AppTheme.textPrimaryLight,
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
               subtitle: Text(
                 '$dateStr • $statusDesc',
-                style: TextStyle(fontSize: 12, color: isBlocked ? AppTheme.accentRed : Colors.grey),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: isBlocked ? AppTheme.accentRed : (isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight),
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -983,10 +1005,17 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                   ? Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: AppTheme.accentRed.withValues(alpha: 0.1),
+                        color: AppTheme.accentRed.withValues(alpha: isDark ? 0.15 : 0.1),
                         borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: AppTheme.accentRed.withValues(alpha: isDark ? 0.3 : 0.2),
+                          width: 1,
+                        ),
                       ),
-                      child: Text(l10n?.badgeBlocked ?? 'Bloqué', style: const TextStyle(color: AppTheme.accentRed, fontWeight: FontWeight.bold, fontSize: 11)),
+                      child: Text(
+                        l10n?.badgeBlocked ?? 'Bloqué',
+                        style: const TextStyle(color: AppTheme.accentRed, fontWeight: FontWeight.bold, fontSize: 11),
+                      ),
                     )
                   : IconButton(
                       icon: const Icon(Icons.shield_outlined, color: AppTheme.accentRed, size: 20),
