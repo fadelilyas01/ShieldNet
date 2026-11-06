@@ -743,12 +743,21 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n?.activityTitle ?? 'Activité Téléphonique', style: const TextStyle(fontWeight: FontWeight.bold)),
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            l10n?.activityTitle ?? 'Activité Téléphonique',
+            style: const TextStyle(fontWeight: FontWeight.bold),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(52),
+          preferredSize: const Size.fromHeight(54),
           child: Container(
             margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            height: 42,
+            height: 44,
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF131824) : const Color(0xFFE2E8F0),
               borderRadius: BorderRadius.circular(12),
@@ -780,7 +789,6 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
               unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
               tabs: [
                 Tab(
-                  height: 38,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: FittedBox(
@@ -794,6 +802,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                           Text(
                             l10n?.tabRecentCalls ?? 'Appels Récents',
                             maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
@@ -801,7 +810,6 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                   ),
                 ),
                 Tab(
-                  height: 38,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: FittedBox(
@@ -815,6 +823,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                           Text(
                             l10n?.tabBlockedNumbers ?? 'Numéros Bloqués',
                             maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
@@ -887,10 +896,12 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
 
     if (_recentCalls.isEmpty) {
       return Center(
-        child: Padding(
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(32.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Container(
                 padding: const EdgeInsets.all(20),
@@ -904,6 +915,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
               Text(
                 l10n?.noRecentCalls ?? 'Aucun appel récent',
                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
               ),
               const SizedBox(height: 6),
               Text(
@@ -942,35 +954,45 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   l10n?.auditHeaderTitle ?? (isEn ? 'Check Recent Calls' : 'Vérifier mes appels récents'),
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
+                const SizedBox(height: 2),
                 Text(
                   l10n?.auditHeaderDesc ?? (isEn ? 'Scans your last 50 calls to detect potential spam' : 'Analyse vos 50 derniers appels pour détecter d\'éventuels spams'),
                   style: TextStyle(color: AppTheme.textSecondary(isDark), fontSize: 11),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
           ),
-          TextButton(
-            onPressed: _isAuditingCalls ? null : _auditRecentCalls,
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          const SizedBox(width: 8),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: TextButton(
+              onPressed: _isAuditingCalls ? null : _auditRecentCalls,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: _isAuditingCalls
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(
+                      l10n?.auditHeaderBtn ?? (isEn ? 'Check' : 'Vérifier'),
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                    ),
             ),
-            child: _isAuditingCalls
-                ? const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(
-                    l10n?.auditHeaderBtn ?? (isEn ? 'Check' : 'Vérifier'),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                  ),
           ),
         ],
       ),
@@ -1063,9 +1085,12 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                 overflow: TextOverflow.ellipsis,
               ),
               trailing: isBlocked
-                  ? ShieldBadge(
-                      label: l10n?.badgeBlocked ?? 'Bloqué',
-                      variant: ShieldBadgeVariant.danger,
+                  ? FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: ShieldBadge(
+                        label: l10n?.badgeBlocked ?? 'Bloqué',
+                        variant: ShieldBadgeVariant.danger,
+                      ),
                     )
                   : IconButton(
                       icon: const Icon(Icons.shield_outlined, color: AppTheme.accentRed, size: 20),
@@ -1094,13 +1119,16 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                 color: AppTheme.accentRed,
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.shield_rounded, color: Colors.white, size: 20),
-                  const SizedBox(width: 8),
-                  Text(l10n?.blockAndReport ?? 'Bloquer & Signaler', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
-                ],
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.shield_rounded, color: Colors.white, size: 20),
+                    const SizedBox(width: 8),
+                    Text(l10n?.blockAndReport ?? 'Bloquer & Signaler', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+                  ],
+                ),
               ),
             ),
             confirmDismiss: (direction) async {
@@ -1338,27 +1366,33 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
-                              subtitle: Row(
-                                children: [
-                                  Flexible(
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(top: 4),
-                                      child: ShieldBadge(
-                                        label: _formatCategory(item.category, isEn),
-                                        customColor: catColor,
-                                      ),
+                              subtitle: Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: ShieldBadge(
+                                      label: _formatCategory(item.category, isEn),
+                                      customColor: catColor,
                                     ),
                                   ),
-                                ],
+                                ),
                               ),
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  ShieldBadge(
-                                    label: '${item.riskScore}% ${l10n?.riskWord ?? "risque"}',
-                                    variant: ShieldBadgeVariant.danger,
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: ShieldBadge(
+                                      label: '${item.riskScore}% ${l10n?.riskWord ?? "risque"}',
+                                      variant: ShieldBadgeVariant.danger,
+                                    ),
                                   ),
                                   IconButton(
+                                    padding: const EdgeInsets.all(6),
+                                    constraints: const BoxConstraints(),
                                     icon: Icon(Icons.lock_open_rounded, size: 18, color: AppTheme.textSecondary(isDark)),
                                     tooltip: l10n?.unblockActionBtn ?? (isEn ? 'Unblock' : 'Débloquer'),
                                     onPressed: () async {
@@ -1389,16 +1423,19 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                                 color: AppTheme.accentGreen,
                                 borderRadius: BorderRadius.circular(16),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.lock_open_rounded, color: Colors.white, size: 20),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    l10n?.unblockActionBtn ?? (isEn ? 'Unblock' : 'Débloquer'),
-                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                                  ),
-                                ],
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.lock_open_rounded, color: Colors.white, size: 20),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      l10n?.unblockActionBtn ?? (isEn ? 'Unblock' : 'Débloquer'),
+                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                             confirmDismiss: (direction) async {
