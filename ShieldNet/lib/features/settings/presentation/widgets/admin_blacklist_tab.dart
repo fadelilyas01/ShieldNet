@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/shield_card.dart';
 
 /// Onglet de gestion de la liste noire avec recherche, filtres et pagination infinie
 class AdminBlacklistTab extends StatelessWidget {
@@ -118,8 +119,10 @@ class AdminBlacklistTab extends StatelessWidget {
         ? (isEn ? ' • $safeCount safe report(s)' : ' • $safeCount avis légitime(s)')
         : '';
 
-    return Container(
-      decoration: BoxDecoration(color: cardBg, border: Border.all(color: borderColor)),
+    return ShieldCard(
+      customBg: cardBg,
+      customBorderColor: borderColor,
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: ListTile(
         leading: CircleAvatar(
           backgroundColor: isWhitelisted

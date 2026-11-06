@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/shield_card.dart';
 import '../pages/developer_diagnostic_page.dart';
 
 /// Onglet Vue d'Ensemble & Métriques de la console d'administration
@@ -472,8 +473,9 @@ class AdminOverviewTab extends ConsumerWidget {
         ),
         const SizedBox(height: 8),
         if (ref.watch(authNotifierProvider)?.isSuperAdmin == true) ...[
-          Container(
-            decoration: AppTheme.cardDecoration(isDark, customBg: cardBg, customBorderColor: borderColor),
+          ShieldCard(
+            customBg: cardBg,
+            customBorderColor: borderColor,
             child: ListTile(
               leading: Container(
                 padding: const EdgeInsets.all(8),

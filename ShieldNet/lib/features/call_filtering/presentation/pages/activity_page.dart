@@ -17,6 +17,7 @@ import '../../../../core/services/call_log_helper.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../core/widgets/shield_button.dart';
 import '../../../../core/widgets/shield_badge.dart';
+import '../../../../core/widgets/shield_card.dart';
 import '../../../../core/utils/safe_state.dart';
 import '../../../../core/error/user_friendly_error.dart';
 
@@ -1006,8 +1007,8 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
           final defaultUnknown = l10n?.unknownCaller ?? 'Inconnu';
           final titleText = call.name?.isNotEmpty == true ? call.name! : (rawNum.isNotEmpty ? CryptoUtils.maskPhoneNumber(rawNum) : defaultUnknown);
 
-          final itemWidget = Container(
-            decoration: AppTheme.cardDecoration(isDark, customBg: cardBg),
+          final itemWidget = ShieldCard(
+            customBg: cardBg,
             child: ListTile(
               leading: Container(
                 padding: const EdgeInsets.all(10),
@@ -1298,12 +1299,9 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                           final item = filtered[index];
                           final catColor = _getCategoryColor(item.category);
 
-                          final tileWidget = Container(
-                            decoration: AppTheme.cardDecoration(
-                              isDark,
-                              customBg: cardBg,
-                              customBorderColor: borderColor,
-                            ),
+                          final tileWidget = ShieldCard(
+                            customBg: cardBg,
+                            customBorderColor: borderColor,
                             child: ListTile(
                               onTap: () => _showBlockedDetailsModal(context, item),
                               leading: Container(

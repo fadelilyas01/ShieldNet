@@ -11,6 +11,7 @@ import '../../../../core/services/night_shield_service.dart';
 import '../../../../core/services/home_widget_sync_service.dart';
 import '../../../../core/widgets/change_password_sheet.dart';
 import '../../../../core/widgets/section_header.dart';
+import '../../../../core/widgets/shield_card.dart';
 import '../../../call_filtering/presentation/widgets/live_caller_id_overlay.dart';
 import '../widgets/auth_bottom_sheet.dart';
 import 'emergency_whitelist_page.dart';
@@ -686,17 +687,10 @@ class _SecuritySettingsPageState extends ConsumerState<SecuritySettingsPage> {
     required Color borderColor,
     required List<Widget> children,
   }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      decoration: AppTheme.cardDecoration(
-        isDark,
-        customBg: cardBg,
-        customBorderColor: borderColor,
-      ),
-      child: ClipRRect(
-        borderRadius: AppTheme.cardRadius,
-        child: Column(children: children),
-      ),
+    return ShieldCard(
+      customBg: cardBg,
+      customBorderColor: borderColor,
+      children: children,
     );
   }
 }

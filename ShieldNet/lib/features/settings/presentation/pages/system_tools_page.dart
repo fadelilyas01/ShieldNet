@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/shield_card.dart';
 import '../../../sms_inspector/presentation/pages/sms_inspector_page.dart';
 import 'developer_diagnostic_page.dart';
 import 'observability_page.dart';
@@ -136,14 +137,10 @@ class SystemToolsPage extends ConsumerWidget {
 
           // Groupe Outils
           _buildGroupHeader(isEn ? 'ANALYSIS TOOLS' : 'OUTILS D\'ANALYSE'),
-          Container(
-            decoration: BoxDecoration(
-              color: cardBg,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: borderColor),
-            ),
-            child: Column(
-              children: [
+          ShieldCard(
+            customBg: cardBg,
+            customBorderColor: borderColor,
+            children: [
                 // 1. Inspecteur SMS
                 ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -260,7 +257,6 @@ class SystemToolsPage extends ConsumerWidget {
                 ],
               ],
             ),
-          ),
           const SizedBox(height: 24),
 
           // Note de conformité

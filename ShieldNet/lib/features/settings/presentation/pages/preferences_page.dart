@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/section_header.dart';
+import '../../../../core/widgets/shield_card.dart';
 import '../../../../l10n/app_localizations.dart';
 
 /// Page dédiée regroupant les préférences d'affichage, d'accessibilité et de langue
@@ -275,17 +276,10 @@ class PreferencesPage extends ConsumerWidget {
     required Color borderColor,
     required List<Widget> children,
   }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      decoration: AppTheme.cardDecoration(
-        isDark,
-        customBg: cardBg,
-        customBorderColor: borderColor,
-      ),
-      child: ClipRRect(
-        borderRadius: AppTheme.cardRadius,
-        child: Column(children: children),
-      ),
+    return ShieldCard(
+      customBg: cardBg,
+      customBorderColor: borderColor,
+      children: children,
     );
   }
 }

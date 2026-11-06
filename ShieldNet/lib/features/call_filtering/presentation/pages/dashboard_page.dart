@@ -28,6 +28,7 @@ import '../../../../core/widgets/shield_button.dart';
 import '../../../../core/widgets/shield_icon_button.dart';
 import '../../../../core/widgets/shield_skeleton.dart';
 import '../../../../core/widgets/shield_badge.dart';
+import '../../../../core/widgets/shield_card.dart';
 import '../../../../core/utils/safe_state.dart';
 
 class DashboardPage extends ConsumerStatefulWidget {
@@ -855,9 +856,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                 }
 
                 final recentItems = userEntries.take(4).toList();
-                return Container(
-                  decoration: AppTheme.cardDecoration(isDark, customBg: cardBg),
-                  clipBehavior: Clip.antiAlias,
+                return ShieldCard(
+                  customBg: cardBg,
                   child: ListView.separated(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
