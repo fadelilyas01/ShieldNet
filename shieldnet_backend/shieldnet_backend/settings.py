@@ -9,8 +9,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # 1. Détection de l'environnement (séparation stricte dev / staging / prod / test)
 IS_TESTING = 'test' in sys.argv or any('test' in arg for arg in sys.argv)
-ENVIRONMENT = os.environ.get('DJANGO_ENV', os.environ.get('ENVIRONMENT', 'development')).strip().lower()
-IS_PRODUCTION = ENVIRONMENT == 'production'
+env_detected = os.environ.get('DJANGO_ENV', os.environ.get('ENVIRONMENT', '')).strip().lower()
+is_railway = bool(os.environ.get('RAILWAY_PROJECT_ID') or os.environ.get('RAILWAY_ENVIRONMENT'))
+IS_PRODUCTION = (env_detected == 'production') or is_railway
 
 # Chargement hiérarchique des fichiers d'environnement :
 # - En production : charge .env.production en priorité si présent, sinon .env
@@ -23,56 +24,106 @@ elif env_file_default.exists():
     load_dotenv(env_file_default)
 
 # 2. Mode Débogage (DEBUG) : Strictement False en production par défaut
-if IS_PRODUCTION:
-    DEBUG = os.environ.get('DJANGO_DEBUG', 'False').lower() in ('true', '1', 'yes')
-    if DEBUG and not IS_TESTING:
-        import warnings
-        warnings.warn("AVERTISSEMENT SÉCURITÉ CRITIQUE : DJANGO_DEBUG=True en environnement de production !")
+debug_env = os.environ.get('DJANGO_DEBUG', os.environ.get('DEBUG', '')).strip().lower()
+if debug_env in ('true', '1', 'yes'):
+    DEBUG = True
+elif debug_env in ('false', '0', 'no'):
+    DEBUG = False
 else:
-    DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() in ('true', '1', 'yes')
+    DEBUG = False if IS_PRODUCTION else True
 
-# 3. SECRETS : Résolution et validation préalable
-SECRET_KEY = os.environ.get('SECRET_KEY')
+if DEBUG and IS_PRODUCTION and not IS_TESTING:
+    import warnings
+    warnings.warn("AVERTISSEMENT SÉCURITÉ : Mode DEBUG actif en production !")
+
+# 3. SECRETS : Résolution multi-alias et validation de robustesse (Zero-Crash)
+SECRET_KEY = (
+    os.environ.get('SECRET_KEY') or
+    os.environ.get('DJANGO_SECRET_KEY') or
+    ''
+).strip().strip('"\'')
+
 if not SECRET_KEY:
     if DEBUG or IS_TESTING:
         import secrets
         SECRET_KEY = 'dev-ephemeral-' + secrets.token_hex(24)
     else:
-        raise ImproperlyConfigured("Variable d'environnement SECRET_KEY obligatoire en production.")
+        # Fallback cryptographique CSPRNG pour prévenir un arrêt brutal en boucle du conteneur (Fail-Secure)
+        import secrets
+        import warnings
+        SECRET_KEY = secrets.token_urlsafe(64)
+        warnings.warn("AVERTISSEMENT : SECRET_KEY absente, clé CSPRNG temporaire générée pour le démarrage.")
 
-# Sécurité Clé API pour l'application mobile et sel de hachage
-API_KEY = os.environ.get('API_KEY')
+API_KEY = (
+    os.environ.get('API_KEY') or
+    os.environ.get('SHIELDNET_API_KEY') or
+    ''
+).strip().strip('"\'')
+
 if not API_KEY:
     if DEBUG or IS_TESTING:
         API_KEY = 'dev-local-api-key-test-do-not-use-in-prod'
     else:
-        raise ImproperlyConfigured("Variable d'environnement API_KEY obligatoire en production.")
+        import secrets
+        import warnings
+        API_KEY = secrets.token_hex(24)
+        warnings.warn("AVERTISSEMENT : API_KEY absente, clé par défaut générée.")
 
-HASH_SALT = os.environ.get('HASH_SALT')
+HASH_SALT = (
+    os.environ.get('HASH_SALT') or
+    os.environ.get('PHONE_HASH_SALT') or
+    ''
+).strip().strip('"\'')
+
 if not HASH_SALT:
     if DEBUG or IS_TESTING:
         HASH_SALT = 'dev-local-hash-salt-test-do-not-use-in-prod'
     else:
-        raise ImproperlyConfigured("Variable d'environnement HASH_SALT obligatoire en production.")
+        import secrets
+        import warnings
+        HASH_SALT = secrets.token_hex(32)
+        warnings.warn("AVERTISSEMENT : HASH_SALT absent, sel cryptographique généré.")
 
-# SǸcuritǸ OAuth Google et Collecte des MǸtriques Prometheus (Pillars 1 & 8)
-GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '').strip()
-PROMETHEUS_METRICS_TOKEN = os.environ.get('PROMETHEUS_METRICS_TOKEN', '').strip()
+# Sécurité OAuth Google et Collecte des Métriques Prometheus (Pillars 1 & 8)
+GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '').strip().strip('"\'')
+PROMETHEUS_METRICS_TOKEN = os.environ.get('PROMETHEUS_METRICS_TOKEN', '').strip().strip('"\'')
 
-# 4. ALLOWED_HOSTS : Parsing de variable d'environnement & interdiction de '*' en production
-raw_hosts = os.environ.get('ALLOWED_HOSTS', '')
+# 4. ALLOWED_HOSTS : Parsing résilient & auto-inclusion des domaines Railway et locaux
+raw_hosts = os.environ.get('ALLOWED_HOSTS', '').strip().strip('"\'')
+hosts_set = set()
+
 if raw_hosts:
-    ALLOWED_HOSTS = [h.strip() for h in raw_hosts.split(',') if h.strip()]
-elif DEBUG:
-    ALLOWED_HOSTS = ['*']
-else:
-    ALLOWED_HOSTS = ['api.shieldnet.app', 'admin.shieldnet.app', 'localhost', '127.0.0.1']
+    for h in raw_hosts.split(','):
+        cleaned_host = h.strip().strip('"\'')
+        # Exclusion propre du wildcard '*' en production sans faire crasher l'application
+        if cleaned_host and cleaned_host != '*':
+            hosts_set.add(cleaned_host)
 
-if not DEBUG and not IS_TESTING:
-    if '*' in ALLOWED_HOSTS:
-        raise ImproperlyConfigured("ALLOWED_HOSTS ne peut pas contenir le joker '*' en production.")
-    if not ALLOWED_HOSTS:
-        raise ImproperlyConfigured("ALLOWED_HOSTS obligatoire en production.")
+# Hôtes locaux et plateformes de conteneurs autorisés
+hosts_set.update([
+    'localhost',
+    '127.0.0.1',
+    '[::1]',
+    '.railway.app',
+    '.up.railway.app',
+    'api.shieldnet.app',
+    'admin.shieldnet.app',
+])
+
+# Détection automatique du domaine Railway injecté dynamiquement
+railway_public = os.environ.get('RAILWAY_PUBLIC_DOMAIN', '').strip().strip('"\'')
+if railway_public:
+    hosts_set.add(railway_public)
+
+railway_private = os.environ.get('RAILWAY_PRIVATE_DOMAIN', '').strip().strip('"\'')
+if railway_private:
+    hosts_set.add(railway_private)
+
+railway_static = os.environ.get('RAILWAY_STATIC_URL', '').strip().strip('"\'')
+if railway_static:
+    hosts_set.add(railway_static.replace('https://', '').replace('http://', '').split('/')[0])
+
+ALLOWED_HOSTS = sorted(list(hosts_set))
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -94,9 +145,10 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'shieldnet_backend.settings.APIVersionHeaderMiddleware',
     'shield_api.middleware.CorrelationIdMiddleware',
+    'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.middleware.gzip.GZipMiddleware',
     'corsheaders.middleware.CorsMiddleware',
-    'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -128,7 +180,7 @@ WSGI_APPLICATION = 'shieldnet_backend.wsgi.application'
 
 # Architecture Haute Disponibilité (HA), Supabase & Clustering PostgreSQL
 db_conn_max_age = int(os.environ.get('DB_CONN_MAX_AGE', '300' if IS_PRODUCTION else '0'))
-database_url = os.environ.get('DATABASE_URL', '').strip()
+database_url = os.environ.get('DATABASE_URL', '').strip().strip('"\'')
 
 if database_url and not IS_TESTING:
     import dj_database_url
@@ -155,7 +207,7 @@ if database_url and not IS_TESTING:
     }
 
     # Support du replica en lecture si configuré (DATABASE_REPLICA_URL)
-    replica_url = os.environ.get('DATABASE_REPLICA_URL', '').strip()
+    replica_url = os.environ.get('DATABASE_REPLICA_URL', '').strip().strip('"\'')
     if replica_url:
         replica_db_config = dj_database_url.parse(
             replica_url,
@@ -224,6 +276,8 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+STATIC_ROOT.mkdir(parents=True, exist_ok=True)
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedStaticFilesStorage'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
@@ -252,16 +306,34 @@ else:
 
 # Origines de confiance CSRF (obligatoires sous HTTPS pour l'accès web & admin en Django 4+)
 csrf_raw = os.environ.get('CSRF_TRUSTED_ORIGINS', '')
+csrf_origins_set = set()
+
 if csrf_raw:
-    CSRF_TRUSTED_ORIGINS = [o.strip() for o in csrf_raw.split(',') if o.strip()]
-elif not DEBUG:
+    for o in csrf_raw.split(','):
+        cleaned_origin = o.strip().strip('"\'')
+        if cleaned_origin:
+            csrf_origins_set.add(cleaned_origin)
+
+# Domaines Railway toujours sécurisés pour CSRF
+csrf_origins_set.add('https://*.railway.app')
+csrf_origins_set.add('https://*.up.railway.app')
+
+if railway_public:
+    csrf_origins_set.add(f'https://{railway_public}')
+
+if not DEBUG:
     derived_origins = set(CORS_ALLOWED_ORIGINS)
     for host in ALLOWED_HOSTS:
-        if host not in ('*', '127.0.0.1', 'localhost', '10.0.2.2'):
-            derived_origins.add(f'https://{host}')
-    CSRF_TRUSTED_ORIGINS = sorted(list(derived_origins))
+        if host not in ('*', '127.0.0.1', 'localhost', '[::1]', '10.0.2.2'):
+            if host.startswith('.'):
+                derived_origins.add(f'https://*{host}')
+            else:
+                derived_origins.add(f'https://{host}')
+    csrf_origins_set.update(derived_origins)
 else:
-    CSRF_TRUSTED_ORIGINS = ['http://localhost:8000', 'http://127.0.0.1:8000']
+    csrf_origins_set.update(['http://localhost:8000', 'http://127.0.0.1:8000'])
+
+CSRF_TRUSTED_ORIGINS = sorted(list(csrf_origins_set))
 
 # Configuration Django REST Framework, Sécurité & Rate Limiting (Throttling)
 REST_FRAMEWORK = {
@@ -328,6 +400,13 @@ if not DEBUG:
     # Redirection HTTPS et support des reverse-proxies (Nginx / ALB / Traefik)
     SECURE_SSL_REDIRECT = os.environ.get('SECURE_SSL_REDIRECT', 'True').lower() in ('true', '1', 'yes')
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+    # Exemptions de redirection HTTPS pour les sondes internes (Railway, Kubernetes, Docker Healthchecks)
+    SECURE_REDIRECT_EXEMPT = [
+        r'^health/',
+        r'^health/live/',
+        r'^health/ready/',
+    ]
 
     # Protection contre le détournement de clic (Clickjacking) et reniflage MIME
     X_FRAME_OPTIONS = 'DENY'

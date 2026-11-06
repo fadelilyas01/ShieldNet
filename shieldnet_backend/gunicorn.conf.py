@@ -8,15 +8,11 @@ import multiprocessing
 port = os.environ.get("PORT", "8000")
 bind = f"0.0.0.0:{port}"
 
-# 2. Gestion des Workers & Threads (Standard Haute Concurrence)
-# Calcul dynamique basé sur les CPUs disponibles, personnalisable via WEB_CONCURRENCY
-cpu_count = multiprocessing.cpu_count()
-default_workers = max(2, min(cpu_count * 2 + 1, 8))
-workers = int(os.environ.get("WEB_CONCURRENCY", default_workers))
-
-# Mode multithreadé gthread : idéal pour les requêtes I/O (appels télécoms & DB)
+# 2. Gestion des Workers & Threads (Standard Haute Concurrence optimisé pour Railway 512MB RAM)
+# Par défaut 2 workers et 4 threads (gthread) pour garantir un démarrage fluide sans risque d'OOM (Out Of Memory)
+workers = int(os.environ.get("WEB_CONCURRENCY", "2"))
 worker_class = "gthread"
-threads = int(os.environ.get("GUNICORN_THREADS", "2"))
+threads = int(os.environ.get("GUNICORN_THREADS", "4"))
 worker_connections = 1000
 
 # 3. Timeouts & Résilience

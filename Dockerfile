@@ -48,6 +48,7 @@ USER 10001:10001
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD curl -f http://localhost:${PORT:-8000}/health/live/ || exit 1
+    CMD curl -f -L http://localhost:${PORT:-8000}/health/live/ || exit 1
 
 ENTRYPOINT ["/app/docker-entrypoint.sh"]
+CMD ["gunicorn", "-c", "gunicorn.conf.py", "shieldnet_backend.wsgi:application"]
