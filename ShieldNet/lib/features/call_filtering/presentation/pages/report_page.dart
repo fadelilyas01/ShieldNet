@@ -118,7 +118,7 @@ class _ReportPageState extends ConsumerState<ReportPage> with SafeState<ReportPa
         ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 32.0),
+        padding: const EdgeInsets.only(left: 24.0, right: 24.0, top: 24.0, bottom: 110.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

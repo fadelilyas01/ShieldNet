@@ -5,6 +5,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../sms_inspector/presentation/pages/sms_inspector_page.dart';
 
 /// Hub d'actions rapides : Vérifier un numéro + Inspecteur SMS
+/// Ergonomie tactile stricte (>= 48 dp) et hiérarchie visuelle linéaire
 class ActionHubRow extends StatelessWidget {
   final VoidCallback onVerifyNumber;
 
@@ -81,19 +82,19 @@ class ActionHubRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           decoration: BoxDecoration(
             color: cardBg,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: isDark ? AppTheme.borderDark : AppTheme.borderLight,
+              color: borderColor,
               width: 1,
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.15 : 0.02),
-                blurRadius: 8,
+                color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.03),
+                blurRadius: 10,
                 offset: const Offset(0, 2),
               ),
             ],
@@ -101,18 +102,21 @@ class ActionHubRow extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(9),
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: isDark ? 0.15 : 0.1),
+                  color: iconColor.withValues(alpha: isDark ? 0.18 : 0.1),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: iconColor.withValues(alpha: isDark ? 0.25 : 0.15),
+                    color: iconColor.withValues(alpha: isDark ? 0.35 : 0.2),
                     width: 1,
                   ),
                 ),
-                child: Icon(icon, color: iconColor, size: 20),
+                child: Center(
+                  child: Icon(icon, color: iconColor, size: 21),
+                ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -128,11 +132,12 @@ class ActionHubRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 1),
+                    const SizedBox(height: 2),
                     Text(
                       subtitle,
                       style: TextStyle(
                         fontSize: 11,
+                        fontWeight: FontWeight.w500,
                         color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
                       ),
                       maxLines: 1,
@@ -140,6 +145,13 @@ class ActionHubRow extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 11,
+                color: (isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight)
+                    .withValues(alpha: 0.6),
               ),
             ],
           ),

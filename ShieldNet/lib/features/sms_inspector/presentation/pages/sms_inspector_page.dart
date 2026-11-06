@@ -124,7 +124,7 @@ class _SmsInspectorPageState extends ConsumerState<SmsInspectorPage> with SafeSt
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.only(left: 20, right: 20, top: 16, bottom: 90),
         children: [
           // Carte d'introduction & confidentialité
           Container(

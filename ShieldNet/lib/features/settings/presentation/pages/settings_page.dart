@@ -8,6 +8,10 @@ import '../../../../l10n/app_localizations.dart';
 import '../widgets/auth_bottom_sheet.dart';
 import '../../../../core/widgets/change_password_sheet.dart';
 import 'admin_console_page.dart';
+import 'developer_diagnostic_page.dart';
+import 'emergency_whitelist_page.dart';
+import 'observability_page.dart';
+import '../../../sms_inspector/presentation/pages/sms_inspector_page.dart';
 import '../../../../core/services/offline_sync_service.dart';
 import '../../../../core/services/regional_compliance_service.dart';
 import '../widgets/region_selection_sheet.dart';
@@ -142,7 +146,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         title: Text(l10n?.settingsTitle ?? 'Paramètres', style: const TextStyle(fontWeight: FontWeight.bold)),
       ),
       body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.only(left: 16, right: 16, top: 8, bottom: 110),
         children: [
           // 1. Profil utilisateur et état d'authentification
           _buildUserAccountCard(user, cardBg, borderColor, isDark, l10n),
@@ -353,7 +357,223 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           const SizedBox(height: 18),
 
-          // 6. Espace modération pour les comptes administrateurs
+          // 6. Boîte à outils professionnelle & Diagnostic
+          _buildSectionHeader(isEn ? 'PROFESSIONAL TOOLKIT & DIAGNOSTICS' : 'OUTILS PROFESSIONNELS & DIAGNOSTIC'),
+          _buildCard(
+            cardBg: cardBg,
+            borderColor: borderColor,
+            children: [
+              // 1. Inspecteur SMS & URLs Anti-Hameçonnage
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentCyan.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: AppTheme.accentCyan.withValues(alpha: isDark ? 0.35 : 0.2),
+                      width: 1,
+                    ),
+                  ),
+                  child: const Icon(Icons.mark_email_read_rounded, color: AppTheme.accentCyan, size: 20),
+                ),
+                title: Text(
+                  isEn ? 'SMS & URL Threat Inspector' : 'Inspecteur SMS & Liens Sécurisé',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+                subtitle: Text(
+                  isEn
+                      ? 'Local heuristic analysis of parcel scams & fake bank alerts'
+                      : 'Analyse heuristique locale 100% hors-ligne des faux SMS',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
+                  ),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                      decoration: BoxDecoration(
+                        color: AppTheme.accentCyan.withValues(alpha: isDark ? 0.18 : 0.1),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Text('OFFLINE', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppTheme.accentCyan)),
+                    ),
+                    const SizedBox(width: 8),
+                    const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                  ],
+                ),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const SmsInspectorPage()),
+                  );
+                },
+              ),
+              Divider(height: 1, indent: 56, color: borderColor),
+
+              // 2. Numéros d'urgence & Contacts sacralisés
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.35 : 0.2),
+                      width: 1,
+                    ),
+                  ),
+                  child: const Icon(Icons.health_and_safety_rounded, color: AppTheme.accentGreen, size: 20),
+                ),
+                title: Text(
+                  isEn ? 'Emergency & Whitelisted Contacts' : 'Numéros d\'Urgence & Liste Sacralisée',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+                subtitle: Text(
+                  isEn
+                      ? '911, 811 and medical contacts guaranteed never blocked'
+                      : '911, 811 et contacts médicaux garantis sans filtrage',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
+                  ),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                      decoration: BoxDecoration(
+                        color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.18 : 0.1),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Text('PRIORITÉ', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppTheme.accentGreen)),
+                    ),
+                    const SizedBox(width: 8),
+                    const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                  ],
+                ),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const EmergencyWhitelistPage()),
+                  );
+                },
+              ),
+              Divider(height: 1, indent: 56, color: borderColor),
+
+              // 3. Diagnostic & Intégrité Télécom Native
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.35 : 0.2),
+                      width: 1,
+                    ),
+                  ),
+                  child: const Icon(Icons.terminal_rounded, color: AppTheme.primaryLightColor, size: 20),
+                ),
+                title: Text(
+                  isEn ? 'Telecom Engine & SQLite Diagnostic' : 'Diagnostic Moteur Télécom & SQLite',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+                subtitle: Text(
+                  isEn
+                      ? 'Native CallScreening bridge, WAL sync & API latency gauge'
+                      : 'Pont natif Android, validation WAL & latence API',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
+                  ),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.18 : 0.1),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Text('MOTEUR', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppTheme.primaryLightColor)),
+                    ),
+                    const SizedBox(width: 8),
+                    const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                  ],
+                ),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const DeveloperDiagnosticPage()),
+                  );
+                },
+              ),
+              Divider(height: 1, indent: 56, color: borderColor),
+
+              // 4. Observabilité & Télémétrie Système
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF8B5CF6).withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: const Color(0xFF8B5CF6).withValues(alpha: isDark ? 0.35 : 0.2),
+                      width: 1,
+                    ),
+                  ),
+                  child: const Icon(Icons.insights_rounded, color: Color(0xFFA78BFA), size: 20),
+                ),
+                title: Text(
+                  isEn ? 'System Telemetry & Health Metrics' : 'Télémétrie Système & Métriques',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+                subtitle: Text(
+                  isEn
+                      ? 'Interception performance, filter hit rate & feedback logs'
+                      : 'Taux de réussite des filtres, performance & logs',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
+                  ),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF8B5CF6).withValues(alpha: isDark ? 0.18 : 0.1),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Text('SANTÉ', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFFA78BFA))),
+                    ),
+                    const SizedBox(width: 8),
+                    const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                  ],
+                ),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const ObservabilityPage()),
+                  );
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+
+          // 7. Espace modération pour les comptes administrateurs
           if (user != null && user.canModerate) ...[
             _buildSectionHeader(user.isSuperAdmin ? (l10n?.sectionAdmin ?? 'ADMINISTRATION') : (l10n?.sectionModeration ?? 'GESTION & MODÉRATION')),
             _buildCard(

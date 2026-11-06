@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import '../../../../core/providers/app_providers.dart';
@@ -6,7 +7,7 @@ import '../../../../core/database/database_helper.dart';
 import '../../../../core/theme/app_theme.dart';
 import 'observability_page.dart';
 
-/// Page d'outils avancés & diagnostic technique (isolée pour ne pas surcharger l'utilisateur)
+/// Console de Diagnostic Technique & Outils Avancés (Standard Senior Engineer / DevTools)
 class DeveloperDiagnosticPage extends ConsumerStatefulWidget {
   const DeveloperDiagnosticPage({super.key});
 
@@ -45,7 +46,10 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
   }
 
   Future<void> _runBridgeDiagnostic({bool silent = false}) async {
-    if (!silent) setState(() => _isTestingBridge = true);
+    if (!silent) {
+      HapticFeedback.selectionClick();
+      setState(() => _isTestingBridge = true);
+    }
     final screeningService = ref.read(callScreeningServiceProvider);
     final diag = await screeningService.testDatabaseBridge();
 
@@ -60,8 +64,28 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
         final isOk = diag['connected'] == true;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(diag['message']?.toString() ?? (isOk ? (isEn ? 'Native bridge active' : 'Pont natif actif') : (isEn ? 'Native bridge error' : 'Erreur pont natif'))),
+            content: Row(
+              children: [
+                Icon(
+                  isOk ? Icons.check_circle_rounded : Icons.error_outline_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    diag['message']?.toString() ??
+                        (isOk
+                            ? (isEn ? 'Native bridge active' : 'Pont natif opérationnel')
+                            : (isEn ? 'Native bridge error' : 'Erreur de liaison pont natif')),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
             backgroundColor: isOk ? AppTheme.accentGreen : AppTheme.accentRed,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         );
       }
@@ -72,6 +96,7 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
     final number = _testPhoneController.text.trim();
     if (number.isEmpty) return;
 
+    HapticFeedback.selectionClick();
     setState(() {
       _isTestingPhone = true;
       _testPhoneBlockedResult = null;
@@ -89,20 +114,37 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
   }
 
   Future<void> _forceWALCheckpoint() async {
+    HapticFeedback.mediumImpact();
     await DatabaseHelper.instance.checkpointWAL();
     await _runBridgeDiagnostic(silent: true);
     if (mounted) {
       final isEn = ref.read(localeProvider).languageCode == 'en';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(isEn ? 'SQLite WAL checkpoint forced successfully.' : 'Checkpoint SQLite WAL forcé avec succès.'),
+          content: Row(
+            children: [
+              const Icon(Icons.storage_rounded, color: Colors.white, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  isEn
+                      ? 'SQLite WAL checkpoint committed to physical storage.'
+                      : 'Checkpoint SQLite WAL validé sur le stockage physique.',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
           backgroundColor: AppTheme.accentGreen,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       );
     }
   }
 
   Future<void> _testApiConnection() async {
+    HapticFeedback.selectionClick();
     setState(() {
       _isTestingApi = true;
       _apiTestResult = null;
@@ -118,7 +160,9 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
         final isEn = ref.read(localeProvider).languageCode == 'en';
         setState(() {
           _isTestingApi = false;
-          _apiTestResult = isEn ? 'API Connected (${stopwatch.elapsedMilliseconds} ms)' : 'API Connectée (${stopwatch.elapsedMilliseconds} ms)';
+          _apiTestResult = isEn
+              ? 'Connected (${stopwatch.elapsedMilliseconds} ms)'
+              : 'Connecté (${stopwatch.elapsedMilliseconds} ms)';
         });
       }
     } catch (e) {
@@ -140,62 +184,182 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
     final cardBg = AppTheme.cardBg(isDark);
     final borderColor = AppTheme.borderColor(isDark);
 
+    final isBridgeOk = _bridgeDiagnostic?['connected'] == true;
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          isEn ? 'Technical Diagnostics & Tools' : 'Diagnostic & Outils Avancés',
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.2 : 0.12),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(Icons.terminal_rounded, size: 18, color: AppTheme.primaryLightColor),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                isEn ? 'Technical Diagnostics' : 'Diagnostic Moteur & Outils',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+        padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 40),
         children: [
-          // Pont Natif
+          // 1. État du Pont Natif Android CallScreening ↔ SQLite
           _buildCard(
             cardBg: cardBg,
             borderColor: borderColor,
+            isDark: isDark,
             children: [
               ListTile(
-                title: Text(isEn ? 'Native Bridge SQLite ↔ Android' : 'Pont Natif SQLite ↔ Android', style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text(
-                  _bridgeDiagnostic?['connected'] == true
-                      ? (isEn ? 'Operational (${_bridgeDiagnostic?['count'] ?? 0} numbers read by Android)' : 'Opérationnel (${_bridgeDiagnostic?['count'] ?? 0} numéros lus par Android)')
-                      : (isEn ? 'Not connected' : 'Non connecté'),
-                  style: TextStyle(
-                    color: _bridgeDiagnostic?['connected'] == true ? AppTheme.accentGreen : AppTheme.accentRed,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                contentPadding: const EdgeInsets.all(16),
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: (isBridgeOk ? AppTheme.accentGreen : AppTheme.accentRed)
+                        .withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: (isBridgeOk ? AppTheme.accentGreen : AppTheme.accentRed)
+                          .withValues(alpha: isDark ? 0.35 : 0.2),
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.memory_rounded,
+                    color: isBridgeOk ? AppTheme.accentGreen : AppTheme.accentRed,
+                    size: 22,
                   ),
                 ),
-                trailing: _isTestingBridge
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                    : ElevatedButton(
-                        onPressed: () => _runBridgeDiagnostic(silent: false),
-                        child: Text(isEn ? 'Test' : 'Tester'),
+                title: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        isEn ? 'Native Telecom Bridge' : 'Pont Natif Télécom Android',
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
                       ),
-              ),
-              if (_bridgeDiagnostic != null) ...[
-                const Divider(height: 1),
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(isEn ? 'DB Path: ${_bridgeDiagnostic!['path']}' : 'Emplacement DB : ${_bridgeDiagnostic!['path']}', style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                      const SizedBox(height: 4),
-                      Text(isEn ? 'Message: ${_bridgeDiagnostic!['message']}' : 'Message : ${_bridgeDiagnostic!['message']}', style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                    ],
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: (isBridgeOk ? AppTheme.accentGreen : AppTheme.accentRed)
+                            .withValues(alpha: isDark ? 0.18 : 0.1),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: (isBridgeOk ? AppTheme.accentGreen : AppTheme.accentRed)
+                              .withValues(alpha: isDark ? 0.35 : 0.2),
+                        ),
+                      ),
+                      child: Text(
+                        isBridgeOk ? (isEn ? 'OPERATIONAL' : 'OPÉRATIONNEL') : (isEn ? 'OFFLINE' : 'DÉCONNECTÉ'),
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: isBridgeOk ? AppTheme.accentGreen : AppTheme.accentRed,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    isBridgeOk
+                        ? (isEn
+                            ? '${_bridgeDiagnostic?['count'] ?? 0} security rules active in Android Kotlin kernel'
+                            : '${_bridgeDiagnostic?['count'] ?? 0} règles chargées dans le noyau Kotlin')
+                        : (isEn ? 'Native CallScreeningService bridge inactive' : 'Liaison IPC native inactive'),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
+                    ),
                   ),
                 ),
-              ],
-              const Divider(height: 1),
+              ),
+              Divider(height: 1, indent: 16, endIndent: 16, color: borderColor),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      isEn ? 'Bridge Protocol Check' : 'Contrôle du protocole IPC',
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                    ),
+                    ElevatedButton.icon(
+                      onPressed: _isTestingBridge ? null : () => _runBridgeDiagnostic(silent: false),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.primaryColor,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      icon: _isTestingBridge
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            )
+                          : const Icon(Icons.refresh_rounded, size: 16),
+                      label: Text(
+                        isEn ? 'Test Bridge' : 'Tester le Pont',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // 2. Simulateur de Filtrage Telecom Direct (Kotlin CallScreening Test)
+          _buildCard(
+            cardBg: cardBg,
+            borderColor: borderColor,
+            isDark: isDark,
+            children: [
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(isEn ? 'Test a number with Kotlin Telecom:' : 'Tester un numéro avec Kotlin Telecom :', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.2 : 0.12),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(Icons.phone_android_rounded, size: 20, color: AppTheme.primaryLightColor),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                isEn ? 'Direct Kernel Call Screening' : 'Test Direct Moteur d\'Appel (Kotlin)',
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                              ),
+                              Text(
+                                isEn ? 'Simulates an incoming call verdict' : 'Simule le verdict sur un appel entrant',
+                                style: const TextStyle(fontSize: 11.5, color: Colors.grey),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
                     Row(
                       children: [
                         Expanded(
@@ -203,32 +367,64 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
                             controller: _testPhoneController,
                             keyboardType: TextInputType.phone,
                             decoration: InputDecoration(
-                              hintText: '+18005550199',
+                              hintText: '+1 800 555 0199',
                               isDense: true,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                              prefixIcon: const Icon(Icons.dialpad_rounded, size: 18),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 10),
                         ElevatedButton(
                           onPressed: _isTestingPhone ? null : _testNumberWithNative,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.primaryColor,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
                           child: _isTestingPhone
-                              ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                              : Text(isEn ? 'Verify' : 'Vérifier'),
+                              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              : Text(isEn ? 'Inspect' : 'Auditer', style: const TextStyle(fontWeight: FontWeight.bold)),
                         ),
                       ],
                     ),
                     if (_testPhoneBlockedResult != null) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        _testPhoneBlockedResult == true
-                            ? (isEn ? 'Verdict: BLOCKED (Present in blacklist)' : 'Verdict : BLOQUÉ (Présent dans la blacklist)')
-                            : (isEn ? 'Verdict: ALLOWED' : 'Verdict : AUTORISÉ'),
-                        style: TextStyle(
-                          color: _testPhoneBlockedResult == true ? AppTheme.accentRed : AppTheme.accentGreen,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: (_testPhoneBlockedResult == true ? AppTheme.accentRed : AppTheme.accentGreen)
+                              .withValues(alpha: isDark ? 0.15 : 0.08),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: (_testPhoneBlockedResult == true ? AppTheme.accentRed : AppTheme.accentGreen)
+                                .withValues(alpha: isDark ? 0.35 : 0.2),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              _testPhoneBlockedResult == true ? Icons.block_rounded : Icons.check_circle_rounded,
+                              color: _testPhoneBlockedResult == true ? AppTheme.accentRed : AppTheme.accentGreen,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _testPhoneBlockedResult == true
+                                    ? (isEn ? 'VERDICT: BLOCKED (Identified in threat hash index)' : 'VERDICT : BLOQUÉ (Index de menaces local)')
+                                    : (isEn ? 'VERDICT: ALLOWED (Legitimate caller)' : 'VERDICT : AUTORISÉ (Correspondant sain)'),
+                                style: TextStyle(
+                                  color: _testPhoneBlockedResult == true ? AppTheme.accentRed : AppTheme.accentGreen,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -239,73 +435,160 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
           ),
           const SizedBox(height: 16),
 
-          // Forcer Checkpoint WAL
+          // 3. Intégrité SQLite & Checkpoint WAL
           _buildCard(
             cardBg: cardBg,
             borderColor: borderColor,
+            isDark: isDark,
             children: [
               ListTile(
-                title: Text(isEn ? 'SQLite WAL Synchronization' : 'Synchronisation SQLite WAL', style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text(isEn ? 'Forces WAL transaction commit to disk' : 'Force l\'écriture des transactions WAL sur le disque', style: const TextStyle(fontSize: 12)),
-                trailing: ElevatedButton(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentOrange.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.storage_rounded, color: AppTheme.accentOrange, size: 22),
+                ),
+                title: Text(
+                  isEn ? 'SQLite WAL Journal Sync' : 'Synchronisation Journal SQLite WAL',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
+                subtitle: Text(
+                  isEn ? 'Flushes atomic transactions to persistent physical storage' : 'Force la validation atomique du journal vers le stockage',
+                  style: const TextStyle(fontSize: 11.5, color: Colors.grey),
+                ),
+                trailing: OutlinedButton(
                   onPressed: _forceWALCheckpoint,
-                  child: Text(isEn ? 'Force WAL' : 'Forcer WAL'),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: AppTheme.accentOrange),
+                    foregroundColor: AppTheme.accentOrange,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  ),
+                  child: Text(isEn ? 'Force Sync' : 'Forcer WAL', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
                 ),
               ),
               if (_dbPath.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: Text(isEn ? 'Local file: $_dbPath' : 'Fichier local : $_dbPath', style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // Test Connexion Backend
-          _buildCard(
-            cardBg: cardBg,
-            borderColor: borderColor,
-            children: [
-              ListTile(
-                title: Text(isEn ? 'Django Backend Connection' : 'Connexion Backend Django', style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text(dotenv.env['API_BASE_URL'] ?? 'http://10.0.2.2:8000/api/v1', style: const TextStyle(fontSize: 11)),
-                trailing: ElevatedButton(
-                  onPressed: _isTestingApi ? null : _testApiConnection,
-                  child: _isTestingApi
-                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                      : Text(isEn ? 'Test API' : 'Tester API'),
-                ),
-              ),
-              if (_apiTestResult != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: Text(
-                    _apiTestResult!,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: (_apiTestResult!.startsWith('API Connectée') || _apiTestResult!.startsWith('API Connected')) ? AppTheme.accentGreen : AppTheme.accentRed,
-                    ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.folder_outlined, size: 14, color: Colors.grey),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          _dbPath,
+                          style: const TextStyle(fontSize: 10.5, fontFamily: 'monospace', color: Colors.grey),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
             ],
           ),
           const SizedBox(height: 16),
+
+          // 4. Connectivité API & Latence Réseau Live
           _buildCard(
             cardBg: cardBg,
             borderColor: borderColor,
+            isDark: isDark,
             children: [
               ListTile(
-                leading: const Icon(Icons.analytics_rounded, color: Colors.cyan),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.cloud_done_rounded, color: AppTheme.accentGreen, size: 22),
+                ),
                 title: Text(
-                  isEn ? 'Observability & User Feedback' : 'Observabilité & Retours Utilisateurs',
-                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  isEn ? 'Cloud Threat API Probe' : 'Sonde API & Télécom Cloud',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
+                subtitle: Text(
+                  dotenv.env['API_BASE_URL'] ?? 'https://shieldnet-production.up.railway.app/api/v1',
+                  style: const TextStyle(fontSize: 11, color: Colors.grey),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: ElevatedButton(
+                  onPressed: _isTestingApi ? null : _testApiConnection,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.accentGreen,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  ),
+                  child: _isTestingApi
+                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : Text(isEn ? 'Probe' : 'Tester', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                ),
+              ),
+              if (_apiTestResult != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: Row(
+                    children: [
+                      Icon(
+                        (_apiTestResult!.startsWith('Connecté') || _apiTestResult!.startsWith('Connected'))
+                            ? Icons.speed_rounded
+                            : Icons.warning_rounded,
+                        size: 16,
+                        color: (_apiTestResult!.startsWith('Connecté') || _apiTestResult!.startsWith('Connected'))
+                            ? AppTheme.accentGreen
+                            : AppTheme.accentRed,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        _apiTestResult!,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: (_apiTestResult!.startsWith('Connecté') || _apiTestResult!.startsWith('Connected'))
+                              ? AppTheme.accentGreen
+                              : AppTheme.accentRed,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // 5. Raccourci vers Observabilité & Télémétrie
+          _buildCard(
+            cardBg: cardBg,
+            borderColor: borderColor,
+            isDark: isDark,
+            children: [
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF8B5CF6).withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.insights_rounded, color: Color(0xFFA78BFA), size: 22),
+                ),
+                title: Text(
+                  isEn ? 'System Telemetry & Event Stream' : 'Télémétrie & Flux d\'Événements',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                 ),
                 subtitle: Text(
                   isEn
-                      ? 'View feature telemetry and structured feedback logs'
-                      : 'Télémétrie d\'utilisation et retours utilisateurs structurés',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                      ? 'Detailed breakdown of filter hits, logs & anonymous telemetry'
+                      : 'Analyse des hits de filtrage, logs et métriques système',
+                  style: const TextStyle(fontSize: 11.5, color: Colors.grey),
                 ),
                 trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
                 onTap: () {
@@ -325,17 +608,28 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
   Widget _buildCard({
     required Color cardBg,
     required Color borderColor,
+    required bool isDark,
     required List<Widget> children,
   }) {
     return Container(
       decoration: BoxDecoration(
         color: cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: borderColor, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: Column(children: children),
+        borderRadius: BorderRadius.circular(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
       ),
     );
   }

@@ -4,9 +4,11 @@ import '../../../../core/models/regional_threat.dart';
 import '../../../../core/providers/auth_provider.dart';
 import '../../../../core/services/regional_compliance_service.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/shield_button.dart';
 import '../../../../l10n/app_localizations.dart';
 
-/// Carte d'alerte et de veille sur les arnaques téléphoniques ciblées par région
+/// Carte de veille et d'alerte sur les arnaques téléphoniques ciblées par région
+/// Conforme aux exigences de protection citoyenne (Loi 25 QC / CRTC / FTC)
 class RegionalThreatCard extends ConsumerWidget {
   final RegionalThreatSummary summary;
 
@@ -47,54 +49,87 @@ class RegionalThreatCard extends ConsumerWidget {
   ) {
     final l10n = AppLocalizations.of(context);
     final isEn = Localizations.localeOf(context).languageCode == 'en';
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
-        final isDark = Theme.of(ctx).brightness == Brightness.dark;
         return SafeArea(
           child: Container(
             constraints: BoxConstraints(
               maxHeight: MediaQuery.of(ctx).size.height * 0.85,
             ),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : Colors.white,
+              color: AppTheme.cardBg(isDark),
               borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              border: Border.all(
+                color: AppTheme.borderColor(isDark),
+                width: 1,
+              ),
             ),
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Center(
                   child: Container(
-                    width: 44,
+                    width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: Colors.grey.withValues(alpha: 0.3),
+                      color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 18),
                 Row(
                   children: [
-                    const Icon(Icons.radar_rounded, color: AppTheme.accentOrange, size: 24),
-                    const SizedBox(width: 10),
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppTheme.accentOrange.withValues(alpha: isDark ? 0.2 : 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.radar_rounded, color: AppTheme.accentOrange, size: 22),
+                    ),
+                    const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        isQuebec
-                            ? (isEn ? 'Quebec Scam Radar' : 'Radar des arnaques au Québec')
-                            : (l10n?.regionalRadarTitle ?? (isEn ? 'Regional Scam Radar' : 'Radar Régional des Arnaques')),
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isQuebec
+                                ? (isEn ? 'Quebec Scam Radar' : 'Radar des arnaques au Québec')
+                                : (l10n?.regionalRadarTitle ?? (isEn ? 'Regional Scam Radar' : 'Radar Régional des Arnaques')),
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.3,
+                              color: isDark ? AppTheme.textPrimaryDark : AppTheme.textPrimaryLight,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            isQuebec
+                                ? (isEn ? 'CRTC & Loi 25 Vigilance' : 'Surveillance Loi 25 & CRTC')
+                                : (isEn ? 'Telecom Vigilance Engine' : 'Moteur de vigilance télécom'),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 Text(
                   isQuebec
                       ? (isEn
@@ -104,28 +139,51 @@ class RegionalThreatCard extends ConsumerWidget {
                           (isEn
                               ? 'Real-time alert monitoring by area codes.'
                               : 'Surveillance en direct des vagues de faux numéros par indicatif.')),
-                  style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.4,
+                    color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
+                  ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 Flexible(
                   child: effectiveSummary.regions.isEmpty
                       ? Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 24),
+                          padding: const EdgeInsets.symmetric(vertical: 32),
                           child: Center(
-                            child: Text(
-                              isQuebec
-                                  ? (isEn
-                                      ? 'No active scam waves detected in Quebec cities.'
-                                      : 'Aucune vague d\'arnaque active détectée dans les villes du Québec.')
-                                  : (isEn ? 'No active alerts.' : 'Aucune alerte active.'),
-                              style: TextStyle(color: Colors.grey.shade600),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.check_circle_outline_rounded,
+                                  size: 40,
+                                  color: AppTheme.accentGreen.withValues(alpha: 0.7),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  isQuebec
+                                      ? (isEn
+                                          ? 'No active scam waves detected in Quebec cities.'
+                                          : 'Aucune vague d\'arnaque active détectée dans les villes du Québec.')
+                                      : (isEn ? 'No active alerts.' : 'Aucune alerte active.'),
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
                             ),
                           ),
                         )
                       : ListView.separated(
                           shrinkWrap: true,
                           itemCount: effectiveSummary.regions.length,
-                          separatorBuilder: (context, index) => const Divider(height: 1),
+                          separatorBuilder: (context, index) => Divider(
+                            height: 1,
+                            color: AppTheme.borderColor(isDark),
+                          ),
                           itemBuilder: (ctx, index) {
                             final item = effectiveSummary.regions[index];
                             final isCritical = item.isCritical;
@@ -135,47 +193,62 @@ class RegionalThreatCard extends ConsumerWidget {
                                 : (isHigh ? AppTheme.accentOrange : AppTheme.accentGreen);
 
                             return ListTile(
-                              contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                              contentPadding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
                               leading: Container(
-                                padding: const EdgeInsets.all(10),
+                                width: 50,
+                                height: 44,
                                 decoration: BoxDecoration(
-                                  color: badgeColor.withValues(alpha: 0.12),
+                                  color: badgeColor.withValues(alpha: isDark ? 0.18 : 0.12),
                                   borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: badgeColor.withValues(alpha: isDark ? 0.35 : 0.2),
+                                    width: 1,
+                                  ),
                                 ),
-                                child: Text(
-                                  item.areaCode,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                    color: badgeColor,
-                                    fontSize: 16,
+                                child: Center(
+                                  child: Text(
+                                    item.areaCode,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w900,
+                                      color: badgeColor,
+                                      fontSize: 15,
+                                    ),
                                   ),
                                 ),
                               ),
                               title: Text(
                                 item.regionName,
-                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                  color: isDark ? AppTheme.textPrimaryDark : AppTheme.textPrimaryLight,
+                                ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                               subtitle: Text(
                                 '${item.totalSpams} ${l10n?.regionalReportsCount ?? (isEn ? "reports • Type:" : "signalements • Type :")} ${_formatCategory(item.topCategory, isEn)}',
-                                style: const TextStyle(fontSize: 12),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
+                                ),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),
                               trailing: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: badgeColor.withValues(alpha: 0.15),
+                                  color: badgeColor.withValues(alpha: isDark ? 0.18 : 0.12),
                                   borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: badgeColor, width: 1),
+                                  border: Border.all(color: badgeColor.withValues(alpha: 0.4), width: 1),
                                 ),
                                 child: Text(
                                   _formatAlertLevel(item.alertLevel, isEn),
                                   style: TextStyle(
                                     color: badgeColor,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 10,
+                                    letterSpacing: 0.4,
                                   ),
                                 ),
                               ),
@@ -184,18 +257,11 @@ class RegionalThreatCard extends ConsumerWidget {
                         ),
                 ),
                 const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primaryColor,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                    child: Text(l10n?.btnUnderstood ?? 'Compris', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  ),
+                ShieldButton.primary(
+                  onPressed: () => Navigator.pop(ctx),
+                  fullWidth: true,
+                  size: ShieldButtonSize.large,
+                  label: l10n?.btnUnderstood ?? 'Compris',
                 ),
               ],
             ),
@@ -209,6 +275,7 @@ class RegionalThreatCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final isEn = Localizations.localeOf(context).languageCode == 'en';
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final user = ref.watch(authNotifierProvider);
     final regionalState = ref.watch(regionalComplianceProvider);
     final province = (user?.provinceOrState ?? regionalState.provinceOrState).trim().toUpperCase();
@@ -224,86 +291,120 @@ class RegionalThreatCard extends ConsumerWidget {
         ? AppTheme.accentRed
         : (isHigh ? AppTheme.accentOrange : AppTheme.primaryColor);
 
-    return InkWell(
-      onTap: () => _showDetailsBottomSheet(context, effectiveSummary, isQuebec),
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 16),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: alertColor.withValues(alpha: 0.08),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _showDetailsBottomSheet(context, effectiveSummary, isQuebec),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: alertColor.withValues(alpha: 0.35), width: 1.5),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: alertColor.withValues(alpha: 0.15),
-                shape: BoxShape.circle,
+          child: Ink(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: alertColor.withValues(alpha: isDark ? 0.12 : 0.07),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: alertColor.withValues(alpha: isDark ? 0.35 : 0.25),
+                width: 1.2,
               ),
-              child: Icon(
-                isCritical ? Icons.warning_amber_rounded : Icons.cell_tower_rounded,
-                color: alertColor,
-                size: 24,
-              ),
+              boxShadow: [
+                BoxShadow(
+                  color: alertColor.withValues(alpha: isDark ? 0.1 : 0.03),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: alertColor.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: alertColor.withValues(alpha: isDark ? 0.35 : 0.2),
+                      width: 1,
+                    ),
+                  ),
+                  child: Center(
+                    child: Icon(
+                      isCritical ? Icons.warning_amber_rounded : Icons.cell_tower_rounded,
+                      color: alertColor,
+                      size: 22,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(
-                          isQuebec
-                              ? (isEn ? 'Quebec Alert • (${highest.areaCode})' : 'Alerte Québec • (${highest.areaCode})')
-                              : '${l10n?.regionalAlertPrefix ?? "Alerte Indicatif"} (${highest.areaCode})',
-                          style: TextStyle(
-                            color: alertColor,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 14,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              isQuebec
+                                  ? (isEn ? 'Quebec Alert • (${highest.areaCode})' : 'Alerte Québec • (${highest.areaCode})')
+                                  : '${l10n?.regionalAlertPrefix ?? "Alerte Indicatif"} (${highest.areaCode})',
+                              style: TextStyle(
+                                color: alertColor,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13.5,
+                                letterSpacing: -0.2,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: alertColor,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              _formatAlertLevel(highest.alertLevel, isEn),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: alertColor,
-                          borderRadius: BorderRadius.circular(6),
+                      const SizedBox(height: 4),
+                      Text(
+                        isQuebec
+                            ? (isEn
+                                ? 'Active scam wave targeting: ${highest.regionName}. Tap for details.'
+                                : 'Vague d\'appels frauduleux ciblant : ${highest.regionName}. Touchez pour voir.')
+                            : (l10n?.regionalWaveDesc(highest.regionName) ?? 'Vague active d\'appels frauduleux ciblant : ${highest.regionName}.'),
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.35,
+                          color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
+                          fontWeight: FontWeight.w400,
                         ),
-                        child: Text(
-                          _formatAlertLevel(highest.alertLevel, isEn),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    isQuebec
-                        ? (isEn
-                            ? 'Active scam call wave targeting: ${highest.regionName}.'
-                            : 'Vague active d\'appels frauduleux ciblant : ${highest.regionName}.')
-                        : (l10n?.regionalWaveDesc(highest.regionName) ?? 'Vague active d\'appels frauduleux ciblant la région : ${highest.regionName}.'),
-                    style: const TextStyle(fontSize: 12, height: 1.3),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 12,
+                  color: alertColor.withValues(alpha: 0.7),
+                ),
+              ],
             ),
-            const Icon(Icons.chevron_right_rounded, color: Colors.grey),
-          ],
+          ),
         ),
       ),
     );

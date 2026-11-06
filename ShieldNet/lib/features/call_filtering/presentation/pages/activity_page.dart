@@ -742,13 +742,62 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n?.activityTitle ?? 'Activité Téléphonique', style: const TextStyle(fontWeight: FontWeight.bold)),
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: Theme.of(context).primaryColor,
-          tabs: [
-            Tab(text: l10n?.tabRecentCalls ?? 'Appels Récents'),
-            Tab(text: l10n?.tabBlockedNumbers ?? 'Numéros Bloqués'),
-          ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(48),
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            height: 40,
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF131824) : const Color(0xFFE2E8F0),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: borderColor,
+                width: 0.5,
+              ),
+            ),
+            child: TabBar(
+              controller: _tabController,
+              indicatorSize: TabBarIndicatorSize.tab,
+              dividerColor: Colors.transparent,
+              indicator: BoxDecoration(
+                color: AppTheme.primaryColor,
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppTheme.primaryColor.withValues(alpha: 0.35),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              labelColor: Colors.white,
+              unselectedLabelColor: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
+              labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              tabs: [
+                Tab(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.history_rounded, size: 16),
+                      const SizedBox(width: 6),
+                      Text(l10n?.tabRecentCalls ?? 'Appels Récents'),
+                    ],
+                  ),
+                ),
+                Tab(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.shield_outlined, size: 16),
+                      const SizedBox(width: 6),
+                      Text(l10n?.tabBlockedNumbers ?? 'Numéros Bloqués'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
       body: TabBarView(
@@ -909,7 +958,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
         ref.invalidate(citizenImpactProvider);
       },
       child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 110),
         itemCount: _recentCalls.length + 1,
         separatorBuilder: (context, index) => const SizedBox(height: 10),
         itemBuilder: (ctx, index) {
@@ -1202,6 +1251,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                 child: filtered.isEmpty
                     ? ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.only(bottom: 110),
                         children: [
                           SizedBox(height: MediaQuery.of(context).size.height * 0.10),
                           Center(
@@ -1259,7 +1309,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                       )
                     : ListView.separated(
                         physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        padding: const EdgeInsets.only(left: 16, right: 16, top: 8, bottom: 110),
                         itemCount: filtered.length,
                         separatorBuilder: (context, index) => const SizedBox(height: 8),
                         itemBuilder: (ctx, index) {

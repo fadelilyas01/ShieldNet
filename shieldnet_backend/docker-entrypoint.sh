@@ -24,15 +24,15 @@ fi
 if [ "${SKIP_MIGRATIONS}" != "true" ]; then
   echo "Application des migrations de base de donnees..."
   MIGRATION_SUCCESS=0
-  for attempt in 1 2 3; do
-    echo "Tentative de migration $attempt / 3..."
+  for attempt in 1 2 3 4 5; do
+    echo "Tentative de migration $attempt / 5..."
     if python manage.py migrate --noinput; then
       MIGRATION_SUCCESS=1
       echo "Migrations appliquees avec succes."
       break
     fi
-    echo "Echec tentative $attempt. Nouvelle tentative dans 2 secondes..."
-    sleep 2
+    echo "Echec tentative $attempt. Nouvelle tentative dans $((attempt * 2)) secondes..."
+    sleep $((attempt * 2))
   done
 
   if [ $MIGRATION_SUCCESS -eq 0 ]; then

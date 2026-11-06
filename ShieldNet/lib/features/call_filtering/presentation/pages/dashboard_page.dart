@@ -13,15 +13,16 @@ import '../controllers/blacklist_controller.dart';
 import '../../../../core/services/night_shield_service.dart';
 import '../../../../core/services/call_log_helper.dart';
 import '../widgets/clipboard_banner.dart';
-import '../widgets/action_hub_row.dart';
-import '../widgets/zen_shield_card.dart';
-import '../widgets/simple_metric_card.dart';
+import '../widgets/action_capsule_bar.dart';
+import '../widgets/zen_shield_hero.dart';
+import '../widgets/metrics_strip.dart';
 import '../widgets/regional_threat_card.dart';
 import '../../../community/presentation/widgets/citizen_impact_card.dart';
 import '../../../../core/widgets/app_logo.dart';
 import '../widgets/telecom_security_tip_card.dart';
 import '../../../../core/widgets/shield_button.dart';
 import '../../../../core/widgets/shield_icon_button.dart';
+import '../../../../core/widgets/shield_skeleton.dart';
 import '../../../../core/utils/safe_state.dart';
 
 class DashboardPage extends ConsumerStatefulWidget {
@@ -159,6 +160,21 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                   decoration: InputDecoration(
                     hintText: '+1 800 123 4567',
                     prefixIcon: const Icon(Icons.phone_outlined, size: 20),
+                    suffixIcon: IconButton(
+                      icon: const Icon(Icons.content_paste_rounded, size: 20, color: AppTheme.primaryColor),
+                      tooltip: isEn ? 'Paste from clipboard' : 'Coller depuis le presse-papier',
+                      onPressed: () async {
+                        try {
+                          final data = await Clipboard.getData(Clipboard.kTextPlain);
+                          final text = data?.text?.trim();
+                          if (text != null && text.isNotEmpty) {
+                            setDialogState(() {
+                              _quickCheckController.text = text;
+                            });
+                          }
+                        } catch (_) {}
+                      },
+                    ),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
@@ -306,6 +322,17 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     }
   }
 
+  Color _getCategoryColor(String category) {
+    final cat = category.toLowerCase().trim();
+    if (cat.contains('fraud') || cat.contains('arnaque') || cat.contains('phishing') || cat.contains('hameçonnage')) {
+      return AppTheme.accentRed;
+    }
+    if (cat.contains('robocall') || cat.contains('automate') || cat.contains('wangiri') || cat.contains('spoof')) {
+      return AppTheme.accentOrange;
+    }
+    return AppTheme.primaryLightColor;
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.watch(localeProvider);
@@ -349,7 +376,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
           ref.invalidate(offlineQueueCountProvider);
         },
         child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+          padding: const EdgeInsets.only(left: 20.0, right: 20.0, top: 16.0, bottom: 110.0),
           children: [
             // En-tête épuré et contemporain avec indicateur de statut en direct
             Padding(
@@ -362,20 +389,41 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          isEn ? 'Welcome to' : 'Bouclier Télécom',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
-                          ),
+                        Row(
+                          children: [
+                            const Text(
+                              'SHIELDNET OS',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.1,
+                                color: AppTheme.primaryLightColor,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                              decoration: BoxDecoration(
+                                color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.2 : 0.1),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Text(
+                                'LOI 25 • CRTC',
+                                style: TextStyle(
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppTheme.primaryLightColor,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 3),
                         Text(
-                          'ShieldNet',
+                          isEn ? 'Protection Center' : 'Tableau de Bord',
                           style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
                             letterSpacing: -0.5,
                             color: isDark ? AppTheme.textPrimaryDark : AppTheme.textPrimaryLight,
                           ),
@@ -387,11 +435,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
                       color: (isProtectionActive ? AppTheme.accentGreen : AppTheme.accentRed)
-                          .withValues(alpha: isDark ? 0.12 : 0.08),
+                          .withValues(alpha: isDark ? 0.14 : 0.08),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
                         color: (isProtectionActive ? AppTheme.accentGreen : AppTheme.accentRed)
-                            .withValues(alpha: isDark ? 0.3 : 0.2),
+                            .withValues(alpha: isDark ? 0.35 : 0.22),
                         width: 1,
                       ),
                     ),
@@ -399,28 +447,29 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          width: 8,
-                          height: 8,
+                          width: 7,
+                          height: 7,
                           decoration: BoxDecoration(
                             color: isProtectionActive ? AppTheme.accentGreen : AppTheme.accentRed,
                             shape: BoxShape.circle,
                             boxShadow: [
                               BoxShadow(
                                 color: (isProtectionActive ? AppTheme.accentGreen : AppTheme.accentRed)
-                                    .withValues(alpha: 0.5),
+                                    .withValues(alpha: 0.6),
                                 blurRadius: 4,
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(width: 7),
+                        const SizedBox(width: 6),
                         Text(
                           isProtectionActive
                               ? (isEn ? 'Protected' : 'Protégé')
                               : (isEn ? 'Paused' : 'En pause'),
                           style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.2,
                             color: isProtectionActive ? AppTheme.accentGreen : AppTheme.accentRed,
                           ),
                         ),
@@ -554,12 +603,13 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
               const SizedBox(height: 16),
             ],
 
-            // Carte principale de statut de protection
+            // Carte principale héroïque de statut de protection (ZenShieldHero)
             protectionState.when(
-              data: (isActive) => ZenShieldCard(
+              data: (isActive) => ZenShieldHero(
                 isActive: isActive,
                 isContactsOnly: isContactsOnly,
                 isNightWindow: nightShieldState.isCurrentlyInNightWindow,
+                blockedCount: totalBlocked,
                 onToggleProtection: () {
                   ref.read(protectionStatusProvider.notifier).toggleProtection();
                 },
@@ -585,36 +635,36 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                   );
                 },
               ),
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => Container(
+                padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: AppTheme.borderColor(isDark)),
+                ),
+                child: const Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ShieldSkeleton.circle(size: 76),
+                    SizedBox(height: 20),
+                    ShieldSkeleton(width: 140, height: 16),
+                    SizedBox(height: 8),
+                    ShieldSkeleton(width: 210, height: 12),
+                  ],
+                ),
+              ),
               error: (err, _) => Text(isEn ? 'Error: $err' : 'Erreur: $err'),
             ),
             const SizedBox(height: 16),
 
-            // Raccourcis d'actions immédiates : Vérifier un numéro & Inspecteur SMS
-            ActionHubRow(onVerifyNumber: () => _showQuickVerificationDialog(context)),
+            // Capsule d'actions rapides épurée : Vérifier un numéro & Inspecteur SMS
+            ActionCapsuleBar(onVerifyNumber: () => _showQuickVerificationDialog(context)),
             const SizedBox(height: 14),
 
-            // Compteurs statistiques d'activité locale & télémétrie moteur
-            Row(
-              children: [
-                Expanded(
-                  child: SimpleMetricCard(
-                    icon: Icons.shield_rounded,
-                    color: AppTheme.primaryColor,
-                    count: '$totalBlocked',
-                    label: l10n?.statNumbersBlocked ?? 'Numéros protégés',
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: SimpleMetricCard(
-                    icon: Icons.call_end_rounded,
-                    color: AppTheme.accentRed,
-                    count: '$_interceptedCallsCount',
-                    label: l10n?.statSpamIntercepted ?? 'Spams interceptés',
-                  ),
-                ),
-              ],
+            // Bandeau de télémétrie et métriques chirurgicales
+            MetricsStrip(
+              interceptedCount: _interceptedCallsCount,
+              totalProtected: totalBlocked,
             ),
             const SizedBox(height: 24),
 
@@ -651,41 +701,84 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
             const SizedBox(height: 10),
 
             blacklistAsync.when(
-              loading: () => const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())),
+              loading: () => Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppTheme.borderColor(isDark)),
+                ),
+                child: Column(
+                  children: List.generate(
+                    3,
+                    (index) => const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: Row(
+                        children: [
+                          ShieldSkeleton.circle(size: 38),
+                          SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                ShieldSkeleton(width: 130, height: 14),
+                                SizedBox(height: 6),
+                                ShieldSkeleton(width: 85, height: 10),
+                              ],
+                            ),
+                          ),
+                          ShieldSkeleton(width: 52, height: 22, borderRadius: 6),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               error: (err, stack) => const SizedBox(),
               data: (entries) {
                 final userEntries = entries.where((e) => e.isUserReported).toList();
                 if (userEntries.isEmpty) {
                   return Container(
-                    padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
+                    padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
                     decoration: BoxDecoration(
                       color: cardBg,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(18),
                       border: Border.all(
-                        color: isDark ? AppTheme.borderDark : AppTheme.borderLight,
+                        color: AppTheme.borderColor(isDark),
                         width: 1,
                       ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.02),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
                     ),
                     child: Column(
                       children: [
                         Container(
-                          padding: const EdgeInsets.all(12),
+                          width: 52,
+                          height: 52,
                           decoration: BoxDecoration(
-                            color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.15 : 0.1),
+                            color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.18 : 0.12),
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.25 : 0.15),
-                              width: 1,
+                              color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.35 : 0.2),
+                              width: 1.2,
                             ),
                           ),
-                          child: const Icon(Icons.verified_user_rounded, color: AppTheme.accentGreen, size: 30),
+                          child: const Center(
+                            child: Icon(Icons.verified_user_rounded, color: AppTheme.accentGreen, size: 28),
+                          ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 14),
                         Text(
                           l10n?.calmLineTitle ?? 'Ligne calme et sécurisée',
                           style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15.5,
+                            letterSpacing: -0.2,
                             color: isDark ? AppTheme.textPrimaryDark : AppTheme.textPrimaryLight,
                           ),
                         ),
@@ -695,7 +788,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
-                            fontSize: 12,
+                            fontSize: 12.5,
+                            height: 1.35,
                           ),
                         ),
                       ],
@@ -707,11 +801,18 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                 return Container(
                   decoration: BoxDecoration(
                     color: cardBg,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(18),
                     border: Border.all(
-                      color: isDark ? AppTheme.borderDark : AppTheme.borderLight,
+                      color: AppTheme.borderColor(isDark),
                       width: 1,
                     ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: isDark ? 0.14 : 0.02),
+                        blurRadius: 10,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
                   ),
                   child: ListView.separated(
                     shrinkWrap: true,
@@ -719,19 +820,28 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                     itemCount: recentItems.length,
                     separatorBuilder: (context, index) => Divider(
                       height: 1,
-                      indent: 56,
-                      color: isDark ? AppTheme.borderDark : AppTheme.borderLight,
+                      indent: 64,
+                      color: AppTheme.borderColor(isDark),
                     ),
                     itemBuilder: (ctx, index) {
                       final item = recentItems[index];
+                      final catColor = _getCategoryColor(item.category);
                       return ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                         leading: Container(
-                          padding: const EdgeInsets.all(8),
+                          width: 38,
+                          height: 38,
                           decoration: BoxDecoration(
-                            color: AppTheme.accentRed.withValues(alpha: isDark ? 0.15 : 0.1),
-                            shape: BoxShape.circle,
+                            color: catColor.withValues(alpha: isDark ? 0.18 : 0.12),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: catColor.withValues(alpha: isDark ? 0.3 : 0.18),
+                              width: 1,
+                            ),
                           ),
-                          child: const Icon(Icons.call_end_rounded, color: AppTheme.accentRed, size: 18),
+                          child: Center(
+                            child: Icon(Icons.call_end_rounded, color: catColor, size: 18),
+                          ),
                         ),
                         title: Text(
                           item.maskedNumber.isNotEmpty ? item.maskedNumber : (l10n?.maskedNumberDefault ?? 'Numéro masqué'),
@@ -748,24 +858,25 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                           _formatCategory(item.category, isEn),
                           style: TextStyle(
                             fontSize: 11,
+                            fontWeight: FontWeight.w600,
                             color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         trailing: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
                           decoration: BoxDecoration(
-                            color: AppTheme.accentRed.withValues(alpha: isDark ? 0.15 : 0.1),
-                            borderRadius: BorderRadius.circular(8),
+                            color: catColor.withValues(alpha: isDark ? 0.18 : 0.12),
+                            borderRadius: BorderRadius.circular(6),
                             border: Border.all(
-                              color: AppTheme.accentRed.withValues(alpha: isDark ? 0.3 : 0.2),
+                              color: catColor.withValues(alpha: isDark ? 0.35 : 0.22),
                               width: 1,
                             ),
                           ),
                           child: Text(
                             l10n?.badgeBlocked ?? 'Bloqué',
-                            style: const TextStyle(color: AppTheme.accentRed, fontSize: 11, fontWeight: FontWeight.bold),
+                            style: TextStyle(color: catColor, fontSize: 10.5, fontWeight: FontWeight.w800),
                           ),
                         ),
                       );
