@@ -5,6 +5,7 @@ import '../database/database_helper.dart';
 import '../security/crypto_utils.dart';
 import '../security/bloom_filter_client.dart';
 import '../models/regional_threat.dart';
+import '../utils/safe_parser.dart';
 import 'api_client.dart';
 
 class ApiService {
@@ -113,14 +114,16 @@ class ApiService {
     }
   }
 
-  /// Soumet un nouveau signalement indésirable au backend
+  /// Soumet un nouveau signalement indésirable au backend avec protection par clé d'idempotence
   Future<bool> submitSpamReport({
     required String rawPhoneNumber,
     required String category,
     String? comment,
+    String? idempotencyKey,
   }) async {
     final phoneHash = await CryptoUtils.hashPhoneNumberAsync(rawPhoneNumber);
     final maskedNumber = CryptoUtils.maskPhoneNumber(rawPhoneNumber);
+    final key = idempotencyKey;
 
     try {
       final response = await _dio.post(
@@ -131,17 +134,19 @@ class ApiService {
           'category': category,
           'comment': comment ?? '',
         },
+        options: key != null ? Options(headers: {'Idempotency-Key': key}) : null,
       );
       
-      if (response.statusCode == 201) {
+      if (response.statusCode == 201 || response.statusCode == 200) {
+        final dataMap = response.data is Map ? response.data as Map : {};
         // Mettre à jour le cache local immédiatement
         await _databaseHelper.insertOrUpdateBlacklistedNumber(
           BlacklistedNumber(
             phoneHash: phoneHash,
             maskedNumber: maskedNumber,
             category: category,
-            riskScore: response.data['risk_score'] ?? 50,
-            reportsCount: response.data['reports_count'] ?? 1,
+            riskScore: SafeParser.intVal(dataMap['risk_score'], fallback: 50),
+            reportsCount: SafeParser.intVal(dataMap['reports_count'], fallback: 1),
             updatedAt: DateTime.now().toIso8601String(),
             isUserReported: true,
           ),

@@ -85,6 +85,8 @@ Thumbs.db
 .antigravity/
 .agents/
 AGENTS.md
+skills-lock.json
+.skills/
 
 # Logs & Scripts temporaires
 *.log

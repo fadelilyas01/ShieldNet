@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 import 'package:shieldnet/core/utils/logger.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/theme/app_theme.dart';
 import 'core/database/database_helper.dart';
 import 'core/providers/app_providers.dart';
@@ -28,52 +30,74 @@ import 'core/widgets/error_boundary.dart';
 export 'core/providers/app_providers.dart';
 
 void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  runZonedGuarded(() async {
+    WidgetsFlutterBinding.ensureInitialized();
 
-  // Remplacement des ecrans rouges de crash par un composant d'erreur gracieux (Anti-Crash)
-  ErrorWidget.builder = (FlutterErrorDetails details) => ShieldNetErrorBoundary(details: details);
+    // 1. Remplacement des écrans rouges par un composant de repli gracieux (Anti-Crash UI)
+    ErrorWidget.builder = (FlutterErrorDetails details) => ShieldNetErrorBoundary(details: details);
 
-  // Lecture parallèle ultra-rapide (< 12ms) des configurations essentielles
-  final results = await Future.wait([
-    dotenv.load(fileName: ".env").catchError((e) {
-      AppLogger.log("[Main] AVERTISSEMENT : .env ($e).");
-    }),
-    SharedPreferences.getInstance(),
-    AuthService().getCurrentUser(),
-  ]);
+    // 2. Capture globale des erreurs de layout et framework Flutter sans interruption
+    FlutterError.onError = (FlutterErrorDetails details) {
+      FlutterError.presentError(details);
+      AppLogger.log('[FlutterError] Interception framework: ${details.exceptionAsString()}');
+    };
 
-  final prefs = results[1] as SharedPreferences?;
-  final initialUser = results[2] as UserModel?;
-  AuthNotifier.preloadedUser = initialUser;
+    // 3. Bouclier ultime contre les crashs asynchrones du root isolate (CWE-636 Fail-Secure)
+    PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+      AppLogger.log('[PlatformDispatcher] Erreur asynchrone interceptée (Zero-Crash): $error\n$stack');
+      return true; // Retourne true pour marquer l'erreur comme traitée et empêcher la fermeture brutale du processus
+    };
 
-  final hasSeenOnboarding = prefs?.getBool('has_seen_onboarding') ?? false;
+    // 4. Lecture parallèle ultra-résistante (< 12ms) des configurations essentielles
+    final results = await Future.wait([
+      dotenv.load(fileName: ".env").catchError((e) {
+        AppLogger.log("[Main] AVERTISSEMENT : .env ($e).");
+      }),
+      SharedPreferences.getInstance().catchError((e) {
+        AppLogger.log("[Main] AVERTISSEMENT : SharedPreferences ($e).");
+        return null as dynamic;
+      }),
+      AuthService().getCurrentUser().catchError((e) {
+        AppLogger.log("[Main] AVERTISSEMENT : AuthService ($e).");
+        return null;
+      }),
+    ]);
 
-  // Rendu graphique instantané : l'application s'affiche immédiatement
-  final sentryDsn = dotenv.isInitialized ? (dotenv.env['SENTRY_DSN'] ?? '').trim() : '';
-  if (sentryDsn.isNotEmpty && !sentryDsn.contains('placeholder')) {
-    unawaited(
-      SentryFlutter.init(
-        (options) {
-          options.dsn = sentryDsn;
-          options.tracesSampleRate = 1.0;
-        },
-        appRunner: () => runApp(
-          ProviderScope(
-            child: ShieldNetApp(hasSeenOnboarding: hasSeenOnboarding),
+    final prefs = results[1] as SharedPreferences?;
+    final initialUser = results[2] as UserModel?;
+    AuthNotifier.preloadedUser = initialUser;
+
+    final hasSeenOnboarding = prefs?.getBool('has_seen_onboarding') ?? false;
+
+    // 5. Rendu graphique instantané et monitoring Sentry optionnel
+    final sentryDsn = dotenv.isInitialized ? (dotenv.env['SENTRY_DSN'] ?? '').trim() : '';
+    if (sentryDsn.isNotEmpty && !sentryDsn.contains('placeholder')) {
+      unawaited(
+        SentryFlutter.init(
+          (options) {
+            options.dsn = sentryDsn;
+            options.tracesSampleRate = 1.0;
+          },
+          appRunner: () => runApp(
+            ProviderScope(
+              child: ShieldNetApp(hasSeenOnboarding: hasSeenOnboarding),
+            ),
           ),
         ),
-      ),
-    );
-  } else {
-    runApp(
-      ProviderScope(
-        child: ShieldNetApp(hasSeenOnboarding: hasSeenOnboarding),
-      ),
-    );
-  }
+      );
+    } else {
+      runApp(
+        ProviderScope(
+          child: ShieldNetApp(hasSeenOnboarding: hasSeenOnboarding),
+        ),
+      );
+    }
 
-  // Initialisation asynchrone différée sans bloquer l'affichage
-  unawaited(_initBackgroundServices());
+    // 6. Initialisation asynchrone différée sans bloquer l'affichage
+    unawaited(_initBackgroundServices());
+  }, (error, stack) {
+    AppLogger.log('[ZonedGuarded] Erreur de zone Dart interceptée: $error\n$stack');
+  });
 }
 
 /// Initialise les services lourds (SQLite, Keystore, WorkManager) en arrière-plan sans bloquer l'affichage
@@ -122,6 +146,21 @@ Future<void> _initBackgroundServices() async {
     }
   } catch (err) {
     AppLogger.log("Sync au démarrage ignorée (backend hors-ligne ou pas de réseau): $err");
+  }
+
+  // 7. Initialisation sécurisée et optionnelle du client Supabase
+  try {
+    final supabaseUrl = dotenv.isInitialized ? (dotenv.env['SUPABASE_URL'] ?? '').trim() : '';
+    final supabaseAnonKey = dotenv.isInitialized ? (dotenv.env['SUPABASE_ANON_KEY'] ?? '').trim() : '';
+    if (supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty && !supabaseUrl.contains('placeholder')) {
+      await Supabase.initialize(
+        url: supabaseUrl,
+        publishableKey: supabaseAnonKey,
+      );
+      AppLogger.log("[Main] Client Supabase initialisé avec succès.");
+    }
+  } catch (e) {
+    AppLogger.log("[Main] AVERTISSEMENT : Supabase ($e).");
   }
 }
 

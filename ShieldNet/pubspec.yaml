@@ -58,7 +58,10 @@ dependencies:
   google_fonts: ^6.2.1
   url_launcher: ^6.3.0
   local_auth: ^2.3.0
+  local_auth_android: ^1.0.56
+  local_auth_darwin: ^1.6.1
   google_sign_in: ^6.2.1
+  supabase_flutter: ^2.18.3
 
 
 dev_dependencies:

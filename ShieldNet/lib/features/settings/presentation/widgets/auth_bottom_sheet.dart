@@ -4,7 +4,10 @@ import '../../../../core/providers/auth_provider.dart';
 import '../../../../core/services/regional_compliance_service.dart';
 import '../../../../core/services/google_sign_in_service.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/error/user_friendly_error.dart';
+import '../../../../core/utils/safe_state.dart';
 import '../../../../core/widgets/google_sign_in_button.dart';
+import '../../../../core/widgets/shield_button.dart';
 import '../../../../core/widgets/biometric_enrollment_sheet.dart';
 import '../../../../core/widgets/forgot_password_sheet.dart';
 import '../pages/admin_console_page.dart';
@@ -38,7 +41,7 @@ class AuthBottomSheet extends ConsumerStatefulWidget {
   ConsumerState<AuthBottomSheet> createState() => _AuthBottomSheetState();
 }
 
-class _AuthBottomSheetState extends ConsumerState<AuthBottomSheet> {
+class _AuthBottomSheetState extends ConsumerState<AuthBottomSheet> with SafeState<AuthBottomSheet> {
   late bool _isLogin;
   bool _obscurePassword = true;
 
@@ -137,9 +140,10 @@ class _AuthBottomSheetState extends ConsumerState<AuthBottomSheet> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() {
+        final friendly = UserFriendlyError.from(e, isEn: isEn);
+        safeSetState(() {
           _loading = false;
-          _errorMessage = e.toString().replaceAll('Exception: ', '');
+          _errorMessage = friendly.toToastString(includeRecovery: false);
         });
       }
     }
@@ -207,9 +211,10 @@ class _AuthBottomSheetState extends ConsumerState<AuthBottomSheet> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() {
+        final friendly = UserFriendlyError.from(e, isEn: isEn);
+        safeSetState(() {
           _loading = false;
-          _errorMessage = e.toString().replaceAll('Exception: ', '');
+          _errorMessage = friendly.toToastString(includeRecovery: false);
         });
       }
     }
@@ -470,46 +475,31 @@ class _AuthBottomSheetState extends ConsumerState<AuthBottomSheet> {
 
             const SizedBox(height: 8),
 
-            // Bouton Principal de Soumission
-            ElevatedButton(
+            // Bouton Principal de Soumission avec protection anti-double tap
+            ShieldButton.primary(
               onPressed: _loading ? null : _submit,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primaryColor,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                elevation: 0,
-              ),
-              child: _loading
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(_isLogin ? Icons.lock_open_rounded : Icons.person_add_rounded, size: 18),
-                        const SizedBox(width: 8),
-                        Text(
-                          _isLogin
-                              ? (isEn ? 'Sign In' : 'Se connecter')
-                              : (isEn ? 'Create Account' : 'Créer un compte'),
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                        ),
-                      ],
-                    ),
+              isLoading: _loading,
+              loadingLabel: _isLogin
+                  ? (isEn ? 'Signing in securely...' : 'Connexion sécurisée...')
+                  : (isEn ? 'Creating account...' : 'Création du compte...'),
+              icon: Icon(_isLogin ? Icons.lock_open_rounded : Icons.person_add_rounded, size: 18),
+              label: _isLogin
+                  ? (isEn ? 'Sign In' : 'Se connecter')
+                  : (isEn ? 'Create Account' : 'Créer un compte'),
+              fullWidth: true,
+              size: ShieldButtonSize.large,
             ),
 
             const SizedBox(height: 12),
             Center(
-              child: TextButton(
-                onPressed: () => setState(() {
+              child: ShieldButton.ghost(
+                onPressed: () => safeSetState(() {
                   _isLogin = !_isLogin;
                   _errorMessage = null;
                 }),
-                child: Text(
-                  _isLogin
-                      ? (isEn ? "Don't have an account? Sign Up" : "Nouveau sur ShieldNet ? Créer un compte")
-                      : (isEn ? 'Already have an account? Sign In' : 'Déjà un compte ? Se connecter'),
-                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                ),
+                label: _isLogin
+                    ? (isEn ? "Don't have an account? Sign Up" : "Nouveau sur ShieldNet ? Créer un compte")
+                    : (isEn ? 'Already have an account? Sign In' : 'Déjà un compte ? Se connecter'),
               ),
             ),
             const SizedBox(height: 14),

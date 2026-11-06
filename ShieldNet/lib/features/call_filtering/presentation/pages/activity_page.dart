@@ -15,6 +15,9 @@ import '../controllers/blacklist_controller.dart';
 import '../../domain/entities/blacklisted_entry.dart';
 import '../../../../core/services/call_log_helper.dart';
 import '../../../../core/providers/app_providers.dart';
+import '../../../../core/widgets/shield_button.dart';
+import '../../../../core/utils/safe_state.dart';
+import '../../../../core/error/user_friendly_error.dart';
 
 class ActivityPage extends ConsumerStatefulWidget {
   const ActivityPage({super.key});
@@ -23,7 +26,7 @@ class ActivityPage extends ConsumerStatefulWidget {
   ConsumerState<ActivityPage> createState() => _ActivityPageState();
 }
 
-class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerProviderStateMixin {
+class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerProviderStateMixin, SafeState<ActivityPage> {
   late TabController _tabController;
   List<call_log.CallLogEntry> _recentCalls = [];
   bool _isLoadingCalls = true;
@@ -150,46 +153,55 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                     ],
                   ),
                   const SizedBox(height: 24),
-                  ElevatedButton(
+                  ShieldButton.destructive(
                     onPressed: isSubmitting
                         ? null
                         : () async {
                             setModalState(() => isSubmitting = true);
-                            final messenger = ScaffoldMessenger.of(context);
-                            final navigator = Navigator.of(ctx);
-                            final result = await ref.read(blacklistProvider.notifier).reportSpam(
-                              rawPhoneNumber: rawNumber,
-                              category: selectedCategory,
-                            );
+                            final messenger = ScaffoldMessenger.maybeOf(context);
+                            try {
+                              final navigator = Navigator.maybeOf(ctx);
+                              final result = await ref.read(blacklistProvider.notifier).reportSpam(
+                                rawPhoneNumber: rawNumber,
+                                category: selectedCategory,
+                              );
 
-                            navigator.pop();
-                            result.fold(
-                              (failure) {
-                                messenger.showSnackBar(
-                                  SnackBar(content: Text(failure.message), backgroundColor: AppTheme.accentRed),
-                                );
-                              },
-                              (_) async {
-                                await CitizenImpactService.incrementReportsCount();
-                                ref.read(blacklistControllerProvider.notifier).loadBlacklist();
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text(l10n?.reportSuccessMessage ?? 'Numéro bloqué et signalé avec succès.'),
-                                    backgroundColor: AppTheme.accentGreen,
-                                  ),
-                                );
-                              },
-                            );
+                              if (navigator != null && navigator.canPop()) {
+                                navigator.pop();
+                              }
+                              result.fold(
+                                (failure) {
+                                  messenger?.showSnackBar(
+                                    SnackBar(content: Text(failure.message), backgroundColor: AppTheme.accentRed),
+                                  );
+                                },
+                                (_) async {
+                                  await CitizenImpactService.incrementReportsCount();
+                                  ref.read(blacklistControllerProvider.notifier).loadBlacklist();
+                                  messenger?.showSnackBar(
+                                    SnackBar(
+                                      content: Text(l10n?.reportSuccessMessage ?? 'Numéro bloqué et signalé avec succès.'),
+                                      backgroundColor: AppTheme.accentGreen,
+                                    ),
+                                  );
+                                },
+                              );
+                            } catch (e) {
+                              final isEn = (l10n?.localeName == 'en');
+                              final friendly = UserFriendlyError.from(e, isEn: isEn);
+                              messenger?.showSnackBar(
+                                SnackBar(content: Text(friendly.toToastString()), backgroundColor: AppTheme.accentRed),
+                              );
+                            } finally {
+                              setModalState(() => isSubmitting = false);
+                            }
                           },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.accentRed,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    child: isSubmitting
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : Text(l10n?.btnBlockThisNumber ?? 'Bloquer ce numéro', style: const TextStyle(fontWeight: FontWeight.bold)),
+                    isLoading: isSubmitting,
+                    loadingLabel: (l10n?.localeName == 'en') ? 'Blocking...' : 'Blocage en cours...',
+                    icon: const Icon(Icons.block_rounded, size: 18),
+                    label: l10n?.btnBlockThisNumber ?? 'Bloquer ce numéro',
+                    fullWidth: true,
+                    size: ShieldButtonSize.large,
                   ),
                 ],
               ),
@@ -265,15 +277,15 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                     ],
                   ),
                   const SizedBox(height: 24),
-                  ElevatedButton(
+                  ShieldButton.destructive(
                     onPressed: isSubmitting
                         ? null
                         : () async {
                             final rawNumber = numberController.text.trim();
                             final digitCount = rawNumber.replaceAll(RegExp(r'\D'), '').length;
-                            final messenger = ScaffoldMessenger.of(context);
+                            final messenger = ScaffoldMessenger.maybeOf(context);
                             if (digitCount < 7) {
-                              messenger.showSnackBar(
+                              messenger?.showSnackBar(
                                 SnackBar(
                                   content: Text(l10n?.reportInvalidPhone ?? 'Veuillez saisir un numéro de téléphone valide.'),
                                   backgroundColor: AppTheme.accentRed,
@@ -283,40 +295,49 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                             }
 
                             setModalState(() => isSubmitting = true);
-                            final navigator = Navigator.of(ctx);
-                            final result = await ref.read(blacklistProvider.notifier).reportSpam(
-                              rawPhoneNumber: rawNumber,
-                              category: selectedCategory,
-                            );
+                            try {
+                              final navigator = Navigator.maybeOf(ctx);
+                              final result = await ref.read(blacklistProvider.notifier).reportSpam(
+                                rawPhoneNumber: rawNumber,
+                                category: selectedCategory,
+                              );
 
-                            navigator.pop();
-                            result.fold(
-                              (failure) {
-                                messenger.showSnackBar(
-                                  SnackBar(content: Text(failure.message), backgroundColor: AppTheme.accentRed),
-                                );
-                              },
-                              (_) async {
-                                await CitizenImpactService.incrementReportsCount();
-                                ref.read(blacklistControllerProvider.notifier).loadBlacklist();
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text(l10n?.reportSuccessMessage ?? 'Numéro bloqué et signalé avec succès.'),
-                                    backgroundColor: AppTheme.accentGreen,
-                                  ),
-                                );
-                              },
-                            );
+                              if (navigator != null && navigator.canPop()) {
+                                navigator.pop();
+                              }
+                              result.fold(
+                                (failure) {
+                                  messenger?.showSnackBar(
+                                    SnackBar(content: Text(failure.message), backgroundColor: AppTheme.accentRed),
+                                  );
+                                },
+                                (_) async {
+                                  await CitizenImpactService.incrementReportsCount();
+                                  ref.read(blacklistControllerProvider.notifier).loadBlacklist();
+                                  messenger?.showSnackBar(
+                                    SnackBar(
+                                      content: Text(l10n?.reportSuccessMessage ?? 'Numéro bloqué et signalé avec succès.'),
+                                      backgroundColor: AppTheme.accentGreen,
+                                    ),
+                                  );
+                                },
+                              );
+                            } catch (e) {
+                              final isEn = (l10n?.localeName == 'en');
+                              final friendly = UserFriendlyError.from(e, isEn: isEn);
+                              messenger?.showSnackBar(
+                                SnackBar(content: Text(friendly.toToastString()), backgroundColor: AppTheme.accentRed),
+                              );
+                            } finally {
+                              setModalState(() => isSubmitting = false);
+                            }
                           },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.accentRed,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    child: isSubmitting
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : Text(l10n?.btnBlockThisNumber ?? 'Bloquer ce numéro', style: const TextStyle(fontWeight: FontWeight.bold)),
+                    isLoading: isSubmitting,
+                    loadingLabel: (l10n?.localeName == 'en') ? 'Blocking...' : 'Blocage en cours...',
+                    icon: const Icon(Icons.block_rounded, size: 18),
+                    label: l10n?.btnBlockThisNumber ?? 'Bloquer ce numéro',
+                    fullWidth: true,
+                    size: ShieldButtonSize.large,
                   ),
                 ],
               ),

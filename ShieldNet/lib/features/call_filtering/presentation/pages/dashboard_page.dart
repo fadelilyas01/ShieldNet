@@ -21,6 +21,9 @@ import '../../../community/presentation/widgets/citizen_impact_card.dart';
 import '../../../../core/widgets/app_logo.dart';
 import '../widgets/telecom_security_tip_card.dart';
 import '../widgets/peace_of_mind_summary_card.dart';
+import '../../../../core/widgets/shield_button.dart';
+import '../../../../core/widgets/shield_icon_button.dart';
+import '../../../../core/utils/safe_state.dart';
 
 class DashboardPage extends ConsumerStatefulWidget {
   const DashboardPage({super.key});
@@ -30,7 +33,7 @@ class DashboardPage extends ConsumerStatefulWidget {
 }
 
 class _DashboardPageState extends ConsumerState<DashboardPage>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, SafeState<DashboardPage> {
   int _interceptedCallsCount = 0;
   final _quickCheckController = TextEditingController();
   String? _detectedClipboardNumber;
@@ -163,11 +166,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
               ],
             ),
             actions: [
-              TextButton(
+              ShieldButton.ghost(
                 onPressed: () => Navigator.pop(ctx),
-                child: Text(l10n?.btnCancel ?? 'Annuler'),
+                label: l10n?.btnCancel ?? (isEn ? 'Cancel' : 'Annuler'),
               ),
-              ElevatedButton(
+              ShieldButton.primary(
                 onPressed: () {
                   final phone = _quickCheckController.text.trim();
                   if (phone.isNotEmpty) {
@@ -175,7 +178,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                     _executeVerification(phone);
                   }
                 },
-                child: Text(l10n?.btnVerify ?? 'Vérifier'),
+                label: l10n?.btnVerify ?? (isEn ? 'Verify' : 'Vérifier'),
               ),
             ],
           );
@@ -358,9 +361,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
       appBar: AppBar(
         title: const ShieldNetLogo.withText(size: 26, fontSize: 18),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.search_rounded),
-            tooltip: l10n?.dialogCheckNumber ?? 'Vérifier un numéro',
+          ShieldIconButton(
+            icon: Icons.search_rounded,
+            tooltip: l10n?.dialogCheckNumber ?? (isEn ? 'Verify a number' : 'Vérifier un numéro'),
             onPressed: () => _showQuickVerificationDialog(context),
           ),
         ],
@@ -535,23 +538,12 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                       ],
                     ),
                     const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        icon: const Icon(Icons.phone_in_talk_rounded, size: 20),
-                        label: Text(
-                          isEn ? 'Check an Unknown Number' : 'Vérifier un numéro suspect',
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primaryColor,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                          elevation: 0,
-                        ),
-                        onPressed: () => _showQuickVerificationDialog(context),
-                      ),
+                    ShieldButton.primary(
+                      icon: const Icon(Icons.phone_in_talk_rounded, size: 20),
+                      label: isEn ? 'Check an Unknown Number' : 'Vérifier un numéro suspect',
+                      fullWidth: true,
+                      size: ShieldButtonSize.large,
+                      onPressed: () => _showQuickVerificationDialog(context),
                     ),
                   ],
                 ),

@@ -133,9 +133,14 @@
               </tr>
               {% empty %}
               <tr>
-                <td colspan="5" class="table-empty-state">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="empty-icon"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-                  <p>Aucun signalement en attente. La file de triage est à jour.</p>
+                <td colspan="5">
+                  <div class="soc-empty-state" style="padding: 32px 16px;">
+                    <div class="soc-empty-icon-wrap">
+                      <i data-lucide="shield-check" style="width:24px;height:24px;color:var(--accent-green);"></i>
+                    </div>
+                    <div class="soc-empty-title">File de modération à jour</div>
+                    <p class="soc-empty-desc">Aucun signalement en attente de modération. Tous les flux entrants ont été vérifiés et arbitrés.</p>
+                  </div>
                 </td>
               </tr>
               {% endfor %}
@@ -176,8 +181,14 @@
               </tr>
               {% empty %}
               <tr>
-                <td colspan="3" class="table-empty-state">
-                  <p>Aucune action d'audit récente enregistrée.</p>
+                <td colspan="3">
+                  <div class="soc-empty-state" style="padding: 32px 16px;">
+                    <div class="soc-empty-icon-wrap">
+                      <i data-lucide="scroll-text" style="width:24px;height:24px;color:var(--text-muted);"></i>
+                    </div>
+                    <div class="soc-empty-title">Aucune action récente</div>
+                    <p class="soc-empty-desc">Le registre d'audit est initialisé et prêt à tracer les prochaines décisions d'arbitrage.</p>
+                  </div>
                 </td>
               </tr>
               {% endfor %}
@@ -292,6 +303,8 @@ function switchSocTab(tabId) {
   document.querySelectorAll('.soc-tab-pane').forEach(pane => {
     pane.classList.toggle('active', pane.id === `tab-${tabId}`);
   });
+
+  if (window.lucide) { lucide.createIcons(); }
 
   // Si on ouvre l'onglet analytics pour la première fois, initialiser ou redimensionner les graphiques
   if (tabId === 'analytics') {

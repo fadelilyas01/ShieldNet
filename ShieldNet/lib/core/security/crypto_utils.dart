@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:crypto/crypto.dart';
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 // Utilitaire cryptographique pour la conformité Loi 25 (Québec) et le respect de la vie privée
@@ -90,9 +90,15 @@ class CryptoUtils {
   static String _doHash(Map<String, String> data) {
     final keyBytes = utf8.encode(data['secretKey']!);
     final inputBytes = utf8.encode(data['normalized']!);
-    final hmac = Hmac(sha256, keyBytes);
+    final hmac = crypto.Hmac(crypto.sha256, keyBytes);
     final digest = hmac.convert(inputBytes);
     return digest.toString();
+  }
+
+  /// Calcule une empreinte cryptographique SHA-256 standard en hexadécimal
+  static String sha256(String input) {
+    final bytes = utf8.encode(input);
+    return crypto.sha256.convert(bytes).toString();
   }
 
   /// Masque un numéro de téléphone pour affichage UI (ex: "+1 819 *** **67")

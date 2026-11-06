@@ -9,6 +9,9 @@ import '../../../../core/services/observability_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../controllers/sms_inspector_controller.dart';
+import '../../../../core/widgets/shield_button.dart';
+import '../../../../core/widgets/shield_icon_button.dart';
+import '../../../../core/utils/safe_state.dart';
 
 class SmsInspectorPage extends ConsumerStatefulWidget {
   final String? initialText;
@@ -19,7 +22,7 @@ class SmsInspectorPage extends ConsumerStatefulWidget {
   ConsumerState<SmsInspectorPage> createState() => _SmsInspectorPageState();
 }
 
-class _SmsInspectorPageState extends ConsumerState<SmsInspectorPage> {
+class _SmsInspectorPageState extends ConsumerState<SmsInspectorPage> with SafeState<SmsInspectorPage> {
   late TextEditingController _textController;
 
   @override
@@ -113,9 +116,9 @@ class _SmsInspectorPageState extends ConsumerState<SmsInspectorPage> {
         ),
         actions: [
           if (_textController.text.isNotEmpty || inspectorState.result != null)
-            IconButton(
-              icon: const Icon(Icons.refresh_rounded),
-              tooltip: l10n?.smsInspectorReset ?? 'Réinitialiser',
+            ShieldIconButton(
+              icon: Icons.refresh_rounded,
+              tooltip: l10n?.smsInspectorReset ?? (isEn ? 'Reset' : 'Réinitialiser'),
               onPressed: _clearAll,
             ),
         ],
@@ -255,20 +258,18 @@ class _SmsInspectorPageState extends ConsumerState<SmsInspectorPage> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      OutlinedButton.icon(
+                      ShieldButton.outlined(
                         icon: const Icon(Icons.content_paste_rounded, size: 16),
-                        label: Text(l10n?.smsInspectorBtnPaste ?? 'Coller le SMS', style: const TextStyle(fontSize: 12)),
+                        label: l10n?.smsInspectorBtnPaste ?? (isEn ? 'Paste SMS' : 'Coller le SMS'),
+                        size: ShieldButtonSize.compact,
                         onPressed: _pasteFromClipboard,
                       ),
-                      ElevatedButton.icon(
-                        icon: inspectorState.isAnalyzing
-                            ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                            : const Icon(Icons.shield_outlined, size: 16),
-                        label: Text(l10n?.smsInspectorBtnInspect ?? 'Inspecter', style: const TextStyle(fontSize: 12)),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.accentCyan,
-                          foregroundColor: Colors.white,
-                        ),
+                      ShieldButton.primary(
+                        icon: const Icon(Icons.shield_outlined, size: 16),
+                        label: l10n?.smsInspectorBtnInspect ?? (isEn ? 'Inspect' : 'Inspecter'),
+                        size: ShieldButtonSize.compact,
+                        isLoading: inspectorState.isAnalyzing,
+                        loadingLabel: isEn ? 'Analyzing...' : 'Analyse...',
                         onPressed: inspectorState.isAnalyzing ? null : _runAnalysis,
                       ),
                     ],
