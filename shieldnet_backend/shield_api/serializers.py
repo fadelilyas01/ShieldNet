@@ -179,8 +179,8 @@ class UserRegisterSerializer(serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True, min_length=6)
     name = serializers.CharField(required=False, allow_blank=True, default='')
-    country = serializers.ChoiceField(choices=CountryChoices.choices, required=False, default=CountryChoices.CANADA)
-    province_or_state = serializers.CharField(max_length=50, required=False, default='QC')
+    country = serializers.ChoiceField(choices=CountryChoices.choices, required=False, allow_null=True, default=CountryChoices.CANADA)
+    province_or_state = serializers.CharField(max_length=50, required=False, allow_null=True, default='QC')
 
     def validate_email(self, value):
         email_clean = validate_secure_email(value)
@@ -200,9 +200,9 @@ class UserRegisterSerializer(serializers.Serializer):
     def create(self, validated_data):
         email = validated_data['email']
         password = validated_data['password']
-        name = validated_data.get('name', '').strip()
-        country = validated_data.get('country', 'CA').upper()
-        province_or_state = validated_data.get('province_or_state', 'QC').upper()
+        name = validated_data.get('name', '').strip() if validated_data.get('name') else ''
+        country = (validated_data.get('country') or 'CA').upper()
+        province_or_state = (validated_data.get('province_or_state') or 'QC').upper()
         first_name = name.split()[0] if name else ''
         last_name = ' '.join(name.split()[1:]) if len(name.split()) > 1 else ''
 
@@ -270,8 +270,8 @@ class GoogleLoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
     name = serializers.CharField(required=False, allow_blank=True, default='')
     id_token = serializers.CharField(required=False, allow_blank=True, default='')
-    country = serializers.ChoiceField(choices=CountryChoices.choices, required=False, default=CountryChoices.CANADA)
-    province_or_state = serializers.CharField(max_length=50, required=False, default='QC')
+    country = serializers.ChoiceField(choices=CountryChoices.choices, required=False, allow_null=True, default=CountryChoices.CANADA)
+    province_or_state = serializers.CharField(max_length=50, required=False, allow_null=True, default='QC')
 
     def validate_email(self, value):
         return validate_secure_email(value)
@@ -280,8 +280,8 @@ class AppleLoginSerializer(serializers.Serializer):
     identity_token = serializers.CharField(required=False, allow_blank=True, default='')
     email = serializers.EmailField(required=False, allow_blank=True, default='')
     name = serializers.CharField(required=False, allow_blank=True, default='')
-    country = serializers.ChoiceField(choices=CountryChoices.choices, required=False, default=CountryChoices.CANADA)
-    province_or_state = serializers.CharField(max_length=50, required=False, default='QC')
+    country = serializers.ChoiceField(choices=CountryChoices.choices, required=False, allow_null=True, default=CountryChoices.CANADA)
+    province_or_state = serializers.CharField(max_length=50, required=False, allow_null=True, default='QC')
 
     def validate_email(self, value):
         if value:

@@ -91,12 +91,17 @@ def verify_google_id_token(id_token):
             default_client_id = '840167295752-blo33h1dmitmo5loks63b7cjrp4ljshj.apps.googleusercontent.com'
 
             # Protection CWE-287 / Confused Deputy :
-            allowed_auds = [a.strip() for a in expected_aud.split(',') if a.strip()] if expected_aud else [default_client_id]
+            # Accepte le client ID Web ou Android (aud ou azp / Authorized Party)
+            allowed_auds = [a.strip() for a in expected_aud.split(',') if a.strip()] if expected_aud else [
+                '840167295752-blo33h1dmitmo5loks63b7cjrp4ljshj.apps.googleusercontent.com',
+                '840167295752-sf7bjb8hofoaqa4323r1g3j9bgdn6bil.apps.googleusercontent.com',
+            ]
             token_aud = str(data.get('aud') or '').strip()
+            token_azp = str(data.get('azp') or '').strip()
 
-            if token_aud not in allowed_auds and not is_testing:
+            if token_aud not in allowed_auds and token_azp not in allowed_auds and not is_testing:
                 logger = logging.getLogger('shieldnet.security')
-                logger.warning(f"Tentative de connexion Google OAuth Confused Deputy: aud={token_aud} non autorisé.")
+                logger.warning(f"Tentative de connexion Google OAuth Confused Deputy: aud={token_aud}, azp={token_azp} non autorisés.")
                 return None
 
             return data

@@ -181,7 +181,16 @@ WSGI_APPLICATION = 'shieldnet_backend.wsgi.application'
 
 # Architecture Haute Disponibilité (HA), Supabase & Clustering PostgreSQL
 db_conn_max_age = int(os.environ.get('DB_CONN_MAX_AGE', '300' if IS_PRODUCTION else '0'))
-database_url = os.environ.get('DATABASE_URL', '').strip().strip('"\'')
+database_url = (
+    os.environ.get('DATABASE_URL') or
+    os.environ.get('DATABASE_PUBLIC_URL') or
+    os.environ.get('DATABASE_PRIVATE_URL') or
+    os.environ.get('POSTGRES_URL') or
+    os.environ.get('SUPABASE_DB_URL') or
+    os.environ.get('SUPABASE_DATABASE_URL') or
+    os.environ.get('POSTGRESQL_URL') or
+    ''
+).strip().strip('"\'')
 
 if database_url and not IS_TESTING:
     import dj_database_url

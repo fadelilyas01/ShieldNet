@@ -65,8 +65,8 @@ class ApiClient {
     final dio = Dio(
       BaseOptions(
         baseUrl: initialBaseUrl,
-        connectTimeout: const Duration(seconds: 4),
-        receiveTimeout: const Duration(seconds: 8),
+        connectTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 15),
         headers: {
           'Content-Type': 'application/json',
           if (apiKey.isNotEmpty) 'X-API-Key': apiKey,
