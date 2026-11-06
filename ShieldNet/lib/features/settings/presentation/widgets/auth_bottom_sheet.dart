@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/auth_provider.dart';
 import '../../../../core/services/regional_compliance_service.dart';
 import '../../../../core/services/google_sign_in_service.dart';
+import '../../../../core/services/apple_sign_in_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/error/user_friendly_error.dart';
 import '../../../../core/utils/safe_state.dart';
 import '../../../../core/widgets/google_sign_in_button.dart';
+import '../../../../core/widgets/apple_sign_in_button.dart';
 import '../../../../core/widgets/shield_button.dart';
 import '../../../../core/widgets/biometric_enrollment_sheet.dart';
 import '../../../../core/widgets/forgot_password_sheet.dart';
@@ -220,6 +222,77 @@ class _AuthBottomSheetState extends ConsumerState<AuthBottomSheet> with SafeStat
     }
   }
 
+  Future<void> _handleAppleSignIn() async {
+    final isEn = Localizations.localeOf(context).languageCode == 'en';
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+
+    setState(() {
+      _loading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final appleService = AppleSignInService();
+      final result = await appleService.signInWithApple();
+
+      if (result.success && result.user != null) {
+        await ref.read(authNotifierProvider.notifier).checkCurrentUser();
+        final user = ref.read(authNotifierProvider);
+        final isAdmin = user != null && user.canModerate;
+
+        if (mounted) {
+          navigator.pop();
+
+          messenger.showSnackBar(
+            SnackBar(
+              content: Row(
+                children: [
+                  const Icon(Icons.check_circle_rounded, color: Colors.white),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      isAdmin
+                          ? (isEn ? 'Welcome to the administration console!' : 'Bienvenue dans la console d\'administration !')
+                          : (isEn ? 'Signed in with Apple!' : 'Connexion Apple réussie !'),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+              backgroundColor: AppTheme.accentGreen,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          );
+
+          if (isAdmin) {
+            navigator.push(
+              MaterialPageRoute(builder: (_) => const AdminConsolePage()),
+            );
+          } else {
+            BiometricEnrollmentSheet.showIfEligible(navigator.context);
+          }
+        }
+      } else {
+        if (mounted) {
+          setState(() {
+            _loading = false;
+            _errorMessage = result.errorMessage;
+          });
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        final friendly = UserFriendlyError.from(e, isEn: isEn);
+        safeSetState(() {
+          _loading = false;
+          _errorMessage = friendly.toToastString(includeRecovery: false);
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -353,10 +426,15 @@ class _AuthBottomSheetState extends ConsumerState<AuthBottomSheet> with SafeStat
             ),
             const SizedBox(height: 18),
 
-            // Bouton Google officiel
+            // Boutons d'authentification SSO officiels
             GoogleSignInButton(
               isLoading: _loading,
               onPressed: _loading ? null : _handleGoogleSignIn,
+            ),
+            const SizedBox(height: 10),
+            AppleSignInButton(
+              isLoading: _loading,
+              onPressed: _loading ? null : _handleAppleSignIn,
             ),
             const SizedBox(height: 18),
 

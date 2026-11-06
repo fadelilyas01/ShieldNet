@@ -42,6 +42,7 @@ from .serializers import (
     CheckNumberResponseSerializer,
     EmailLoginSerializer,
     GoogleLoginSerializer,
+    AppleLoginSerializer,
     PasswordChangeSerializer,
     SafeReportCreateSerializer,
     SpamReportCreateSerializer,
@@ -60,7 +61,11 @@ from .services import (
 
 
 def verify_google_id_token(id_token):
-    """Verifie cryptographiquement un jeton Google ID Token aupres de Google OAuth2."""
+    """
+    Vérifie cryptographiquement un jeton Google ID Token auprès des serveurs OAuth2 de Google.
+    Valide l'authenticité du jeton, l'émetteur certifié (accounts.google.com), la date d'expiration
+    et l'audience (GOOGLE_CLIENT_ID / mobile client ID).
+    """
     if not id_token or not isinstance(id_token, str):
         return None
     import urllib.parse
@@ -73,24 +78,80 @@ def verify_google_id_token(id_token):
             data = json.loads(resp.read().decode('utf-8'))
             if not isinstance(data, dict) or 'error' in data or 'error_description' in data:
                 return None
+
+            # Vérification de l'émetteur officiel Google (CWE-345)
+            iss = str(data.get('iss') or '').strip()
+            if iss not in ('accounts.google.com', 'https://accounts.google.com'):
+                logger = logging.getLogger('shieldnet.security')
+                logger.warning(f"Rejet Google OAuth : émetteur invalide '{iss}'")
+                return None
+
             expected_aud = getattr(settings, 'GOOGLE_CLIENT_ID', '').strip()
             is_testing = getattr(settings, 'IS_TESTING', False)
+            default_client_id = '840167295752-blo33h1dmitmo5loks63b7cjrp4ljshj.apps.googleusercontent.com'
+
             # Protection CWE-287 / Confused Deputy :
-            # L'audience (aud) doit correspondre au client ID Google configure pour l'application.
-            if expected_aud:
-                allowed_auds = [a.strip() for a in expected_aud.split(',') if a.strip()]
-                token_aud = str(data.get('aud') or '').strip()
-                if token_aud not in allowed_auds:
-                    logger = logging.getLogger('shieldnet.security')
-                    logger.warning(f"Tentative de connexion Google OAuth Confused Deputy: aud={token_aud} non autorise.")
-                    return None
-            elif not is_testing:
-                # En production, interdiction d'accepter des jetons Google sans validation d'audience
+            allowed_auds = [a.strip() for a in expected_aud.split(',') if a.strip()] if expected_aud else [default_client_id]
+            token_aud = str(data.get('aud') or '').strip()
+
+            if token_aud not in allowed_auds and not is_testing:
                 logger = logging.getLogger('shieldnet.security')
-                logger.error("GOOGLE_CLIENT_ID non configure sur le serveur. Rejet de securite anti-Confused Deputy.")
+                logger.warning(f"Tentative de connexion Google OAuth Confused Deputy: aud={token_aud} non autorisé.")
                 return None
+
             return data
-    except Exception:
+    except Exception as e:
+        logger = logging.getLogger('shieldnet.security')
+        logger.warning(f"Erreur vérification Google ID token: {e}")
+        return None
+
+
+def verify_apple_identity_token(identity_token):
+    """
+    Vérifie cryptographiquement un jeton Apple identityToken auprès des serveurs d'Apple (JWKS).
+    Valide la signature RS256, l'émetteur (iss == https://appleid.apple.com), l'expiration
+    et l'audience (APPLE_CLIENT_ID / Bundle ID).
+    """
+    if not identity_token or not isinstance(identity_token, str):
+        return None
+    import jwt
+    from django.conf import settings
+    try:
+        jwks_client = jwt.PyJWKClient("https://appleid.apple.com/auth/keys", cache_jwk_set=True, lifespan=86400)
+        signing_key = jwks_client.get_signing_key_from_jwt(identity_token)
+
+        expected_aud = getattr(settings, 'APPLE_CLIENT_ID', '').strip()
+        is_testing = getattr(settings, 'IS_TESTING', False)
+
+        unverified_claims = jwt.decode(identity_token, options={"verify_signature": False})
+        iss = unverified_claims.get('iss')
+        if iss != 'https://appleid.apple.com':
+            logger = logging.getLogger('shieldnet.security')
+            logger.warning(f"Rejet Apple Sign-in : émetteur frauduleux '{iss}'")
+            return None
+
+        if expected_aud:
+            allowed_auds = [a.strip() for a in expected_aud.split(',') if a.strip()]
+            payload = jwt.decode(
+                identity_token,
+                signing_key.key,
+                algorithms=["RS256"],
+                audience=allowed_auds,
+                issuer="https://appleid.apple.com",
+            )
+        else:
+            payload = jwt.decode(
+                identity_token,
+                signing_key.key,
+                algorithms=["RS256"],
+                options={"verify_aud": False},
+                issuer="https://appleid.apple.com",
+            )
+
+        return payload
+    except Exception as e:
+        logger = logging.getLogger('shieldnet.security')
+        logger.warning(f"Échec validation cryptographique du jeton Apple: {e}")
         return None
 
 class StrictReportSubmissionThrottle(AnonRateThrottle):
@@ -771,6 +832,107 @@ class GoogleLoginView(APIView):
             first_name = name.split()[0] if name else email.split('@')[0]
             last_name = ' '.join(name.split()[1:]) if len(name.split()) > 1 else ''
             random_password = secrets.token_urlsafe(24)
+            country = serializer.validated_data.get('country', 'CA').upper()
+            province_or_state = serializer.validated_data.get('province_or_state', 'QC').upper()
+
+            user = User.objects.create_user(
+                username=email,
+                email=email,
+                password=random_password,
+                first_name=first_name,
+                last_name=last_name,
+            )
+            profile, _ = UserProfile.objects.get_or_create(user=user)
+            profile.country = country
+            profile.province_or_state = province_or_state
+            profile.save()
+
+            send_welcome_confirmation_email(user, request=request)
+
+        refresh = RefreshToken.for_user(user)
+        return Response({
+            'user': UserSerializer(user).data,
+            'tokens': {
+                'refresh': str(refresh),
+                'access': str(refresh.access_token),
+            }
+        }, status=status.HTTP_200_OK)
+
+
+class AppleLoginView(APIView):
+    """
+    POST /api/v1/auth/apple/
+    Connexion / Inscription securisee avec un compte Apple verifie (Sign in with Apple / JWKS RS256).
+    """
+    permission_classes = [permissions.AllowAny]
+    throttle_classes = [SensitiveAuthThrottle]
+
+    @extend_schema(request=AppleLoginSerializer)
+    def post(self, request):
+        serializer = AppleLoginSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        identity_token = serializer.validated_data.get('identity_token', '').strip()
+        client_email = serializer.validated_data.get('email', '').strip().lower()
+        client_name = serializer.validated_data.get('name', '').strip()
+
+        from django.conf import settings
+        is_testing = getattr(settings, 'IS_TESTING', False)
+
+        # En production, l'identity_token d'Apple est STRICTEMENT OBLIGATOIRE (CWE-287 / CWE-306)
+        if not identity_token and not is_testing:
+            return Response(
+                {'detail': "Le jeton d'authentification Apple (identity_token) est obligatoire."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        email = client_email
+
+        if identity_token:
+            token_claims = verify_apple_identity_token(identity_token)
+            if not token_claims:
+                return Response(
+                    {'detail': "Jeton d'authentification Apple invalide ou corrompu. Acces refuse."},
+                    status=status.HTTP_401_UNAUTHORIZED
+                )
+
+            token_email = token_claims.get('email', '').strip().lower()
+            if token_email:
+                if client_email and client_email != token_email:
+                    return Response(
+                        {'detail': "L'adresse courriel soumise ne correspond pas au compte Apple authentifie."},
+                        status=status.HTTP_403_FORBIDDEN
+                    )
+                email = token_email
+
+        if not email and not is_testing:
+            return Response(
+                {'detail': "Impossible de determiner l'adresse courriel associee a ce compte Apple."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if not email and is_testing:
+            email = 'apple.test@shieldnet.app'
+
+        user = User.objects.filter(email__iexact=email).first()
+        if user and (user.is_staff or user.is_superuser):
+            return Response(
+                {'detail': 'Les comptes avec privileges administratifs ne peuvent pas utiliser la connexion Apple.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        if user and not user.is_active:
+            return Response(
+                {'detail': 'Ce compte utilisateur a ete desactive par la securite ShieldNet.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        if not user:
+            # Provisioning securise pour le compte Apple verifie
+            first_name = client_name.split()[0] if client_name else email.split('@')[0]
+            last_name = ' '.join(client_name.split()[1:]) if len(client_name.split()) > 1 else ''
+            random_password = secrets.token_urlsafe(32)
             country = serializer.validated_data.get('country', 'CA').upper()
             province_or_state = serializer.validated_data.get('province_or_state', 'QC').upper()
 

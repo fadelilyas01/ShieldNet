@@ -276,6 +276,18 @@ class GoogleLoginSerializer(serializers.Serializer):
     def validate_email(self, value):
         return validate_secure_email(value)
 
+class AppleLoginSerializer(serializers.Serializer):
+    identity_token = serializers.CharField(required=False, allow_blank=True, default='')
+    email = serializers.EmailField(required=False, allow_blank=True, default='')
+    name = serializers.CharField(required=False, allow_blank=True, default='')
+    country = serializers.ChoiceField(choices=CountryChoices.choices, required=False, default=CountryChoices.CANADA)
+    province_or_state = serializers.CharField(max_length=50, required=False, default='QC')
+
+    def validate_email(self, value):
+        if value:
+            return validate_secure_email(value)
+        return value
+
 class UpdateUserRegionSerializer(serializers.Serializer):
     country = serializers.ChoiceField(choices=CountryChoices.choices, required=False)
     province_or_state = serializers.CharField(max_length=50, required=False)
