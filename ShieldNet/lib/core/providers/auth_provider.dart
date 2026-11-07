@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/auth_service.dart';
+import '../services/sentry_service.dart';
 
 import '../network/api_client.dart';
 
@@ -15,7 +16,16 @@ class AuthNotifier extends StateNotifier<UserModel?> {
     ApiClient.onUnauthorized = () {
       logout();
     };
+    if (preloadedUser != null) {
+      SentryService.setUser(preloadedUser);
+    }
     checkCurrentUser();
+  }
+
+  @override
+  set state(UserModel? value) {
+    super.state = value;
+    SentryService.setUser(value);
   }
 
   Future<void> checkCurrentUser() async {

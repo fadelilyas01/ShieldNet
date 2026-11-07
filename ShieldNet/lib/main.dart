@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:ui';
 import 'package:shieldnet/core/utils/logger.dart';
-import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -23,6 +22,7 @@ import 'features/onboarding/presentation/pages/onboarding_page.dart';
 import 'core/services/background_sync_service.dart';
 import 'core/services/session_timeout_service.dart';
 import 'core/services/auth_service.dart';
+import 'core/services/sentry_service.dart';
 
 import 'core/widgets/auth_gate.dart';
 import 'core/widgets/error_boundary.dart';
@@ -35,17 +35,22 @@ void main() async {
     WidgetsFlutterBinding.ensureInitialized();
 
     // 1. Remplacement des écrans rouges par un composant de repli gracieux (Anti-Crash UI)
-    ErrorWidget.builder = (FlutterErrorDetails details) => ShieldNetErrorBoundary(details: details);
+    ErrorWidget.builder = (FlutterErrorDetails details) {
+      SentryService.captureException(details.exception, stackTrace: details.stack, tag: 'error_widget');
+      return ShieldNetErrorBoundary(details: details);
+    };
 
     // 2. Capture globale des erreurs de layout et framework Flutter sans interruption
     FlutterError.onError = (FlutterErrorDetails details) {
       FlutterError.presentError(details);
-      AppLogger.log('[FlutterError] Interception framework: ${details.exceptionAsString()}');
+      AppLogger.error('[FlutterError] Interception framework: ${details.exceptionAsString()}', details.exception, details.stack);
+      SentryService.captureException(details.exception, stackTrace: details.stack, tag: 'flutter_framework');
     };
 
     // 3. Bouclier ultime contre les crashs asynchrones du root isolate (CWE-636 Fail-Secure)
     PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
-      AppLogger.log('[PlatformDispatcher] Erreur asynchrone interceptée (Zero-Crash): $error\n$stack');
+      AppLogger.error('[PlatformDispatcher] Erreur asynchrone interceptée (Zero-Crash)', error, stack);
+      SentryService.captureException(error, stackTrace: stack, tag: 'platform_dispatcher');
       return true; // Retourne true pour marquer l'erreur comme traitée et empêcher la fermeture brutale du processus
     };
 
@@ -70,34 +75,20 @@ void main() async {
 
     final hasSeenOnboarding = prefs?.getBool('has_seen_onboarding') ?? false;
 
-    // 5. Rendu graphique instantané et monitoring Sentry optionnel
-    final sentryDsn = dotenv.isInitialized ? (dotenv.env['SENTRY_DSN'] ?? '').trim() : '';
-    if (sentryDsn.isNotEmpty && !sentryDsn.contains('placeholder')) {
-      unawaited(
-        SentryFlutter.init(
-          (options) {
-            options.dsn = sentryDsn;
-            options.tracesSampleRate = 1.0;
-          },
-          appRunner: () => runApp(
-            ProviderScope(
-              child: ShieldNetApp(hasSeenOnboarding: hasSeenOnboarding),
-            ),
-          ),
-        ),
-      );
-    } else {
-      runApp(
+    // 5. Initialisation sécurisée de Sentry et démarrage de l'application
+    await SentryService.initialize(
+      appRunner: () => runApp(
         ProviderScope(
           child: ShieldNetApp(hasSeenOnboarding: hasSeenOnboarding),
         ),
-      );
-    }
+      ),
+    );
 
     // 6. Initialisation asynchrone différée sans bloquer l'affichage
     unawaited(_initBackgroundServices());
   }, (error, stack) {
-    AppLogger.log('[ZonedGuarded] Erreur de zone Dart interceptée: $error\n$stack');
+    AppLogger.error('[ZonedGuarded] Erreur de zone Dart interceptée', error, stack);
+    SentryService.captureException(error, stackTrace: stack, tag: 'zoned_guarded');
   });
 }
 

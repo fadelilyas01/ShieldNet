@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/security/crypto_utils.dart';
 import '../../../../core/utils/logger.dart';
 
 /// Modalité d'exportation et de génération en 1-Clic de plainte officielle
