@@ -1,5 +1,7 @@
-{% load i18n static %}<!DOCTYPE html>
+{% load i18n static %}
+<!DOCTYPE html>
 <html lang="fr" dir="ltr" data-theme="dark">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -11,7 +13,9 @@
   <!-- Google Fonts : Inter & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet">
 
   <!-- Lucide Icons -->
   <script src="{% static 'shield_api/lucide.min.js' %}"></script>
@@ -22,6 +26,175 @@
 
   <!-- Stylesheet officielle ShieldNet Telecom -->
   <link rel="stylesheet" href="{% static 'shield_api/admin_premium.css' %}?v={% now 'U' %}">
+
+  <style>
+    /* Styling ergonomique haute précision pour l'espace déconnexion & statut utilisateur */
+    .sidebar-user {
+      display: flex !important;
+      align-items: center !important;
+      gap: 12px !important;
+      padding: 14px 16px !important;
+      background: rgba(255, 255, 255, 0.02) !important;
+      border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+      margin-top: auto !important;
+      transition: background-color 0.15s ease;
+    }
+
+    html.light-mode .sidebar-user,
+    [data-theme="light"] .sidebar-user {
+      background: #f8fafc !important;
+      border-top: 1px solid #e2e8f0 !important;
+    }
+
+    .user-avatar-wrap {
+      position: relative;
+      display: inline-flex;
+      flex-shrink: 0;
+    }
+
+    .user-avatar {
+      width: 38px !important;
+      height: 38px !important;
+      border-radius: 10px !important;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8) !important;
+      color: #ffffff !important;
+      font-weight: 700 !important;
+      font-size: 14px !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25) !important;
+    }
+
+    .user-status-dot {
+      position: absolute;
+      bottom: -2px;
+      right: -2px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #10b981;
+      border: 2px solid #070b14;
+    }
+
+    html.light-mode .user-status-dot,
+    [data-theme="light"] .user-status-dot {
+      border-color: #ffffff;
+    }
+
+    .user-meta {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .user-name {
+      font-size: 13.5px !important;
+      font-weight: 600 !important;
+      color: #f8fafc !important;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    html.light-mode .user-name,
+    [data-theme="light"] .user-name {
+      color: #0f172a !important;
+    }
+
+    .user-role {
+      font-size: 11px !important;
+      font-weight: 500 !important;
+      color: #94a3b8 !important;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    html.light-mode .user-role,
+    [data-theme="light"] .user-role {
+      color: #64748b !important;
+    }
+
+    .logout-form {
+      margin: 0 !important;
+      padding: 0 !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      flex-shrink: 0;
+    }
+
+    .logout-btn {
+      width: 36px !important;
+      height: 36px !important;
+      border-radius: 9px !important;
+      background: rgba(239, 68, 68, 0.1) !important;
+      border: 1px solid rgba(239, 68, 68, 0.22) !important;
+      color: #f87171 !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      cursor: pointer !important;
+      transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    }
+
+    .logout-btn:hover {
+      background: rgba(239, 68, 68, 0.22) !important;
+      border-color: #ef4444 !important;
+      color: #ef4444 !important;
+      transform: translateY(-1px) !important;
+      box-shadow: 0 4px 10px rgba(239, 68, 68, 0.25) !important;
+    }
+
+    .logout-btn:active {
+      transform: translateY(0) !important;
+    }
+
+    html.light-mode .logout-btn,
+    [data-theme="light"] .logout-btn {
+      background: rgba(239, 68, 68, 0.08) !important;
+      border-color: rgba(239, 68, 68, 0.25) !important;
+      color: #dc2626 !important;
+    }
+
+    html.light-mode .logout-btn:hover,
+    [data-theme="light"] .logout-btn:hover {
+      background: rgba(239, 68, 68, 0.15) !important;
+      color: #b91c1c !important;
+    }
+
+    .topbar-logout-form {
+      display: inline-flex !important;
+      margin: 0 !important;
+    }
+
+    .soc-logout-topbar-btn {
+      background: rgba(239, 68, 68, 0.08) !important;
+      border: 1px solid rgba(239, 68, 68, 0.22) !important;
+      color: #f87171 !important;
+    }
+
+    .soc-logout-topbar-btn:hover {
+      background: rgba(239, 68, 68, 0.2) !important;
+      border-color: #ef4444 !important;
+      color: #ffffff !important;
+    }
+
+    html.light-mode .soc-logout-topbar-btn,
+    [data-theme="light"] .soc-logout-topbar-btn {
+      background: rgba(239, 68, 68, 0.06) !important;
+      border-color: rgba(239, 68, 68, 0.2) !important;
+      color: #dc2626 !important;
+    }
+
+    html.light-mode .soc-logout-topbar-btn:hover,
+    [data-theme="light"] .soc-logout-topbar-btn:hover {
+      background: rgba(239, 68, 68, 0.12) !important;
+      color: #991b1b !important;
+    }
+  </style>
   {% block extrahead %}{% endblock %}
 
   <!-- Chart.js pour les graphiques de signalements -->
@@ -59,7 +232,7 @@
       applyAdminTheme(targetTheme);
     }
 
-    (function() {
+    (function () {
       const savedTheme = localStorage.getItem('shieldnet_admin_theme') || localStorage.getItem('theme') || 'dark';
       if (savedTheme === 'light') {
         document.documentElement.classList.add('light-mode');
@@ -102,12 +275,12 @@
         transition: all 0.25s ease;
         pointer-events: auto;
       `;
-      
+
       const iconSvg = type === 'error'
         ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>'
         : type === 'warning'
-        ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>'
-        : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>';
+          ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>'
+          : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>';
       toast.innerHTML = `<span style="display:inline-flex;align-items:center;">${iconSvg}</span> <span>${message}</span>`;
       toastContainer.appendChild(toast);
 
@@ -140,7 +313,7 @@
 
 <body class="{% if is_popup %}popup {% endif %}{% block bodyclass %}{% endblock %}">
   <script>
-    (function() {
+    (function () {
       const savedTheme = localStorage.getItem('shieldnet_admin_theme') || localStorage.getItem('theme') || 'dark';
       if (savedTheme === 'light') {
         document.body.classList.add('light-mode');
@@ -160,7 +333,8 @@
       <div class="sidebar-brand">
         <a href="{% url 'admin:index' %}" class="brand-link">
           <div class="brand-icon">
-            <img src="{% static 'shield_api/img/shieldnet_logo.svg' %}" alt="ShieldNet" width="28" height="28" onerror="this.onerror=null; this.src='{% static 'shield_api/img/favicon.png' %}';">
+            <img src="{% static 'shield_api/img/shieldnet_logo.svg' %}" alt="ShieldNet" width="28" height="28"
+              onerror="this.onerror=null; this.src='{% static 'shield_api/img/favicon.png' %}';">
           </div>
           <div class="brand-info">
             <div class="brand-name">
@@ -169,8 +343,10 @@
             <div class="brand-sub">Sécurité Télécom • Anti-Spam</div>
           </div>
         </a>
-        <button type="button" class="sidebar-close-btn" onclick="toggleMobileSidebar()" aria-label="Fermer le menu" title="Fermer">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <button type="button" class="sidebar-close-btn" onclick="toggleMobileSidebar()" aria-label="Fermer le menu"
+          title="Fermer">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+            stroke-linecap="round" stroke-linejoin="round">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
@@ -184,34 +360,41 @@
           <i data-lucide="layout-dashboard" style="width:18px;height:18px;"></i>
           <span>Tableau de Bord</span>
         </a>
-        <a href="{% url 'admin-triage-dashboard' %}" class="nav-item {% if '/operations/triage/' in request.path %}active{% endif %}">
+        <a href="{% url 'admin-triage-dashboard' %}"
+          class="nav-item {% if '/operations/triage/' in request.path %}active{% endif %}">
           <i data-lucide="filter" style="width:18px;height:18px;"></i>
           <span>File de Modération</span>
         </a>
-        <a href="{% url 'admin-sandbox-dashboard' %}" class="nav-item {% if '/operations/sandbox/' in request.path %}active{% endif %}">
+        <a href="{% url 'admin-sandbox-dashboard' %}"
+          class="nav-item {% if '/operations/sandbox/' in request.path %}active{% endif %}">
           <i data-lucide="search-check" style="width:18px;height:18px;"></i>
           <span>Vérifier un Numéro</span>
         </a>
 
         <div class="nav-section-label">Registres & Listes Noires</div>
-        <a href="{% url 'admin:shield_api_blacklistednumber_changelist' %}" class="nav-item {% if 'blacklistednumber' in request.path %}active{% endif %}">
+        <a href="{% url 'admin:shield_api_blacklistednumber_changelist' %}"
+          class="nav-item {% if 'blacklistednumber' in request.path %}active{% endif %}">
           <i data-lucide="shield-alert" style="width:18px;height:18px;"></i>
           <span>Liste Noire Télécom</span>
         </a>
-        <a href="{% url 'admin:shield_api_spamreport_changelist' %}" class="nav-item {% if 'spamreport' in request.path %}active{% endif %}">
+        <a href="{% url 'admin:shield_api_spamreport_changelist' %}"
+          class="nav-item {% if 'spamreport' in request.path %}active{% endif %}">
           <i data-lucide="phone-missed" style="width:18px;height:18px;"></i>
           <span>Signalements Spams</span>
         </a>
-        <a href="{% url 'admin:shield_api_safereport_changelist' %}" class="nav-item {% if 'safereport' in request.path %}active{% endif %}">
+        <a href="{% url 'admin:shield_api_safereport_changelist' %}"
+          class="nav-item {% if 'safereport' in request.path %}active{% endif %}">
           <i data-lucide="shield-check" style="width:18px;height:18px;"></i>
           <span>Avis Citoyens & Confiance</span>
         </a>
-        <a href="{% url 'admin:shield_api_auditlog_changelist' %}" class="nav-item {% if 'auditlog' in request.path %}active{% endif %}">
+        <a href="{% url 'admin:shield_api_auditlog_changelist' %}"
+          class="nav-item {% if 'auditlog' in request.path %}active{% endif %}">
           <i data-lucide="scroll-text" style="width:18px;height:18px;"></i>
           <span>Registres d'Audit</span>
         </a>
         {% if user.is_superuser %}
-        <a href="{% url 'admin:auth_user_changelist' %}" class="nav-item {% if 'auth/user' in request.path %}active{% endif %}">
+        <a href="{% url 'admin:auth_user_changelist' %}"
+          class="nav-item {% if 'auth/user' in request.path %}active{% endif %}">
           <i data-lucide="users" style="width:18px;height:18px;"></i>
           <span>Comptes Opérateurs</span>
         </a>
@@ -233,15 +416,24 @@
       </nav>
 
       <div class="sidebar-user">
-        <div class="user-avatar">{{ user.username|first|upper }}</div>
+        <div class="user-avatar-wrap">
+          <div class="user-avatar">{{ user.username|first|upper }}</div>
+          <span class="user-status-dot" title="Opérateur connecté"></span>
+        </div>
         <div class="user-meta">
           <div class="user-name">{{ user.get_full_name|default:user.username }}</div>
-          <div class="user-role">{% if user.is_superuser %}Super-Administrateur{% else %}Modérateur Télécom{% endif %}</div>
+          <div class="user-role">{% if user.is_superuser %}Super-Administrateur{% else %}Modérateur Télécom{% endif %}
+          </div>
         </div>
         <form action="{% url 'admin:logout' %}" method="post" class="logout-form">
           {% csrf_token %}
-          <button type="submit" class="logout-btn" title="Se déconnecter">
-            <i data-lucide="log-out" style="width:16px;height:16px;"></i>
+          <button type="submit" class="logout-btn" title="Fermer la session (Déconnexion)" aria-label="Se déconnecter">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <polyline points="16 17 21 12 16 7"></polyline>
+              <line x1="21" y1="12" x2="9" y2="12"></line>
+            </svg>
           </button>
         </form>
       </div>
@@ -257,8 +449,10 @@
       <!-- BARRE SUPÉRIEURE (TOPBAR) -->
       <header class="soc-topbar">
         <div class="topbar-left">
-          <button type="button" class="soc-mobile-menu-btn" onclick="toggleMobileSidebar()" aria-label="Ouvrir le menu de navigation" title="Menu">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <button type="button" class="soc-mobile-menu-btn" onclick="toggleMobileSidebar()"
+            aria-label="Ouvrir le menu de navigation" title="Menu">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
               <line x1="3" y1="12" x2="21" y2="12"></line>
               <line x1="3" y1="6" x2="21" y2="6"></line>
               <line x1="3" y1="18" x2="21" y2="18"></line>
@@ -281,9 +475,11 @@
           </div>
 
           <!-- Bouton de changement de thème ultra-stylisé avec icône Sun/Moon animée -->
-          <button id="soc-theme-btn" class="topbar-action-btn soc-theme-btn" onclick="toggleAdminTheme()" title="Basculer entre le mode sombre et le mode clair" aria-label="Changer le thème">
+          <button id="soc-theme-btn" class="topbar-action-btn soc-theme-btn" onclick="toggleAdminTheme()"
+            title="Basculer entre le mode sombre et le mode clair" aria-label="Changer le thème">
             <span class="theme-icon-disc">
-              <svg class="theme-icon-svg theme-icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <svg class="theme-icon-svg theme-icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="4"></circle>
                 <path d="M12 2v2"></path>
                 <path d="M12 20v2"></path>
@@ -294,16 +490,19 @@
                 <path d="m6.34 17.66-1.41 1.41"></path>
                 <path d="m19.07 4.93-1.41 1.41"></path>
               </svg>
-              <svg class="theme-icon-svg theme-icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <svg class="theme-icon-svg theme-icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
               </svg>
             </span>
             <span class="theme-btn-text" id="soc-theme-text">Mode Clair</span>
           </button>
 
-          <a href="{% url 'admin:index' %}" class="topbar-action-btn refresh-btn" title="Rafraîchir les flux en temps réel">
+          <a href="{% url 'admin:index' %}" class="topbar-action-btn refresh-btn"
+            title="Rafraîchir les flux en temps réel">
             <span class="action-btn-icon">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round">
                 <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path>
                 <path d="M21 3v5h-5"></path>
                 <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path>
@@ -312,6 +511,22 @@
             </span>
             <span>Actualiser</span>
           </a>
+
+          <form action="{% url 'admin:logout' %}" method="post" class="topbar-logout-form">
+            {% csrf_token %}
+            <button type="submit" class="topbar-action-btn soc-logout-topbar-btn"
+              title="Fermer la session administrative" aria-label="Déconnexion">
+              <span class="action-btn-icon">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                  <polyline points="16 17 21 12 16 7"></polyline>
+                  <line x1="21" y1="12" x2="9" y2="12"></line>
+                </svg>
+              </span>
+              <span>Déconnexion</span>
+            </button>
+          </form>
         </div>
       </header>
       {% endif %}
@@ -319,39 +534,39 @@
       <!-- CONTENEUR DU CORPS DE LA PAGE -->
       <main class="soc-body-container" id="content">
         {% block messages %}
-          {% if messages %}
-            <div class="soc-messages-list">
-              {% for message in messages %}
-                <div class="soc-alert soc-alert-{{ message.tags }}">
-                  <span class="alert-icon" style="display:inline-flex;align-items:center;">
-                    {% if message.tags == 'error' %}
-                      <i data-lucide="alert-circle" style="width:16px;height:16px;"></i>
-                    {% elif message.tags == 'warning' %}
-                      <i data-lucide="alert-triangle" style="width:16px;height:16px;"></i>
-                    {% elif message.tags == 'info' %}
-                      <i data-lucide="info" style="width:16px;height:16px;"></i>
-                    {% else %}
-                      <i data-lucide="check-circle-2" style="width:16px;height:16px;"></i>
-                    {% endif %}
-                  </span>
-                  <span class="alert-text">{{ message|capfirst }}</span>
-                </div>
-              {% endfor %}
-            </div>
-          {% endif %}
+        {% if messages %}
+        <div class="soc-messages-list">
+          {% for message in messages %}
+          <div class="soc-alert soc-alert-{{ message.tags }}">
+            <span class="alert-icon" style="display:inline-flex;align-items:center;">
+              {% if message.tags == 'error' %}
+              <i data-lucide="alert-circle" style="width:16px;height:16px;"></i>
+              {% elif message.tags == 'warning' %}
+              <i data-lucide="alert-triangle" style="width:16px;height:16px;"></i>
+              {% elif message.tags == 'info' %}
+              <i data-lucide="info" style="width:16px;height:16px;"></i>
+              {% else %}
+              <i data-lucide="check-circle-2" style="width:16px;height:16px;"></i>
+              {% endif %}
+            </span>
+            <span class="alert-text">{{ message|capfirst }}</span>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
         {% endblock messages %}
 
         {% block pretitle %}{% endblock %}
         {% block content_title %}
-          {% if title and not hide_title %}
-            <div class="soc-page-header">
-              <h1 class="soc-page-heading">{{ title }}</h1>
-            </div>
-          {% endif %}
+        {% if title and not hide_title %}
+        <div class="soc-page-header">
+          <h1 class="soc-page-heading">{{ title }}</h1>
+        </div>
+        {% endif %}
         {% endblock %}
 
         {% block content %}
-          {{ content }}
+        {{ content }}
         {% endblock %}
 
         {% block sidebar %}{% endblock %}
@@ -406,4 +621,5 @@
     }
   </script>
 </body>
+
 </html>
