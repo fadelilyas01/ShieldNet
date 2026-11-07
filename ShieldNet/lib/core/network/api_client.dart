@@ -94,12 +94,15 @@ class ApiClient {
                 return true;
               }
             }
-            // Vérification de l'empreinte SHA-256 configurée dans les variables d'environnement
+            // Vérification de l'empreinte SHA-256 configurée dans les variables d'environnement (support multi-empreintes pour rotation sans coupure)
             final pinnedSha256 = dotenv.env['SSL_PINNED_SHA256'];
             if (pinnedSha256 != null && pinnedSha256.isNotEmpty) {
-              final certSha256 = crypto.sha256.convert(cert.der).toString();
-              final cleanPinned = pinnedSha256.replaceAll(':', '').toLowerCase();
-              final isMatch = certSha256.toLowerCase() == cleanPinned;
+              final certSha256 = crypto.sha256.convert(cert.der).toString().toLowerCase();
+              final pinnedList = pinnedSha256
+                  .split(',')
+                  .map((e) => e.replaceAll(':', '').replaceAll(' ', '').trim().toLowerCase())
+                  .where((e) => e.isNotEmpty);
+              final isMatch = pinnedList.contains(certSha256);
               if (!isMatch) {
                 AppLogger.log('[Security] ÉCHEC DU CERTIFICATE PINNING pour $host ! Hash reçu: $certSha256');
               }

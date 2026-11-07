@@ -2,7 +2,12 @@ import json
 from django.test import TestCase, RequestFactory
 from django.http import HttpResponse, JsonResponse
 from django.core.cache import cache
-from shield_api.middleware import CorrelationIdMiddleware, IdempotencyMiddleware, get_current_correlation_id
+from shield_api.middleware import (
+    CorrelationIdMiddleware,
+    IdempotencyMiddleware,
+    EmbeddedWAFMiddleware,
+    get_current_correlation_id
+)
 
 
 class EnterpriseMiddlewareTests(TestCase):
@@ -72,3 +77,94 @@ class EnterpriseMiddlewareTests(TestCase):
         response = middleware(request)
         self.assertEqual(response.status_code, 200)
         self.assertIsNone(response.get('Idempotent-Replay'))
+
+    def test_waf_blocks_malicious_user_agent(self):
+        middleware = EmbeddedWAFMiddleware(lambda req: HttpResponse(b"OK"))
+        request = self.factory.get('/api/v1/health/', HTTP_USER_AGENT='sqlmap/1.5.2#stable (http://sqlmap.org)')
+        request._test_waf = True
+        
+        response = middleware(request)
+        self.assertIsNotNone(response)
+        self.assertEqual(response.status_code, 403)
+        data = json.loads(response.content.decode('utf-8'))
+        self.assertEqual(data.get('code'), 'WAF_AGENT_BLOCKED')
+
+    def test_waf_traps_probe_paths(self):
+        middleware = EmbeddedWAFMiddleware(lambda req: HttpResponse(b"OK"))
+        request = self.factory.get('/.env')
+        request._test_waf = True
+        
+        response = middleware(request)
+        self.assertIsNotNone(response)
+        self.assertEqual(response.status_code, 404)
+        data = json.loads(response.content.decode('utf-8'))
+        self.assertEqual(data.get('code'), 'RESOURCE_NOT_FOUND')
+
+    def test_waf_detects_query_injection(self):
+        middleware = EmbeddedWAFMiddleware(lambda req: HttpResponse(b"OK"))
+        request = self.factory.get('/api/v1/search/', {'filter': '../../etc/passwd'})
+        request._test_waf = True
+        
+        response = middleware(request)
+        self.assertIsNotNone(response)
+        self.assertEqual(response.status_code, 403)
+        data = json.loads(response.content.decode('utf-8'))
+        self.assertEqual(data.get('code'), 'WAF_INJECTION_DETECTED')
+
+    def test_waf_jails_repeat_offender(self):
+        middleware = EmbeddedWAFMiddleware(lambda req: HttpResponse(b"OK"))
+        ip = '203.0.113.195'
+
+        # Trigger immediate jail via sensitive probe
+        req_probe = self.factory.get('/.git/config', REMOTE_ADDR=ip)
+        req_probe._test_waf = True
+        resp_probe = middleware(req_probe)
+        self.assertEqual(resp_probe.status_code, 404)
+
+        # Subsequent legitimate request from the same IP is now jailed
+        req_legit = self.factory.get('/api/v1/health/', REMOTE_ADDR=ip)
+        req_legit._test_waf = True
+        resp_jailed = middleware(req_legit)
+        self.assertEqual(resp_jailed.status_code, 403)
+        data = json.loads(resp_jailed.content.decode('utf-8'))
+        self.assertEqual(data.get('code'), 'WAF_IP_BLOCKED')
+
+    def test_waf_allows_legitimate_traffic(self):
+        middleware = EmbeddedWAFMiddleware(lambda req: HttpResponse(b"OK"))
+        request = self.factory.get(
+            '/api/v1/health/',
+            HTTP_USER_AGENT='ShieldNet-Mobile/1.0.0 (Android; Dart 3.10)'
+        )
+        request._test_waf = True
+        
+        response = middleware(request)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b"OK")
+
+
+class Custom404ViewTests(TestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+
+    def test_custom_404_web_request_renders_html(self):
+        from shield_api.public_views import custom_404_view
+        request = self.factory.get('/non-existent-page/', HTTP_ACCEPT='text/html,application/xhtml+xml')
+        
+        response = custom_404_view(request)
+        self.assertEqual(response.status_code, 404)
+        self.assertIn('text/html', response.get('Content-Type'))
+        content = response.content.decode('utf-8')
+        self.assertIn('Page introuvable', content)
+        self.assertIn('/non-existent-page/', content)
+        self.assertIn('Retour à l\'accueil', content)
+
+    def test_custom_404_api_request_renders_json(self):
+        from shield_api.public_views import custom_404_view
+        request = self.factory.get('/api/v1/invalid-route/', HTTP_ACCEPT='application/json')
+        
+        response = custom_404_view(request)
+        self.assertEqual(response.status_code, 404)
+        self.assertIn('application/json', response.get('Content-Type'))
+        data = json.loads(response.content.decode('utf-8'))
+        self.assertEqual(data.get('code'), 'RESOURCE_NOT_FOUND')
+        self.assertEqual(data.get('path'), '/api/v1/invalid-route/')

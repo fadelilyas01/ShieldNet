@@ -68,7 +68,7 @@ flowchart TD
 
 ### Avantages de ce découpage
 - **Indépendance des règles métier** : Le calcul du score de risque, l'analyse heuristique des SMS et les logiques de décision ne dépendent d'aucun framework graphique.
-- **Facilité des tests** : Les interfaces permettent d'injecter facilement des mocks lors des tests automatisés (67 tests côté Flutter et 78 tests côté Django, soit 145 tests au total).
+- **Facilité des tests** : Les interfaces permettent d'injecter facilement des mocks lors des tests automatisés (201 tests côté Flutter et 141 tests côté Django, soit 342 tests validés au total).
 
 ---
 
@@ -458,3 +458,70 @@ flowchart TD
 ```
 
 Grâce à ce découpage, l'utilisateur a la main immédiatement, les gestes tactiles répondent sans aucune latence et les opérations lourdes d'I/O s'exécutent en arrière-plan en toute transparence.
+
+---
+
+### 5.7. Architecture de supervision et télémétrie Sentry (Fail-Secure & Zero-PII)
+La surveillance de la disponibilité et la capture des anomalies en production reposent sur une architecture respectant strictement la Loi 25 du Québec :
+
+```mermaid
+flowchart TD
+    subgraph Mobile_App ["Application Mobile (Flutter)"]
+        FlutterErrors["FlutterError.onError"]
+        PlatformErrors["PlatformDispatcher.onError"]
+        RenderErrors["ErrorWidget.builder"]
+        AppLogger["AppLogger.error()"]
+        
+        subgraph SentryScrubber ["Moteur d'assainissement préventif (SentryService)"]
+            MaskPhone["Masquage des numéros (+1 514 *** **99)"]
+            RedactTokens["Redaction Bearer & JWT [REDACTED]"]
+            StripPII["sendDefaultPii = false (Zéro IP / Hardware ID)"]
+        end
+        
+        SentryFlutter["SentryFlutter.captureException / captureMessage"]
+    end
+
+    subgraph Sentry_Cloud ["Serveur Sentry Sécurisé"]
+        AlertSOC["Tableau de bord des incidents et alertes SOC"]
+    end
+
+    FlutterErrors --> MaskPhone
+    PlatformErrors --> RedactTokens
+    RenderErrors --> StripPII
+    AppLogger --> MaskPhone
+    MaskPhone --> SentryFlutter
+    RedactTokens --> SentryFlutter
+    StripPII --> SentryFlutter
+    SentryFlutter -.->|"Envoi HTTPS sécurisé (Fail-Secure)"| AlertSOC
+```
+
+- **Fail-Secure** : En cas d'absence de configuration DSN ou d'échec réseau, l'application démarre et continue d'assurer le filtrage local sans interruption.
+- **Assainissement des miettes (Breadcrumbs)** : Les URL réseau et données de requêtes sont filtrées pour éliminer toute information nominative.
+
+---
+
+### 5.8. Modèle de cloisonnement des rôles (RBAC) Mobile et Backend
+L'accès aux fonctionnalités et aux écrans de configuration est régi par une matrice de permissions à trois niveaux :
+
+| Rôle | Niveau d'accès | Vues et actions autorisées sur mobile | Droits API Backend |
+|:---|:---:|:---|:---|
+| **Citoyen** | Utilisateur standard | Dashboard personnel, historique d'appels local, gestion de ses propres numéros bloqués, bascule Mode Aînés, préférences Loi 25. | Consultation blacklist, envoi signalements, contestation légitime, gestion de son compte. |
+| **Gestionnaire** | Superviseur régional | Toutes les vues Citoyen + métriques régionales, outils de vérification rapide de numéros, accès aux alertes de consensus. | Accès modération (`/admin/reports/`, `/admin/moderate/`), consultation logs de consensus. |
+| **Administrateur** | Administrateur SOC | Toutes les vues Gestionnaire + console d'administration SOC, bouton de synchronisation delta forcée, audit de sécurité système. | Pleins pouvoirs : audit logs (`/admin/audit-logs/`), statistiques globales, purges système. |
+
+Sur mobile, le composant `SettingsPage` affiche un badge distinctif et adapte dynamiquement les sections visibles selon le rôle décodé du jeton JWT.
+
+---
+
+### 5.9. Architecture Zero-Overflow & Ergonomie Adaptative
+Pour éliminer les débordements visuels (*overflow*) sur les écrans de petite taille ou lors de l'activation des options d'accessibilité :
+- **Mise à l'échelle dynamique vectorielle** : Les boutons d'action utilisent `ShieldButton` avec réduction proportionnelle automatique (`FittedBox(fit: BoxFit.scaleDown)`).
+- **Adaptation typographique** : Prise en charge sans faille des facteurs d'échelle `1.0x` (standard), `1.22x` (Mode Aînés pour personnes âgées) et `1.40x` (Grande accessibilité).
+- **Matrice responsive de 72 scénarios** : Validée par tests automatisés sur les résolutions 360x640, 375x667 et 390x844.
+
+---
+
+### 5.10. Protection de l'URL d'Administration SOC (Obscurcissement & Honeypot)
+Pour prévenir la reconnaissance automatisée par les robots et scanners de vulnérabilités :
+- L'URL de la console d'administration est configurable via la variable d'environnement `DJANGO_ADMIN_URL` (ex. `admin-portal-soc-3981a4/`).
+- Toute tentative d'accès sur les chemins conventionnels (`/admin/`, `/admin/login/`, `/wp-login.php`, `/admin/shell/`) renvoie un code HTTP 404 strict et journalise un événement d'alerte sécurité (honeypot) pour le SOC.

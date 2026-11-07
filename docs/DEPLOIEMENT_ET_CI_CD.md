@@ -15,7 +15,7 @@ L'infrastructure s'articule autour de services éprouvés, simples à maintenir 
 | **Nginx** | Serveur web & Reverse Proxy | Terminaison HTTPS (TLS 1.3), distribution directe des fichiers statiques et transmission des requêtes à Gunicorn. |
 | **PostgreSQL 16** | Base de données principale | Stockage relationnel optimisé avec index B-Tree sur les empreintes hexadécimales HMAC (SQLite utilisable en local). |
 | **Redis 7** | Cache et limitation de requêtes | Utilisé pour le cache applicatif et la limitation du débit de requêtes (*rate limiting*). |
-| **Jenkins LTS** | Intégration continue | Exécution automatique des 145 tests (78 backend, 67/71 mobile), vérification du linter et compilation de l'APK Android. |
+| **Pipelines CI/CD (GitHub Actions & Jenkins)** | Intégration continue | Exécution automatique des 342 tests (141 backend, 201 mobile), analyse statique rigoureuse, audit de sécurité ANSSI/OWASP et packaging Android. |
 
 ---
 
@@ -44,6 +44,16 @@ HMAC_SECRET_SALT=votre_sel_cryptographique_secret_et_robuste
 JWT_ACCESS_TOKEN_LIFETIME_MINUTES=15
 JWT_REFRESH_TOKEN_LIFETIME_DAYS=7
 ADMIN_PASSWORD=mot_de_passe_administrateur_initial
+
+# Console d'administration SOC obscurcie (Anti-reconnaissance / Honeypot)
+DJANGO_ADMIN_URL=admin-portal-soc-3981a4/
+
+# Télémétrie et monitoring d'erreurs Sentry (Fail-Secure & Zero-PII)
+SENTRY_DSN=https://examplePublicKey@o0.ingest.sentry.io/0
+
+# Base de données réplique pour haute disponibilité (optionnel)
+REPLICA_DB_HOST=127.0.0.1
+REPLICA_DB_PORT=5433
 
 # Sécurité HTTP en production (désactiver si test en HTTP local)
 SECURE_SSL_REDIRECT=True
@@ -153,28 +163,49 @@ Cette méthode permet de démarrer l'ensemble des briques en quelques commandes 
 
 ---
 
-## 4. Pipeline d'intégration continue (Jenkins)
+## 4. Pipelines d'intégration continue (GitHub Actions & Jenkins)
 
-Le fichier `Jenkinsfile` automatise la validation de la qualité de code à chaque modification. Il enchaîne les étapes de tests et de construction pour vérifier qu'aucune régression n'a été introduite :
+La validation de la qualité et de la sécurité du code repose sur une suite automatisée complète :
+
+### 4.1. Pipeline Cloud GitHub Actions (`.github/workflows/ci.yml`)
+Exécuté automatiquement à chaque `push` ou `pull request` sur la branche principale :
+- **Backend Tests & Quality (Django)** :
+  - Environnement Python 3.12.
+  - Vérification des migrations Django sans effets de bord (`makemigrations --check --dry-run`).
+  - Exécution des **141 tests automatisés** de l'API, du consensus, de la réplication, du WAF et de la sécurité.
+- **Mobile Tests & Quality (Flutter)** :
+  - Environnement Flutter stable (3.47+).
+  - Analyse statique stricte avec `flutter analyze` (**0 avertissement ou linter issue toléré**).
+  - Exécution des **201 tests automatisés** (unitaires, services, résilience Sentry et matrice Zero-Overflow responsive sur 72 scénarios).
+
+### 4.2. Pipeline Local / On-Premise Jenkins (`Jenkinsfile`)
+Pour les environnements sur site ou démonstrations locales :
 
 ```mermaid
 flowchart TD
-    A["Événement Git (Commit / Pull Request)"] --> B["Étape 1 : Vérification de l'environnement (Python, Flutter SDK)"]
-    B --> C["Étape 2 : Tests Backend Django (78 tests unitaires et migrations)"]
-    C --> D["Étape 3 : Analyse statique Flutter (flutter analyze)"]
-    D --> E["Étape 4 : Tests Frontend Flutter (67 tests unitaires et widgets)"]
+    A["Événement Git (Commit / Pull Request)"] --> B["Étape 1 : Vérification de l'environnement (Python 3.12, Flutter SDK, Git)"]
+    B --> C["Étape 2 : Tests Backend Django (141 tests unitaires, consensus, WAF et migrations)"]
+    C --> D["Étape 3 : Analyse statique Flutter (flutter analyze — 0 avertissement)"]
+    D --> E["Étape 4 : Tests Frontend Flutter (201 tests unitaires, widgets et responsive 72 scénarios)"]
     E --> F["Étape 5 : Compilation de l'APK (flutter build apk)"]
     F --> G["Étape 6 : Archivage de l'artefact APK"]
-    G --> H["Rapport de succès du pipeline"]
+    G --> H["Rapport de succès du pipeline (342 tests passés)"]
 ```
 
 ### Détail des vérifications :
 1. **Environnement** : Détection des exécutables nécessaires (`python`, `flutter`, `git`) sur la machine de build.
-2. **Backend Django** : Exécution des 78 tests unitaires et d'API (`python manage.py test shield_api`) et vérification de la cohérence des migrations (`makemigrations --check`).
+2. **Backend Django** : Exécution des 141 tests unitaires et d'API (`python manage.py test shield_api`) et vérification de la cohérence des migrations (`makemigrations --check`).
 3. **Analyse statique Dart** : Contrôle du respect des bonnes pratiques avec `flutter analyze` (aucun avertissement bloquant toléré).
-4. **Tests Frontend Mobile** : Exécution des 67 tests Flutter couvrant la cryptographie HMAC, le masquage des numéros, l'interception et le bon comportement des widgets d'affichage.
+4. **Tests Frontend Mobile** : Exécution des 201 tests Flutter couvrant la cryptographie HMAC, le masquage des numéros, l'interception et le bon comportement des widgets d'affichage.
 5. **Compilation** : Génération du paquet d'installation Android (`app-debug.apk` ou `app-release.apk`).
 6. **Archivage** : Mise à disposition du binaire compilé dans les artefacts de build de Jenkins.
+
+### 4.3. Audit de Sécurité Automatisé Maître (Zero-Vulnerability Standard)
+En complément des tests unitaires, le script PowerShell d'audit de sécurité maître analyse l'intégralité du code source (232 fichiers) selon les standards ANSSI, OWASP Top 10 et CWE Top 25 :
+```powershell
+powershell -ExecutionPolicy Bypass -File "C:\Projet\Skill Cyber-security\.agents\skills\defensive-security\scripts\audit-security-master.ps1" -ProjectDir "C:\Projet\ShieldNet"
+```
+Ce script garantit une tolérance zéro (0 vulnérabilité Critique, Élevée, Moyenne ou Faible).
 
 ### Démarrage rapide de Jenkins en local :
 ```bash

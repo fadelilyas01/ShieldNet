@@ -37,6 +37,8 @@ Avant toute bascule en production réelle, valider l'ensemble des points de cont
   - `SECURE_HSTS_SECONDS=31536000` (1 an) avec `SECURE_HSTS_INCLUDE_SUBDOMAINS=True` et `SECURE_HSTS_PRELOAD=True`
   - `SESSION_COOKIE_SECURE=True`, `CSRF_COOKIE_SECURE=True`, `SESSION_COOKIE_HTTPONLY=True`
   - `SECURE_REFERRER_POLICY=strict-origin-when-cross-origin`
+- [ ] `DJANGO_ADMIN_URL` configuré sur un chemin secret non conventionnel (ex. `admin-portal-soc-3981a4/`) et tests d'étanchéité honeypot validés (404 sur `/admin/`).
+- [ ] `SENTRY_DSN` configuré pour le suivi des erreurs avec assainissement PII vérifié (`send_default_pii = False`).
 - [ ] En-tête `X-API-Version: 1.0.0` présent sur chaque réponse API.
 
 ### B. Base de Données et Cache
@@ -52,6 +54,8 @@ Avant toute bascule en production réelle, valider l'ensemble des points de cont
 - [ ] Build release compilé sans drapeaux de debug (`flutter build apk --release` ou AAB pour Google Play).
 - [ ] Obfuscation du code activée (`--obfuscate --split-debug-info=...`).
 - [ ] Clé API et sel de hachage injectés via variables de compilation sécurisées (`--dart-define` ou `.env.production`).
+- [ ] Télémétrie Sentry mobile initialisée en mode *fail-secure* avec assainissement PII validé.
+- [ ] Suite de tests Zero-Overflow validée (72/72 scénarios résolutions et échelles de texte 1.0x, 1.22x, 1.40x).
 
 ---
 
