@@ -56,7 +56,6 @@ class SentryService {
         (options) {
           options.dsn = dsn;
           options.tracesSampleRate = kReleaseMode ? 0.2 : 1.0;
-          options.profilesSampleRate = 0.1;
           // Zéro divulgation d'IP ou données télémétriques non autorisées (CWE-359 / Loi 25 QC)
           options.sendDefaultPii = false;
           options.environment = kReleaseMode ? 'production' : 'development';
