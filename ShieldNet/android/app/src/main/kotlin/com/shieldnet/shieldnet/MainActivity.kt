@@ -77,6 +77,20 @@ class MainActivity : FlutterFragmentActivity() {
                     val prefs = getSharedPreferences("shieldnet_prefs", Context.MODE_PRIVATE)
                     result.success(prefs.getBoolean("contacts_only_mode", false))
                 }
+                "syncBlockedNumbersToExtension" -> {
+                    try {
+                        val numbersList = call.argument<List<Any>>("numbers") ?: emptyList()
+                        val numberStrings = numbersList.map { it.toString().trim() }.filter { it.isNotEmpty() }.toSet()
+                        val prefs = getSharedPreferences("shieldnet_prefs", Context.MODE_PRIVATE)
+                        prefs.edit().putStringSet("synced_blocked_numbers", numberStrings).apply()
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("SYNC_ERROR", e.message, null)
+                    }
+                }
+                "reloadCallDirectoryExtension" -> {
+                    result.success(true)
+                }
                 else -> result.notImplemented()
             }
         }

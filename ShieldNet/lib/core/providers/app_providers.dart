@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -367,18 +368,27 @@ final regionalThreatsProvider = FutureProvider.autoDispose<RegionalThreatSummary
 /// Notifier pour le filtre de Bloom en mémoire vive (évaluation probabiliste O(1))
 class BloomFilterNotifier extends StateNotifier<BloomFilterClient?> {
   final ApiService _api;
+  static const String _kStorageKey = 'cached_bloom_filter_json';
 
   BloomFilterNotifier(this._api) : super(null) {
     _load();
   }
 
   Future<void> _load() async {
+    // 1. Restauration instantanée depuis le cache hors-ligne (<0.1ms)
     try {
-      final filter = await _api.downloadBloomFilter();
-      if (filter != null) {
-        state = filter;
+      final prefs = await SharedPreferences.getInstance();
+      final cachedJsonStr = prefs.getString(_kStorageKey);
+      if (cachedJsonStr != null && cachedJsonStr.isNotEmpty) {
+        final decoded = jsonDecode(cachedJsonStr) as Map<String, dynamic>;
+        final cachedFilter = BloomFilterClient.fromJson(decoded);
+        state = cachedFilter;
+        BloomFilterClient.activeFilter = cachedFilter;
       }
     } catch (_) {}
+
+    // 2. Synchronisation réseau en tâche de fond
+    await refresh();
   }
 
   Future<void> refresh() async {
@@ -386,6 +396,13 @@ class BloomFilterNotifier extends StateNotifier<BloomFilterClient?> {
       final filter = await _api.downloadBloomFilter();
       if (filter != null) {
         state = filter;
+        BloomFilterClient.activeFilter = filter;
+
+        // Persistance locale pour usage hors-ligne instantané
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(_kStorageKey, jsonEncode(filter.toJson()));
+        } catch (_) {}
       }
     } catch (_) {}
   }

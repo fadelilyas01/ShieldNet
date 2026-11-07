@@ -129,9 +129,22 @@ object ShieldNetDatabaseHelper {
     }
 
     /**
-     * Vérifie directement dans la base SQLite locale de Flutter si le hash est présent et actif
+     * Vérifie directement dans la mémoire partagée et la base SQLite locale si le hash est présent et actif
      */
     fun isNumberBlacklisted(context: Context, phoneHash: String): Boolean {
+        // 1. Vérification ultra-rapide en mémoire RAM / SharedPreferences
+        try {
+            val prefs = context.getSharedPreferences("shieldnet_prefs", Context.MODE_PRIVATE)
+            val synced = prefs.getStringSet("synced_blocked_numbers", null)
+            if (synced != null && synced.contains(phoneHash)) {
+                Log.d(TAG, "Numéro bloqué trouvé dans le cache synchronisé: $phoneHash")
+                return true
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Erreur lecture synced_blocked_numbers: ${e.message}")
+        }
+
+        // 2. Vérification dans la base SQLite persistante
         val dbFile = findDatabaseFile(context) ?: return false
         var db: SQLiteDatabase? = null
 
@@ -160,6 +173,33 @@ object ShieldNetDatabaseHelper {
         } finally {
             try { db?.close() } catch (_: Exception) {}
         }
+    }
+
+    /**
+     * Vérifie si un numéro brut ou ses variantes numériques (E.164, 10 chiffres, 11 chiffres)
+     * figurent dans la liste synchronisée nativement par Flutter.
+     */
+    fun isRawNumberBlocked(context: Context, rawNumber: String): Boolean {
+        try {
+            val digits = rawNumber.replace(Regex("\\D"), "")
+            if (digits.isEmpty()) return false
+
+            val prefs = context.getSharedPreferences("shieldnet_prefs", Context.MODE_PRIVATE)
+            val synced = prefs.getStringSet("synced_blocked_numbers", null) ?: return false
+
+            if (synced.contains(digits) || synced.contains("+$digits") || synced.contains(rawNumber.trim())) {
+                return true
+            }
+            if (digits.length == 10 && synced.contains("1$digits")) {
+                return true
+            }
+            if (digits.length == 11 && digits.startsWith("1") && synced.contains(digits.substring(1))) {
+                return true
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Erreur isRawNumberBlocked: ${e.message}")
+        }
+        return false
     }
 
     private val STANDARD_EMERGENCY_NUMBERS = setOf("911", "112", "811", "988", "211", "311", "511")
