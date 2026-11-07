@@ -5,6 +5,7 @@ import 'package:shieldnet/core/utils/logger.dart';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import '../services/sentry_service.dart';
 
 /// Client Dio intelligent avec basculement automatique d'URL
 /// Permet la communication transparente entre le mobile (physique USB via adb reverse,
@@ -127,6 +128,10 @@ class ApiClient {
                   'idemp-${options.path.replaceAll('/', '-')}-$payloadHash-${DateTime.now().millisecondsSinceEpoch}';
             }
           }
+          SentryService.addBreadcrumb(
+            '${options.method.toUpperCase()} ${options.path}',
+            category: 'http.request',
+          );
           return handler.next(options);
         },
         onError: (DioException err, ErrorInterceptorHandler handler) async {

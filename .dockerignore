@@ -1,0 +1,35 @@
+# Git & CI/CD
+.git
+.github
+Jenkinsfile
+docs/
+k8s/
+
+# Flutter client app (not part of the backend Docker image)
+ShieldNet/
+
+# Local compose & scripts
+docker-compose*.yml
+*.ps1
+README.md
+
+# Python cache & artifacts
+**/__pycache__/
+**/*.py[cod]
+**/*.so
+.Python
+env/
+venv/
+.venv/
+staticfiles/
+media/
+.pytest_cache/
+htmlcov/
+.coverage
+.coverage.*
+
+# Secrets and local configurations
+**/.env
+**/.env.*
+!**/.env*.example
+
