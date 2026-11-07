@@ -74,6 +74,9 @@ if ADMIN_SLUG != 'admin':
 from django.conf import settings
 from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 
+# Gestionnaire unifié 404 (Page Web ergonomique + Réponse API JSON)
+handler404 = 'shield_api.public_views.custom_404_view'
+
 if settings.DEBUG:
     urlpatterns += staticfiles_urlpatterns()
 

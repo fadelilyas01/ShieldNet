@@ -106,6 +106,26 @@ Pour prémunir le backend contre les erreurs d'inattention et les fuites d'infor
 - **Politique CORS & CSRF hermétique** : `CORS_ALLOW_ALL_ORIGINS` est forcé à `False` en production, et les origines fiables doivent être expressément déclarées sous protocole HTTPS (`CSRF_TRUSTED_ORIGINS`).
 - **En-têtes TLS stricts et sécurité des cookies** : En production, `SECURE_SSL_REDIRECT=True`, `SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO', 'https')`, `SECURE_HSTS_SECONDS=31536000` (HSTS actif 1 an avec sous-domaines et préchargement), `SESSION_COOKIE_SECURE=True`, `SESSION_COOKIE_HTTPONLY=True` et `CSRF_COOKIE_SECURE=True` garantissent l'inviolabilité des sessions contre les attaques par écoute et vol de cookies (CWE-614, CWE-1004).
 
+### 5.5. Obscurcissement de l'URL d'administration SOC & Pièges Honeypots (CWE-200)
+Pour neutraliser la reconnaissance passive et active par des scanners de vulnérabilités :
+- L'URL de la console d'administration SOC est découplée de tout chemin standard via la variable `DJANGO_ADMIN_URL` (ex. `/admin-portal-soc-3981a4/`).
+- Les requêtes ciblant les URL d'attaque usuelles (`/admin/`, `/admin/login/`, `/wp-login.php`, `/admin/shell/`) déclenchent une réponse HTTP 404 immédiate et sont captées par une vue sentinelle qui alerte le SOC et journalise les adresses IP d'origine.
+
+### 5.6. Protection de la vie privée dans la télémétrie Sentry (Zero-PII & Loi 25 QC)
+L'intégration du monitoring d'erreurs (Sentry) respecte un cadre strict de non-divulgation :
+- **Mode Fail-Secure** : L'indisponibilité ou l'absence de clé DSN n'impacte jamais l'exécution du service de filtrage.
+- **Assainissement préventif systématique** :
+  - Masquage des numéros de téléphone (`+1 514 *** **99`).
+  - Suppression automatique des jetons d'autorisation HTTP (`Bearer [REDACTED]`).
+  - Désactivation de la collecte automatique d'adresses IP et d'identifiants machine (`send_default_pii = False` sur Django et Flutter).
+  - Contournement automatique de l'envoi télémétrique lors de l'exécution des tests automatisés (`IS_TESTING = True`).
+
+### 5.7. Cloisonnement strict des autorisations RBAC (CWE-285)
+Pour empêcher toute élévation de privilèges ou exposition indue de données :
+- Le profil **Citoyen** n'a aucun accès aux outils de modération, aux statistiques globales ni aux journaux d'audit.
+- Le profil **Gestionnaire** a accès aux fonctions d'arbitrage régional mais ne peut ni purger la base ni modifier les paramètres système.
+- Le profil **Administrateur** est le seul habilité à déclencher les purges et audits globaux, avec traçabilité cryptographique inaltérable dans la table `AuditLog`.
+
 ---
 
 ## 6. Matrice de conformité avec la Loi 25 du Québec
@@ -119,3 +139,4 @@ Pour prémunir le backend contre les erreurs d'inattention et les fuites d'infor
 | **Droit à l'effacement et rétention limitée** | Commande automatisée de purge (`purge_stale_reports`) supprimant les signalements inactifs au-delà de 90 jours (30 jours sous profil Québec strict). |
 | **Droit de rectification et contestation** | Possibilité pour tout détenteur d'un numéro légitime de soumettre une contestation citoyenne pour réhabiliter son numéro. |
 | **Imputabilité et traçabilité** | Journalisation complète et inaltérable des interventions des modérateurs dans la table `AuditLog`. |
+| **Non-divulgation télémétrique (Zero-PII)** | Télémétrie Sentry sans adresse IP, avec masquage automatique des numéros et caviardage des jetons d'authentification. |

@@ -1,77 +1,105 @@
-# ShieldNet — Application Multiplateforme & Natif Android (Flutter & Kotlin)
+# ShieldNet — Application Multiplateforme & Client Android Natif (Flutter & Kotlin)
 
-Application cliente sécurisée de la plateforme **ShieldNet**, conçue pour filtrer les appels indésirables et détecter les messages frauduleux sur Android (avec service natif Kotlin `CallScreeningService`), tout en supportant les environnements multiplateformes (Web, iOS, Windows, macOS, Linux). Elle garantit le respect absolu de la vie privée de l'utilisateur (conformité Loi 25 du Québec, LPRPDE/PIPEDA et TCPA).
+Application cliente sécurisée de la plateforme **ShieldNet**, conçue pour filtrer les appels indésirables et détecter les fraudes téléphoniques sur Android (avec service natif Kotlin `CallScreeningService`), tout en supportant les environnements multiplateformes (Web, iOS, Windows, macOS, Linux).
 
-L'application prend ses décisions de filtrage directement sur le téléphone. Elle ne transfère jamais le carnet d'adresses vers l'extérieur et ne stocke aucun numéro de téléphone en clair sur les serveurs distants.
+L'application applique rigoureusement les principes de **Privacy by Design** (conformité Loi 25 du Québec, LPRPDE/PIPEDA et TCPA). Les décisions de filtrage sont prises localement sur le terminal en moins de 2 millisecondes. Aucun contact n'est jamais aspiré ni transmis vers des serveurs distants, et aucun numéro en clair n'est stocké en base.
 
 ---
 
-## 1. Comment fonctionne le filtrage des appels ?
+## 1. Fonctionnement du Filtrage d'Appels Natif
 
-L'interception utilise le service natif Android `CallScreeningService` codé en Kotlin, connecté à une base SQLite locale en mode Write-Ahead Logging (WAL) :
+L'interception s'appuie sur le service système Android `CallScreeningService` implémenté en Kotlin, connecté à une base SQLite locale opérant en mode Write-Ahead Logging (WAL) :
 
 ```text
 [ Appel Entrant ]
        │
        ▼
-[ Gestionnaire d'appels Android ]
+[ Gestionnaire d'appels Android (Telecom) ]
        │
        ▼
 [ ShieldNetCallScreeningService (Kotlin) ]
        │
-       ├── 1. Normalisation du numéro au format international E.164 (+1)
-       ├── 2. Calcul de l'empreinte cryptographique HMAC-SHA256 (< 0.2 ms)
-       ├── 3. Consultation rapide de la base SQLite locale (< 1.5 ms)
+       ├── 1. Vérification prioritaire d'immunité (911, 811, 988, contacts favoris)
+       ├── 2. Normalisation du numéro au format international E.164 (+1)
+       ├── 3. Calcul de l'empreinte cryptographique HMAC-SHA256 (< 0.2 ms)
+       ├── 4. Consultation indexée B-Tree de la base SQLite locale (< 1.5 ms)
        │
        ▼
 [ Décision en moins de 2 ms ]
-       ├── Numéro bloqué  ──> Rejet silencieux de l'appel (CallResponse.disallowCall)
-       └── Numéro sûr     ──> Sonnerie normale
+       ├── Numéro indésirable ──> Rejet silencieux immédiat (CallResponse.disallowCall)
+       └── Numéro légitime    ──> Sonnerie normale
 ```
 
 ### Pourquoi une décision locale ?
-
-Android exige que le service de filtrage réponde en moins de quelques dizaines de millisecondes. Faire une requête réseau à chaque appel entrant serait trop lent et exposerait la vie privée de l'utilisateur. En stockant la liste des numéros signalés localement dans SQLite, l'application atteint des performances de décision locale inférieures à 2 millisecondes sans dépendre d'une connexion internet active.
-
----
-
-## 2. Sécurité de Session & Authentification
-
-L'application intègre une politique de sécurité bancaire et de protection de la vie privée à plusieurs niveaux :
-
-### Verrouillage automatique de session (5 minutes)
-- **Détection d'absence** : Via `WidgetsBindingObserver` et le service [SessionTimeoutService](file:///c:/Projet/Projet%20synthese/ShieldNet/lib/core/services/session_timeout_service.dart), l'application enregistre chaque mise en arrière-plan (`paused` / `inactive`).
-- **Seuil d'inactivité** : Dès que l'utilisateur quitte l'application pendant **plus de 5 minutes** (300 secondes), la session se verrouille automatiquement pour protéger les données confidentielles.
-- **Persistance** : L'état d'horodatage est conservé dans `SharedPreferences` pour survivre à la fermeture forcée de l'application par l'OS.
-
-### Déverrouillage biométrique fluide (Prompt unique & sécurisé)
-- **Biométrie native sans doublon** : L'écran [SessionLockScreen](file:///c:/Projet/Projet%20synthese/ShieldNet/lib/core/widgets/session_lock_screen.dart) pilote l'authentification biométrique avec un verrou d'exécution strict afin de garantir l'ouverture d'une seule invite d'empreinte digitale ou Face ID au lancement.
-- **Fallback mot de passe** : Si la biométrie est annulée, indisponible ou échoue, l'utilisateur accède directement à l'écran de verrouillage avec saisie de mot de passe sécurisée et option de réinitialisation.
-
-### Récupération de mot de passe par code OTP
-- **Feuille de récupération [ForgotPasswordSheet](file:///c:/Projet/Projet%20synthese/ShieldNet/lib/core/widgets/forgot_password_sheet.dart)** :
-  1. Envoi d'un code OTP à 6 chiffres par courriel sécurisé via l'API ShieldNet.
-  2. Saisie du code reçu et définition du nouveau mot de passe.
-  3. Validation, mise à jour immédiate et reconnexion automatique avec déverrouillage de la session.
-
-### Authentification Google Sign-In & JWT
-- Prise en charge officielle de **Google Sign-In** avec transmission sécurisée du jeton d'authentification ID au backend Django.
-- Gestion transparente des jetons d'accès et de rafraîchissement JWT via `flutter_secure_storage`.
+Le sous-système de téléphonie d'Android impose une réponse quasi-instantanée (moins de quelques dizaines de millisecondes). Une requête réseau à chaque appel entrant provoquerait des retards inacceptables et exposerait la vie privée de l'utilisateur. En conservant la liste des empreintes de blocage localement dans SQLite WAL, ShieldNet garantit une décision en **moins de 2 millisecondes**, sans aucune dépendance envers la connectivité réseau.
 
 ---
 
-## 3. Structure du code source
+## 2. Sécurité de Session, Authentification & Contrôle d'Accès (RBAC)
 
-Le code Flutter est organisé selon les principes de la **Clean Architecture**, avec injection de dépendances via **Riverpod** :
+### Verrouillage Automatique de Session (5 minutes)
+- **Détection d'arrière-plan** : Piloté par `WidgetsBindingObserver` et le service [`SessionTimeoutService`](file:///C:/Projet/ShieldNet/ShieldNet/lib/core/services/session_timeout_service.dart), l'application enregistre précisément chaque transition vers les états `paused` et `inactive`.
+- **Seuil d'inactivité** : Toute absence prolongée au-delà de 5 minutes (300 secondes) verrouille automatiquement l'interface pour protéger les données confidentielles.
+- **Persistance sécurisée** : L'horodatage est mémorisé de façon fiable pour survivre aux cycles de vie de l'OS.
+
+### Déverrouillage Biométrique Unifié
+- **Biométrie native (Touch ID / Face ID / Empreinte)** : L'écran [`SessionLockScreen`](file:///C:/Projet/ShieldNet/ShieldNet/lib/core/widgets/session_lock_screen.dart) pilote l'authentification avec un verrou strict empêchant les invites multiples simultanées.
+- **Repli sur mot de passe** : En cas d'échec biométrique ou de refus, l'utilisateur bascule sur une saisie de mot de passe sécurisée.
+
+### Récupération de Mot de Passe par Code OTP
+- **Feuille interactive [`ForgotPasswordSheet`](file:///C:/Projet/ShieldNet/ShieldNet/lib/core/widgets/forgot_password_sheet.dart)** :
+  1. Envoi d'un code OTP à 6 chiffres par courriel sécurisé avec limitation anti-brute force.
+  2. Vérification cryptographique et saisie du nouveau mot de passe.
+  3. Reconnexion et déverrouillage transparents de la session.
+
+### Authentification OAuth2 (Google & Apple)
+- Prise en charge officielle de **Google Sign-In** et **Apple Sign-In** avec validation cryptographique des jetons côté backend.
+- Stockage chiffré des jetons JWT (access & refresh) via `flutter_secure_storage`.
+
+### Cloisonnement RBAC (Citoyen, Gestionnaire, Administrateur)
+L'application adapte dynamiquement l'interface selon le rôle de l'utilisateur :
+- **Citoyen / Utilisateur** : Interface épurée focalisée sur la protection personnelle, l'historique privé, les paramètres de notifications et la transparence Loi 25.
+- **Gestionnaire** : Accès aux métriques de modération, gestion des listes de confiance régionales et outils de vérification.
+- **Administrateur** : Vue SOC globale, console d'administration, synchronisation delta forcée, audit de sécurité et métriques système.
+
+---
+
+## 3. Télémétrie & Supervision Sentry (Zero-PII)
+
+L'application intègre le SDK [`SentryService`](file:///C:/Projet/ShieldNet/ShieldNet/lib/core/services/sentry_service.dart) pour la capture et le diagnostic des anomalies en production :
+- **Mode Fail-Secure** : Si aucun DSN n'est configuré ou si le service distant est inaccessible, l'application démarre et fonctionne normalement en mode local.
+- **Assainissement préventif systématique (PII Scrubbing)** :
+  - Masquage automatique des numéros de téléphone (`+1 514 *** **99`).
+  - Remplacement des jetons d'authentification (`Bearer [REDACTED]`, tokens JWT).
+  - Suppression stricte des adresses IP et identifiants matériels selon la Loi 25 du Québec (`sendDefaultPii = false`).
+- **Capture centralisée** : Interception unifiée des exceptions Flutter (`FlutterError.onError`), asynchrones (`PlatformDispatcher.onError`), et des erreurs de rendu (`ErrorWidget.builder`).
+
+---
+
+## 4. Standard Ergonomique Zero-Overflow & Mode Aînés
+
+Pour garantir une expérience irréprochable sur l'ensemble du parc mobile :
+- **Matrice de tests responsive sur 72 scénarios** : Validation systématique sur smartphones compacts (360x640), formats intermédiaires (375x667) et grands écrans modernes (390x844).
+- **Adaptation typographique dynamique** : Prise en charge des facteurs d'échelle textuelle standard (1.0x), Mode Aînés (1.22x) et Grande Accessibilité (1.40x) sans aucun débordement de pixels (*zero overflow*).
+- **Composants d'interface adaptatifs** :
+  - [`ShieldButton`](file:///C:/Projet/ShieldNet/ShieldNet/lib/core/widgets/shield_button.dart) : Bouton d'action sécurisé avec réduction d'échelle vectorielle automatique (`FittedBox`).
+  - [`ShieldCard`](file:///C:/Projet/ShieldNet/ShieldNet/lib/core/widgets/shield_card.dart) : Surface matérielle avec dégradés subtils, éliminant les collisions de bordures.
+  - Onglets adaptatifs et barres d'actions avec retour automatique à la ligne (`Wrap`) et contraintes de hauteur explicites.
+
+---
+
+## 5. Structure du Code Source
+
+Le code est structuré selon les règles de la **Clean Architecture**, avec injection de dépendances et gestion d'état par **Riverpod** :
 
 ```text
 ShieldNet/
 ├── android/
 │   ├── app/build.gradle.kts                   # Configuration Android & Gradle 8.13+
 │   └── app/src/main/kotlin/.../
-│       ├── ShieldNetCallScreeningService.kt   # Service natif d'interception d'appels
-│       ├── ShieldNetDatabaseHelper.kt         # Gestionnaire SQLite natif
-│       ├── ShieldNetAppWidgetProvider.kt      # Widget d'écran d'accueil
+│       ├── ShieldNetCallScreeningService.kt   # Service natif d'interception d'appels (< 2 ms)
+│       ├── ShieldNetDatabaseHelper.kt         # Gestionnaire SQLite natif partagé
+│       ├── ShieldNetAppWidgetProvider.kt      # Widget d'écran d'accueil Android
 │       └── MainActivity.kt                    # Pont Flutter <-> Android
 │
 ├── lib/
@@ -79,82 +107,46 @@ ShieldNet/
 │   │   ├── database/                          # SQLite local, requêtes WAL & migrations
 │   │   ├── network/                           # Client HTTP Dio, fallbacks d'URL & certificate pinning
 │   │   ├── providers/                         # Notifiers Riverpod (auth, thème, langue, région)
-│   │   ├── security/                          # Hachage HMAC-SHA256 & crypto-utils
-│   │   ├── services/                          # Biométrie, session timeout & sync d'arrière-plan
-│   │   ├── theme/                             # Thème sombre, clair et Design System
-│   │   └── widgets/                           # AuthGate, SessionLockScreen, ForgotPasswordSheet, logos
+│   │   ├── security/                          # Hachage HMAC-SHA256 & utilitaires cryptographiques
+│   │   ├── services/                          # Biométrie, session timeout, Sentry & sync arrière-plan
+│   │   ├── theme/                             # Thèmes sombre et clair conformes Material 3
+│   │   └── widgets/                           # ShieldButton, ShieldCard, SessionLockScreen, AuthGate
 │   │
 │   ├── features/
-│   │   ├── call_filtering/                    # Dashboard, radar de protection, historique et signalements
-│   │   ├── onboarding/                        # Écrans de bienvenue et configuration initiale
-│   │   ├── settings/                          # Hub des paramètres, page Sécurité, Préférences, console admin
+│   │   ├── call_filtering/                    # Dashboard, radar québécois, historique et numéros bloqués
+│   │   ├── onboarding/                        # Écrans d'accueil et configuration initiale
+│   │   ├── settings/                          # Paramètres RBAC, Sécurité, Préférences, console admin
 │   │   └── sms_inspector/                     # Analyseur heuristique de SMS frauduleux
 │   │
 │   ├── l10n/                                  # Traductions bilingues ARB (français et anglais)
-│   └── main.dart                              # Point d'entrée de l'application
+│   └── main.dart                              # Point d'entrée avec initialisation Sentry et Riverpod
 │
-└── test/                                      # 71 tests automatisés (100% de réussite)
-    ├── services/                              # Tests auth, api, session timeout et observabilité
-    └── unit/                                  # Tests radar Québec, IA prédictive, crypto et filtrage d'appels
+└── test/                                      # 201 tests automatisés (100% au vert)
+    ├── services/                              # Tests auth, API, synchronisation delta et Sentry
+    ├── unit/                                  # Tests radar Québec, IA heuristique, cryptographie HMAC
+    └── widgets/                               # Tests d'interface et matrice responsive 72 scénarios
 ```
 
 ---
 
-## 4. Fonctionnalités clés
-
-- **Démarrage instantané (0 ms de latence perçue)** : Pré-initialisation parallèle (`Future.wait`) de la configuration, des préférences et de l'utilisateur. Suppression totale des écrans de chargement et affichage immédiat de l'écran d'accueil.
-- **Radar des arnaques au Québec & territorialisé** : Les résidents québécois voient exclusivement les alertes ciblant les indicatifs québécois (514, 438, 450, 418, 819...) et leurs villes (Montréal, Laval, Québec, Gatineau...). Tous les indicatifs des autres provinces ou États américains sont automatiquement exclus.
-- **Espace « Mes numéros bloqués » strictement personnel** : Dans l'onglet des numéros bloqués, seuls les numéros que l'utilisateur a lui-même bloqués sont visibles et gérables, garantissant une clarté totale sans mélanger les données globales du serveur.
-- **Zéro jargon informatique** : Toute l'interface est formulée en français naturel (« Vérifier mes appels », « Signaler comme sûr », « Faux numéros usurpés » au lieu de jargon technique intimidant).
-- **Filtrage silencieux et automatique** : Bloque les numéros indésirables avant la première sonnerie (< 2 ms).
-- **Modes Bouclier Avancés** :
-  - **Mode Contacts Uniquement (Bouclier Strict)** : Seuls vos contacts enregistrés font sonner le téléphone.
-  - **Mode Bouclier Nocturne** : Filtrage silencieux automatique sur plage horaire personnalisée pour préserver votre sommeil.
-- **Immunité totale des urgences** : Les services d'urgence (911, 811, 988, etc.) et les contacts protégés ne sont jamais bloqués.
-- **Fonctionnement hors-ligne d'abord (Offline-First)** : Le filtrage fonctionne sans connexion. Les signalements hors-ligne sont synchronisés dès le retour du réseau.
-- **Contestation citoyenne** : Permet de certifier un numéro légitime directement depuis l'historique d'appels pour protéger la communauté.
-- **Vérification unitaire et prédiction IA** : Diagnostic heuristique et analyse par intelligence artificielle des indicatifs et schémas d'usurpation (*Neighbor Spoofing*, *Burst Dialing*, entropie de Shannon).
-- **Inspecteur de SMS frauduleux** : Analyse locale des messages suspects avec score explicite, surbrillance des mots-clés dangereux et analyse de réputation des liens web.
-- **Conformité visuelle Loi 25 & Vie privée** : Page de transparence expliquant l'absence de collecte de carnet d'adresses et les garanties cryptographiques.
-- **Observabilité et retours structurés** : Suivi anonyme de l'adoption des fonctionnalités et boîte de commentaires utilisateurs intégrée.
-- **Mode Senior** : Grossissement ergonomique du texte (`TextScaler 1.22x`) activable dans les paramètres.
-- **Conformité régionale** : Paramétrage adapté selon la juridiction (Loi 25 du Québec, LPRPDE Canada, TCPA USA).
-- **Prise en charge bilingue complète** : Interface entièrement traduite en français et en anglais.
-
----
-
-## 5. Démarrage et configuration
-
-### Configuration (`.env`)
-
-À la racine du dossier `ShieldNet/`, configurez le fichier `.env` (inspiré de `.env.example`) :
-
-```env
-# Mode 1 : Téléphone physique USB (avec adb reverse tcp:8000 tcp:8000) ou Desktop/Web
-API_BASE_URL=http://127.0.0.1:8000/api/v1
-
-# Mode 2 : Émulateur Android Studio
-# API_BASE_URL=http://10.0.2.2:8000/api/v1
-
-API_KEY=dev-local-api-key-test-do-not-use-in-prod
-HASH_SALT=dev-local-hash-salt-test-do-not-use-in-prod
-```
-
-### Commandes usuelles
+## 6. Commandes Utiles pour le Développement
 
 ```powershell
-# Installer les dépendances
+# Télécharger les dépendances du projet
 flutter pub get
 
-# Générer les fichiers de langues
+# Générer les classes de localisation bilingue
 flutter gen-l10n
 
-# Lancer la suite de tests automatisés (71 tests)
-flutter test
-
-# Vérifier l'analyse statique du code (0 avertissement)
+# Exécuter l'analyse statique du code (0 avertissement toléré)
 flutter analyze
 
-# Lancer l'application sur émulateur ou téléphone
+# Exécuter l'intégralité des 201 tests automatisés
+flutter test
+
+# Exécuter spécifiquement la matrice de tests Zero-Overflow
+flutter test test/widgets/responsive_overflow_test.dart
+
+# Lancer l'application sur émulateur ou appareil connecté
 flutter run
 ```

@@ -146,6 +146,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'shieldnet_backend.settings.APIVersionHeaderMiddleware',
     'shield_api.middleware.CorrelationIdMiddleware',
+    'shield_api.middleware.EmbeddedWAFMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.middleware.gzip.GZipMiddleware',
