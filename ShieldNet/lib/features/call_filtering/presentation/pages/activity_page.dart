@@ -20,6 +20,7 @@ import '../../../../core/widgets/shield_badge.dart';
 import '../../../../core/widgets/shield_card.dart';
 import '../../../../core/utils/safe_state.dart';
 import '../../../../core/error/user_friendly_error.dart';
+import '../widgets/official_complaint_modal.dart';
 
 class ActivityPage extends ConsumerStatefulWidget {
   const ActivityPage({super.key});
@@ -96,6 +97,106 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
       AppLogger.log('[ActivityPage] Erreur chargement journal d\'appels: $e');
       if (mounted) setState(() => _isLoadingCalls = false);
     }
+  }
+
+  void _showCallActionSheet(
+    BuildContext context,
+    call_log.CallLogEntry call,
+    bool isBlocked,
+    String hash,
+  ) {
+    final rawNum = call.number ?? '';
+    final l10n = AppLocalizations.of(context);
+    final isEn = (l10n?.localeName == 'en') || (Localizations.localeOf(context).languageCode == 'en');
+    final masked = CryptoUtils.maskPhoneNumber(rawNum);
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                call.name?.isNotEmpty == true ? '${call.name} ($masked)' : masked,
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              if (!isBlocked)
+                ListTile(
+                  leading: const Icon(Icons.shield_outlined, color: AppTheme.accentRed),
+                  title: Text(
+                    isEn ? 'Block & Report this caller' : 'Bloquer et signaler ce numéro',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _showOneTapReportModal(context, rawNum);
+                  },
+                ),
+              ListTile(
+                leading: Icon(Icons.gavel_rounded, color: Colors.red.shade400),
+                title: Text(
+                  isEn ? 'File Official Complaint (CRTC / FCC)' : 'Générer plainte officielle (CRTC / FCC)',
+                  style: TextStyle(fontWeight: FontWeight.w600, color: Colors.red.shade400),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  OfficialComplaintModal.show(
+                    context,
+                    phoneNumberOrMasked: masked,
+                    phoneHash: hash,
+                    category: isBlocked ? 'fraud' : 'unsolicited_telecom',
+                    riskScore: isBlocked ? 85 : 50,
+                    incidentTime: call.timestamp != null && call.timestamp! > 0
+                        ? DateTime.fromMillisecondsSinceEpoch(call.timestamp!)
+                        : DateTime.now(),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.copy_rounded, color: AppTheme.primaryColor),
+                title: Text(
+                  isEn ? 'Copy number' : 'Copier le numéro',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await Clipboard.setData(ClipboardData(text: rawNum));
+                  HapticFeedback.lightImpact();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(isEn ? 'Number copied.' : 'Numéro copié.'),
+                        behavior: SnackBarBehavior.floating,
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _showOneTapReportModal(BuildContext context, String rawNumber) {
@@ -543,6 +644,30 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                       onPressed: () {
                         Navigator.pop(ctx);
                         _showContestModal(context, item);
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        side: BorderSide(color: Colors.red.shade400.withValues(alpha: 0.5)),
+                      ),
+                      icon: Icon(Icons.gavel_rounded, size: 18, color: Colors.red.shade400),
+                      label: Text(
+                        isEn ? 'File Official Complaint (CRTC / FCC)' : 'Plainte Officielle (CRTC / FCC)',
+                        style: TextStyle(color: Colors.red.shade400, fontWeight: FontWeight.bold),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        OfficialComplaintModal.show(
+                          context,
+                          phoneNumberOrMasked: item.maskedNumber.isNotEmpty ? item.maskedNumber : 'Numéro Masqué',
+                          phoneHash: item.phoneHash,
+                          category: item.category,
+                          riskScore: item.riskScore,
+                          incidentTime: item.updatedAt,
+                        );
                       },
                     ),
                   ],
@@ -1048,6 +1173,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
           final itemWidget = ShieldCard(
             customBg: cardBg,
             child: ListTile(
+              onTap: rawNum.isNotEmpty ? () => _showCallActionSheet(context, call, isBlocked, hash) : null,
               leading: Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(

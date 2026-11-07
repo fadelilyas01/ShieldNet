@@ -56,9 +56,74 @@ class PhoneNumberValidator {
     return false;
   }
 
+  /// Préfixes téléphoniques internationaux à très haut risque de fraude Wangiri (rappel surtaxé)
+  static const Set<String> wangiriHighRiskPrefixes = {
+    '247', // Île de l'Ascension
+    '290', // Sainte-Hélène
+    '881', '882', '883', // Réseaux satellites et internationaux
+    '870', // Inmarsat maritime
+    '676', // Tonga
+    '685', // Samoa
+    '674', // Nauru
+    '688', // Tuvalu
+    '682', // Îles Cook
+    '232', // Sierra Leone
+    '252', // Somalie
+    '220', // Gambie
+    '235', // Tchad
+    '245', // Guinée-Bissau
+    '269', // Comores
+    '387', // Bosnie (numéros spéciaux surtaxés)
+    '371', // Lettonie (numéros spéciaux surtaxés)
+  };
+
+  /// Vérifie si un numéro appelant utilise un préfixe d'arnaque Wangiri
+  static bool isWangiriPrefix(String rawPhoneNumber) {
+    final trimmed = rawPhoneNumber.trim();
+    final digits = trimmed.replaceAll(RegExp(r'\D'), '');
+    if (trimmed.startsWith('+') && !trimmed.startsWith('+1')) {
+      for (final prefix in wangiriHighRiskPrefixes) {
+        if (digits.startsWith(prefix)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /// Clusters régionaux d'indicatifs canadiens superposés (Overlays)
+  static const List<Set<String>> regionalOverlayClusters = [
+    {'514', '438', '263'}, // Montréal
+    {'418', '581', '367'}, // Québec
+    {'450', '579', '354'}, // Laval / Montérégie
+    {'819', '873', '468'}, // Gatineau / Sherbrooke / Mauricie
+    {'416', '647', '437'}, // Toronto Central
+    {'905', '289', '365'}, // GTA Couronne
+    {'613', '343', '753'}, // Ottawa / Est ontarien
+    {'604', '778', '236', '672'}, // Vancouver
+    {'403', '587', '825'}, // Calgary
+    {'780', '587', '825'}, // Edmonton
+  ];
+
+  /// Vérifie si deux indicatifs régionaux appartiennent au même cluster géographique superposé
+  static bool isSameOverlayCluster(String npa1, String npa2) {
+    if (npa1 == npa2) return true;
+    for (final cluster in regionalOverlayClusters) {
+      if (cluster.contains(npa1) && cluster.contains(npa2)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /// Détermine si un numéro doit être BLOQUÉ PAR DÉFAUT
-  /// (Si hors Canada/USA OU s'il est généré/usurpé)
+  /// (Si hors Canada/USA, arnaque Wangiri OU s'il est généré/usurpé)
   static bool shouldBlockByDefault(String rawPhoneNumber) {
+    // Règle 0: Piège Wangiri international
+    if (isWangiriPrefix(rawPhoneNumber)) {
+      return true;
+    }
+
     final normalized = CryptoUtils.normalizePhoneNumber(rawPhoneNumber);
 
     // Règle 1: Bloquer tout numéro qui ne provient PAS du Canada/États-Unis (+1)

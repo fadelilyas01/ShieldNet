@@ -36,6 +36,14 @@ class BloomFilterClient {
     );
   }
 
+  /// Sérialise le filtre en Map pour stockage local persistant
+  Map<String, dynamic> toJson() => {
+    'size_bits': sizeBits,
+    'hash_count': hashCount,
+    'entries_count': entriesCount,
+    'bit_array_base64': base64Encode(bitArray),
+  };
+
   /// Vérifie si une empreinte SHA-256 (phone_hash) est potentiellement présente dans la liste noire
   /// - false : Garanti à 100% que le numéro N'EST PAS dans la liste noire (Zéro faux négatif).
   /// - true : Le numéro est probablement dans la liste noire (doit être vérifié dans SQLite).

@@ -30,6 +30,7 @@ import '../../../../core/widgets/shield_skeleton.dart';
 import '../../../../core/widgets/shield_badge.dart';
 import '../../../../core/widgets/shield_card.dart';
 import '../../../../core/utils/safe_state.dart';
+import '../widgets/official_complaint_modal.dart';
 
 class DashboardPage extends ConsumerStatefulWidget {
   const DashboardPage({super.key});
@@ -310,10 +311,53 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    CryptoUtils.maskPhoneNumber(rawPhone),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        CryptoUtils.maskPhoneNumber(rawPhone),
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                      ),
+                      if (isSpam)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: AppTheme.accentRed.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            'Risque ${analysis.riskScore}%',
+                            style: const TextStyle(
+                              color: AppTheme.accentRed,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
+                  if (analysis.algorithmicResult.detectedAnomalies.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.info_outline_rounded, size: 14, color: AppTheme.accentOrange),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              analysis.algorithmicResult.primaryRiskFactor,
+                              style: const TextStyle(fontSize: 11, color: AppTheme.accentOrange, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   Text(
                     isWhitelisted
@@ -333,6 +377,29 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                 ],
               ),
               actions: [
+                if (isSpam)
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      side: BorderSide(color: Colors.red.shade400.withValues(alpha: 0.5)),
+                    ),
+                    icon: Icon(Icons.gavel_rounded, size: 15, color: Colors.red.shade400),
+                    label: Text(
+                      isEn ? 'CRTC / FCC Complaint' : 'Plainte CRTC / FCC',
+                      style: TextStyle(color: Colors.red.shade400, fontWeight: FontWeight.bold, fontSize: 12),
+                    ),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      OfficialComplaintModal.show(
+                        context,
+                        phoneNumberOrMasked: CryptoUtils.maskPhoneNumber(rawPhone),
+                        phoneHash: CryptoUtils.hashPhoneNumber(rawPhone),
+                        category: analysis.localMatch?.category ?? 'fraud',
+                        riskScore: analysis.riskScore,
+                      );
+                    },
+                  ),
                 TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n?.btnUnderstood ?? 'Compris')),
               ],
             ),

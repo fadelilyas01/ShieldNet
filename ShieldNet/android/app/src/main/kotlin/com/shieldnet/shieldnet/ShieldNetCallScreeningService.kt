@@ -466,9 +466,10 @@ class ShieldNetCallScreeningService : CallScreeningService() {
             return
         }
 
-        // Base SQLite partagée (Liste noire confirmée)
-        if (ShieldNetDatabaseHelper.isNumberBlacklisted(applicationContext, phoneHash)) {
-            Log.w(TAG, "REJET LISTE NOIRE SQLITE (<0.8ms) : Spam avéré bloqué ($rawNumber)")
+        // Base SQLite partagée et cache synchronisé (Liste noire confirmée)
+        if (ShieldNetDatabaseHelper.isNumberBlacklisted(applicationContext, phoneHash) ||
+            ShieldNetDatabaseHelper.isRawNumberBlocked(applicationContext, rawNumber)) {
+            Log.w(TAG, "REJET LISTE NOIRE SQLITE / SYNC (<0.8ms) : Spam avéré bloqué ($rawNumber)")
             val response = CallResponse.Builder()
                 .setDisallowCall(true)
                 .setRejectCall(true)

@@ -9,6 +9,7 @@ import '../../domain/usecases/sync_blacklist_usecase.dart';
 import '../../domain/usecases/check_number_usecase.dart';
 import '../../domain/usecases/report_spam_usecase.dart';
 import '../../data/repositories/blacklist_repository_impl.dart';
+import '../../../../core/services/call_screening_service.dart';
 
 // Providers pour l'accès au repository et aux cas d'usage de filtrage
 final blacklistRepositoryProvider = Provider<BlacklistRepository>((ref) {
@@ -52,8 +53,28 @@ class BlacklistNotifier extends StateNotifier<AsyncValue<List<BlacklistedEntry>>
     final result = await _getBlacklistUseCase();
     result.fold(
       (failure) => state = AsyncValue.error(failure.message, StackTrace.current),
-      (entries) => state = AsyncValue.data(entries),
+      (entries) {
+        state = AsyncValue.data(entries);
+        _syncToNativeScreening(entries);
+      },
     );
+  }
+
+  void _syncToNativeScreening(List<BlacklistedEntry> entries) async {
+    try {
+      final numbersToSync = <int>[];
+      for (final e in entries) {
+        final digits = e.maskedNumber.replaceAll(RegExp(r'\D'), '');
+        if (digits.length >= 7) {
+          final val = int.tryParse(digits);
+          if (val != null) numbersToSync.add(val);
+        }
+      }
+      if (numbersToSync.isNotEmpty) {
+        await CallScreeningService().syncBlockedNumbersToNative(numbersToSync);
+        await CallScreeningService().reloadCallDirectoryExtension();
+      }
+    } catch (_) {}
   }
 
   Future<int> syncWithServer() async {

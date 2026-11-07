@@ -44,6 +44,14 @@ class AutomatedSpamVerifier {
     int score = 0;
 
     // -------------------------------------------------------------------
+    // RÈGLE HEURISTIQUE 0: Arnaque Wangiri (Rappel international surtaxé)
+    // -------------------------------------------------------------------
+    if (PhoneNumberValidator.isWangiriPrefix(rawPhoneNumber)) {
+      score += 95;
+      anomalies.add('Arnaque Wangiri : préfixe international à rappel surtaxé frauduleux');
+    }
+
+    // -------------------------------------------------------------------
     // RÈGLE HEURISTIQUE 1: Origine géographique (Canada / USA vs Hors +1)
     // -------------------------------------------------------------------
     if (!normalized.startsWith('+1')) {
