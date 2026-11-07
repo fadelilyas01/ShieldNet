@@ -18,10 +18,10 @@ class Command(BaseCommand):
         file_path = options.get('file')
         if not file_path:
             candidate_paths = [
+                os.path.join(settings.BASE_DIR, '..', 'ShieldNet', 'assets', 'data', 'preloaded_threat_intel.json'),
                 '../ShieldNet/assets/data/preloaded_threat_intel.json',
                 '../../ShieldNet/assets/data/preloaded_threat_intel.json',
                 'assets/data/preloaded_threat_intel.json',
-                'c:/Projet/Projet synthese/ShieldNet/assets/data/preloaded_threat_intel.json',
             ]
             for p in candidate_paths:
                 if os.path.exists(p):
