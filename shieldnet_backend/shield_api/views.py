@@ -63,6 +63,8 @@ from .services import (
     mask_email,
     get_canonical_email,
 )
+from .idempotency import IdempotentAPIViewMixin, idempotent_mutation
+from .circuit_breaker import db_circuit_breaker
 
 
 def verify_google_id_token(id_token):
@@ -262,7 +264,7 @@ class BlacklistDownloadView(APIView):
         return Response(serializer.data)
 
 
-class SubmitReportView(APIView):
+class SubmitReportView(IdempotentAPIViewMixin, APIView):
     """
     POST /api/v1/reports/
     Soumet un nouveau signalement avec protection stricte anti-pollution BDD.
@@ -292,7 +294,7 @@ class SubmitReportView(APIView):
             )
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-class SubmitSafeReportView(APIView):
+class SubmitSafeReportView(IdempotentAPIViewMixin, APIView):
     """
     POST /api/v1/reports/safe/
     Soumet un avis favorable ou une contestation de faux positif.

@@ -263,6 +263,18 @@ class AdminDashboardTests(TestCase):
         
         with open(css_path, 'r', encoding='utf-8') as f:
             css_content = f.read()
+
+        # Résolution des @import modulaires pour valider l'intégrité globale du bundle
+        if '@import' in css_content:
+            import re
+            static_dir = os.path.dirname(css_path)
+            bundle_parts = [css_content]
+            for import_match in re.findall(r"@import\s+(?:url\()?['\"]([^'\")]+)['\"]\)?;", css_content):
+                imported_file = os.path.normpath(os.path.join(static_dir, import_match))
+                if os.path.exists(imported_file):
+                    with open(imported_file, 'r', encoding='utf-8') as sub_f:
+                        bundle_parts.append(sub_f.read())
+            css_content = '\n'.join(bundle_parts)
         
         # Vérification des variables clés pour éviter tout texte invisible
         self.assertIn('--text-main:', css_content)

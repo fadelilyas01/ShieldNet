@@ -1,0 +1,140 @@
+/* =====================================================================
+   ShieldNet — Interface d'administration & modération
+   Thème adaptatif Clair / Sombre
+   ===================================================================== */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+/* =====================================================================
+   1. DYNAMIC COLOR TOKENS & CSS VARIABLES
+   ===================================================================== */
+:root {
+  --primary: #1d4ed8;
+  --primary-hover: #1d4ed8;
+  --primary-glow: rgba(37, 99, 235, 0.25);
+  
+  --bg-dark: #070b14;
+  --bg-sidebar: #0b0f19;
+  --bg-surface: #0e1526;
+  --bg-card: #111827;
+  --bg-input: #162032;
+  --bg-hover: rgba(255, 255, 255, 0.04);
+  
+  --border-color: rgba(255, 255, 255, 0.08);
+  --border-subtle: rgba(255, 255, 255, 0.04);
+  --border-focus: #3b82f6;
+  
+  --text-main: #f8fafc;
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-faint: #64748b;
+  
+  --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+  
+  --accent-green: #059669;
+  --accent-green-bg: rgba(16, 185, 129, 0.15);
+  --accent-red: #dc2626;
+  --accent-red-bg: rgba(239, 68, 68, 0.15);
+  --accent-amber: #d97706;
+  --accent-amber-bg: rgba(245, 158, 11, 0.15);
+  --accent-cyan: #06b6d4;
+  --accent-cyan-bg: rgba(6, 182, 212, 0.15);
+  --accent-purple: #2563eb;
+  --accent-purple-bg: rgba(37, 99, 235, 0.15);
+  --accent-blue: #3b82f6;
+  --accent-blue-bg: rgba(59, 130, 246, 0.15);
+  /* Framer Motion Easing & Spring Physics Tokens */
+  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --duration-fast: 150ms;
+  --duration-normal: 250ms;
+  --duration-slow: 400ms;
+}
+
+/* Mode Clair Adaptatif Haute Lisibilité (Universal Dual-Engine) */
+html.light-mode,
+body.light-mode,
+html[data-theme="light"],
+body[data-theme="light"],
+[data-theme="light"] {
+  --primary: #1d4ed8;
+  --primary-hover: #1d4ed8;
+  --primary-glow: rgba(37, 99, 235, 0.2);
+  
+  --bg-dark: #f8fafc;
+  --bg-sidebar: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-card: #ffffff;
+  --bg-input: #ffffff;
+  --bg-hover: #f1f5f9;
+  
+  --border-color: #e2e8f0;
+  --border-subtle: #f1f5f9;
+  --border-focus: #2563eb;
+  
+  --text-main: #0f172a;
+  --text-primary: #0f172a;
+  --text-secondary: #1e293b;
+  --text-muted: #475569;
+  --text-faint: #64748b;
+  
+  --card-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  
+  --accent-green: #059669;
+  --accent-green-bg: #ecfdf5;
+  --accent-red: #dc2626;
+  --accent-red-bg: #fef2f2;
+  --accent-amber: #d97706;
+  --accent-amber-bg: #fffbeb;
+  --accent-cyan: #0891b2;
+  --accent-cyan-bg: #ecfeff;
+  --accent-purple: #7c3aed;
+  --accent-purple-bg: #f5f3ff;
+  --accent-blue: #2563eb;
+  --accent-blue-bg: #eff6ff;
+}
+
+/* =====================================================================
+   2. GLOBAL RESET & TYPOGRAPHY
+   ===================================================================== */
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+  background-color: var(--bg-dark) !important;
+  color: var(--text-main) !important;
+  margin: 0;
+  padding: 0;
+  line-height: 1.6 !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  max-width: 100vw !important;
+  overflow-x: hidden !important;
+  width: 100% !important;
+}
+
+p, span, div, td, th, li, label, input, select, textarea {
+  line-height: 1.6 !important;
+}
+
+a:link, a:visited {
+  color: var(--accent-blue);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+a:hover {
+  color: var(--primary-hover);
+}
+
+code, pre, .mono, .hash-code {
+  font-family: 'JetBrains Mono', monospace !important;
+  letter-spacing: 0.02em;
+}
+
+/* Smooth Scrolling & Anchor Offsets */
+html {
+  scroll-behavior: smooth;
+}
