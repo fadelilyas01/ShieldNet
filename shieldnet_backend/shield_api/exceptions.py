@@ -22,8 +22,14 @@ def shieldnet_exception_handler(exc, context):
         elif status_code == 404:
             code_str = 'not_found'
         elif status_code == 429:
+            import time
             code_str = 'rate_limited'
             logger.warning(f"[RateLimit] Débit excessif détecté sur {path}")
+            wait_seconds = getattr(exc, 'wait', None)
+            if wait_seconds is not None:
+                response['Retry-After'] = str(max(1, int(wait_seconds)))
+                response['X-RateLimit-Reset'] = str(int(time.time() + wait_seconds))
+            response['X-RateLimit-Remaining'] = '0'
 
         response.data = {
             'error': str(detail),

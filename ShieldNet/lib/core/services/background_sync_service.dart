@@ -1,5 +1,6 @@
 import 'package:shieldnet/core/utils/logger.dart';
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -38,6 +39,27 @@ void callbackDispatcher() {
       final api = ApiService();
       final count = await api.syncBlacklistWithBackend();
       await DatabaseHelper.instance.checkpointWAL();
+
+      // 2. Synchronisation immédiate du Filtre de Bloom
+      try {
+        final bloomFilter = await api.downloadBloomFilter();
+        if (bloomFilter != null) {
+          final p = await SharedPreferences.getInstance();
+          await p.setString('cached_bloom_filter_json', jsonEncode(bloomFilter.toJson()));
+        }
+      } catch (_) {}
+
+      // 3. Synchronisation et persistance du Filtre de Bloom probabiliste (8 Ko)
+      try {
+        final bloomFilter = await api.downloadBloomFilter();
+        if (bloomFilter != null) {
+          final p = await SharedPreferences.getInstance();
+          await p.setString('cached_bloom_filter_json', jsonEncode(bloomFilter.toJson()));
+          AppLogger.log("[BackgroundSync] Filtre de Bloom synchronisé (${bloomFilter.entriesCount} entrées).");
+        }
+      } catch (bloomErr) {
+        AppLogger.log("[BackgroundSync] Avertissement Bloom Filter: $bloomErr");
+      }
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('last_sync_time', DateTime.now().toIso8601String());
@@ -104,6 +126,15 @@ class BackgroundSyncService {
       final api = ApiService();
       final count = await api.syncBlacklistWithBackend();
       await DatabaseHelper.instance.checkpointWAL();
+
+      // 2. Synchronisation immédiate du Filtre de Bloom
+      try {
+        final bloomFilter = await api.downloadBloomFilter();
+        if (bloomFilter != null) {
+          final p = await SharedPreferences.getInstance();
+          await p.setString('cached_bloom_filter_json', jsonEncode(bloomFilter.toJson()));
+        }
+      } catch (_) {}
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_keyLastSync, DateTime.now().toIso8601String());
