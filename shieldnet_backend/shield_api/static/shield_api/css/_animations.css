@@ -1,0 +1,198 @@
+/* 1. GPU Hardware-Accelerated Keyframes */
+@keyframes socFadeInUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes socScaleIn {
+  from {
+    opacity: 0;
+    transform: scale3d(0.97, 0.97, 1);
+  }
+  to {
+    opacity: 1;
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+@keyframes socShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes socPulseDot {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(0.85);
+  }
+}
+
+/* 2. Container & Card Entrance Stagger */
+.soc-dashboard-wrap,
+.soc-page-container,
+.login-card {
+  animation: socFadeInUp var(--duration-normal) var(--ease-spring) both;
+  will-change: transform, opacity;
+}
+
+.soc-tab-pane.active {
+  animation: socFadeInUp var(--duration-normal) var(--ease-spring) both;
+}
+
+/* 3. Metric & Surface Card GPU Micro-Interactions */
+.metric-card,
+.surface-card,
+.kpi-card,
+.compliance-box {
+  transition: transform var(--duration-normal) var(--ease-spring),
+              box-shadow var(--duration-normal) var(--ease-spring),
+              border-color var(--duration-fast) var(--ease-out);
+  will-change: transform, box-shadow;
+}
+
+.metric-card:hover,
+.surface-card:hover,
+.kpi-card:hover,
+.compliance-box:hover {
+  transform: translateY(-2px) translateZ(0);
+  box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.25);
+  border-color: rgba(59, 130, 246, 0.3);
+}
+
+/* 4. Senior Tactile Button Micro-Interactions (Framer Motion Feel) */
+.btn-senior,
+.ops-btn,
+.triage-action-btn,
+.theme-btn,
+.topbar-action-btn,
+.submit-row input[type="submit"] {
+  transition: transform var(--duration-fast) var(--ease-spring),
+              background var(--duration-fast) var(--ease-out),
+              box-shadow var(--duration-fast) var(--ease-out),
+              border-color var(--duration-fast) var(--ease-out);
+  will-change: transform;
+}
+
+.btn-senior:active,
+.ops-btn:active,
+.triage-action-btn:active,
+.theme-btn:active,
+.topbar-action-btn:active,
+.submit-row input[type="submit"]:active {
+  transform: scale(0.97) translateZ(0) !important;
+}
+
+/* 5. Accessible Focus Visible Ring (WCAG AA) */
+.btn-senior:focus-visible,
+.ops-btn:focus-visible,
+.triage-action-btn:focus-visible,
+.theme-btn:focus-visible,
+.topbar-action-btn:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none !important;
+  box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--border-focus) !important;
+}
+
+/* 6. Skeleton Loading Component (5 Mandatory States: Loading) */
+.soc-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--bg-surface) 25%,
+    var(--bg-hover) 50%,
+    var(--bg-surface) 75%
+  );
+  background-size: 200% 100%;
+  animation: socShimmer 1.8s infinite var(--ease-in-out);
+  border-radius: 6px;
+  display: inline-block;
+}
+
+.soc-skeleton-text {
+  height: 14px;
+  width: 100%;
+  margin: 4px 0;
+}
+
+.soc-skeleton-badge {
+  height: 22px;
+  width: 80px;
+  border-radius: 9999px;
+}
+
+.soc-skeleton-button {
+  height: 34px;
+  width: 90px;
+  border-radius: 6px;
+}
+
+/* 7. Senior Empty State Component (5 Mandatory States: Empty) */
+.soc-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 48px 24px;
+  gap: 12px;
+}
+
+.soc-empty-icon-wrap {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--bg-hover);
+  border: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+}
+
+.soc-empty-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.soc-empty-desc {
+  font-size: 13px;
+  color: var(--text-muted);
+  max-width: 380px;
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* 8. Reduced Motion Accessibility Guard */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+    transform: none !important;
+  }
+}
+
+/* =====================================================================
+   9. SENIOR ULTRA-RESPONSIVE ADAPTIVE SYSTEM (MOBILE, TABLET & DESKTOP)
+   ===================================================================== */
+

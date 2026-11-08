@@ -212,6 +212,7 @@ class IdempotencyMiddleware(MiddlewareMixin):
             )
             response['X-Cache-Lookup'] = 'HIT'
             response['Idempotent-Replay'] = 'true'
+            response['X-Idempotency'] = 'HIT'
             for header, value in cached_entry.get('headers', {}).items():
                 response[header] = value
             return response
@@ -240,5 +241,6 @@ class IdempotencyMiddleware(MiddlewareMixin):
                 cache.set(cache_key, cached_data, timeout=self.CACHE_TIMEOUT_SECONDS)
                 response['X-Cache-Lookup'] = 'MISS'
                 response['Idempotent-Saved'] = 'true'
+                response['X-Idempotency'] = 'MISS'
 
         return response
