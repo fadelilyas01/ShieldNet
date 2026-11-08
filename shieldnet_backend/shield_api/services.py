@@ -555,6 +555,7 @@ class FalsePositiveConsensusService:
             number_obj.masked_number = masked_number
 
         auto_whitelisted = cls.apply_consensus_decision(phone_hash)
+        AIArbitrageProposalEngine.analyze_and_propose(phone_hash=phone_hash, raw_number=masked_number)
         return report, auto_whitelisted
 
     @classmethod
@@ -613,6 +614,34 @@ class ReputationService:
             comment=comment,
         )
 
+        # 1. Vérification d'Immunité Vitale Anti-Faux Positif (Santé / Urgences / Écoles)
+        is_immune, inst_name = ImmunityService.is_immune(phone_hash)
+        if is_immune:
+            number_obj, _ = BlacklistedNumber.objects.select_for_update().get_or_create(
+                phone_hash=phone_hash,
+                defaults={
+                    'category': category,
+                    'masked_number': masked_number,
+                    'reports_count': 1,
+                    'risk_score': 0,
+                    'is_blocked': False,
+                    'is_whitelisted': True,
+                    'whitelist_reason': 'immune_vital_institution',
+                }
+            )
+            number_obj.is_blocked = False
+            number_obj.is_whitelisted = True
+            number_obj.risk_score = 0
+            number_obj.whitelist_reason = 'immune_vital_institution'
+            number_obj.reports_count += 1
+            if masked_number and not number_obj.masked_number:
+                number_obj.masked_number = masked_number
+            number_obj.save()
+
+            # Analyse IA immédiate pour alerter le SOC dans la file d'arbitrage
+            AIArbitrageProposalEngine.analyze_and_propose(phone_hash=phone_hash, raw_number=masked_number)
+            return report
+
         number_obj = BlacklistedNumber.objects.select_for_update().filter(phone_hash=phone_hash).first()
         if not number_obj:
             number_obj = BlacklistedNumber.objects.create(
@@ -653,6 +682,10 @@ class ReputationService:
 
             # Mise à jour du score de consensualité en temps réel
             FalsePositiveConsensusService.apply_consensus_decision(phone_hash)
+
+        # 2. Déclenchement automatique de l'analyse d'arbitrage IA (Human-in-the-Loop)
+        # L'IA évalue si le signalement est cohérent ou s'il s'agit d'un faux utilisateur / faux positif
+        AIArbitrageProposalEngine.analyze_and_propose(phone_hash=phone_hash, raw_number=masked_number)
 
         return report
 
