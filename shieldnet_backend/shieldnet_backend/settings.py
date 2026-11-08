@@ -8,7 +8,7 @@ from django.core.exceptions import ImproperlyConfigured
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # 1. Détection de l'environnement (séparation stricte dev / staging / prod / test)
-IS_TESTING = 'test' in sys.argv or any('test' in arg for arg in sys.argv)
+IS_TESTING = (len(sys.argv) > 1 and sys.argv[1] == 'test') or ('pytest' in sys.argv[0])
 env_detected = os.environ.get('DJANGO_ENV', os.environ.get('ENVIRONMENT', '')).strip().lower()
 is_railway = bool(os.environ.get('RAILWAY_PROJECT_ID') or os.environ.get('RAILWAY_ENVIRONMENT'))
 IS_PRODUCTION = (env_detected == 'production') or is_railway
