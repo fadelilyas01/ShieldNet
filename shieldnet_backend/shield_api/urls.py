@@ -53,6 +53,7 @@ urlpatterns = [
     path('metrics/', PrometheusMetricsView.as_view(), name='prometheus-metrics'),
     path('ai/diagnose/', AIDiagnoseView.as_view(), name='ai-diagnose'),
     path('health/', HealthCheckView.as_view(), name='health-check'),
+    path('healthz/', HealthCheckView.as_view(), name='healthz'),
     path('health/live/', HealthLiveView.as_view(), name='health-live'),
     path('health/ready/', HealthReadyView.as_view(), name='health-ready'),
     path('compliance/norms/', RegionalComplianceNormsView.as_view(), name='compliance-norms'),

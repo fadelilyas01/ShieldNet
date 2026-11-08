@@ -1574,15 +1574,20 @@ class AdminConsensusAuditView(APIView):
 
 class HealthCheckView(APIView):
     """
-    GET /api/v1/health/
+    GET /api/v1/health/ et /api/v1/healthz/
     Sonde de disponibilité et de santé système (Liveness & Readiness Probe).
-    Vérifie la connectivité base de données, les métriques d'exploitation et le statut.
-    Permet à Docker, Kubernetes ou aux outils de supervision d'assurer la haute disponibilité.
+    Vérifie la connectivité base de données, la latence réelle en millisecondes,
+    l'état du circuit breaker, la configuration Sentry et les métriques clés.
+    Conforme aux sondes d'orchestration Kubernetes et Railway Zero-Downtime.
     """
     permission_classes = [permissions.AllowAny]
 
     def get(self, request):
+        import time
         from django.db import connection
+        from .circuit_breaker import db_circuit_breaker
+        from .sentry_config import get_sentry_status
+
         health_data = {
             'status': 'healthy',
             'timestamp': timezone.now().isoformat(),
@@ -1591,17 +1596,20 @@ class HealthCheckView(APIView):
         }
         http_code = status.HTTP_200_OK
 
-        # Sonde de connectivité de la base de données
+        # 1. Sonde de connectivité et latence réelle de la base de données (Supabase)
+        t0 = time.perf_counter()
         try:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT 1;")
                 cursor.fetchone()
+            db_latency_ms = round((time.perf_counter() - t0) * 1000, 2)
             health_data['components']['database'] = {
                 'status': 'up',
                 'engine': connection.vendor,
+                'latency_ms': db_latency_ms,
             }
         except Exception as e:
-            logging.getLogger('shield_api').error(f"Sonde HealthCheck : Erreur base de données: {e}")
+            logging.getLogger('shieldnet.security').error(f"Sonde HealthCheck : Erreur base de données: {e}")
             health_data['status'] = 'unhealthy'
             health_data['components']['database'] = {
                 'status': 'down',
@@ -1609,7 +1617,16 @@ class HealthCheckView(APIView):
             }
             http_code = status.HTTP_503_SERVICE_UNAVAILABLE
 
-        # Métriques sommaires d'activité pour le monitoring
+        # 2. État du Circuit Breaker
+        health_data['components']['circuit_breaker'] = {
+            'state': db_circuit_breaker.state,
+            'failure_count': db_circuit_breaker.failure_count,
+        }
+
+        # 3. État du monitoring Sentry
+        health_data['components']['sentry'] = get_sentry_status()
+
+        # 4. Métriques sommaires d'activité pour le monitoring
         if http_code == status.HTTP_200_OK:
             health_data['components']['metrics'] = {
                 'active_blacklist_count': BlacklistedNumber.objects.filter(is_blocked=True, is_whitelisted=False, risk_score__gte=30).count(),
