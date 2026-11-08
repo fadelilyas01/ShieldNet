@@ -7,8 +7,26 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST, require_GET, require_http_methods
 from django.utils import timezone
-from .models import BlacklistedNumber, SpamReport, SafeReport, AuditLog, AuditLogAction
-from .services import hash_phone_number, mask_phone_number, AutomatedSpamVerifier, FalsePositiveConsensusService, DatabaseSanitizerService
+from .models import (
+    BlacklistedNumber,
+    SpamReport,
+    SafeReport,
+    AuditLog,
+    AuditLogAction,
+    AIDecisionProposal,
+    ImmuneNumberRegistry,
+)
+from .services import (
+    hash_phone_number,
+    mask_phone_number,
+    AutomatedSpamVerifier,
+    UnassignedAndSpoofDetector,
+    ImmunityService,
+    SnowshoeingClusterDetector,
+    AIArbitrageProposalEngine,
+    FalsePositiveConsensusService,
+    DatabaseSanitizerService,
+)
 from .ai_engine import ShieldNetAIEngine
 from .throttles import get_client_ip
 
@@ -68,23 +86,36 @@ def sandbox_check_view(request):
             'updated_at': record.updated_at.strftime('%d/%m/%Y %H:%M') if record.updated_at else '-',
         })
     else:
+        eval_result = UnassignedAndSpoofDetector.evaluate(
+            phone_hash=phone_hash,
+            raw_number=phone_number,
+        )
+        if eval_result['is_spam'] or eval_result['is_unassigned_suspect']:
+            status_label = "SUSPECT D'USURPATION (NON ATTRIBUÉ)"
+        elif eval_result['reputation_status'] == 'verified_safe':
+            status_label = "AUTORISÉ (DE CONFIANCE)"
+        else:
+            status_label = "INCONNU (NON RÉPERTORIÉ)"
+
+        all_anomalies = list(dict.fromkeys(heuristic.get('anomalies', []) + eval_result.get('anomalies', [])))
+
         return JsonResponse({
             'success': True,
             'phone_number': phone_number,
             'phone_hash': phone_hash,
             'masked_number': masked,
             'exists_in_db': False,
-            'is_blocked': False,
+            'is_blocked': eval_result['is_spam'],
             'is_whitelisted': False,
             'whitelist_reason': '',
-            'status': 'INCONNU (SAIN)',
-            'risk_score': heuristic.get('calculated_score', 0),
-            'category': 'unknown',
-            'category_display': 'Non Répertorié',
+            'status': status_label,
+            'risk_score': eval_result['calculated_score'],
+            'category': eval_result['category'] or 'unknown',
+            'category_display': (eval_result['category'] or 'Non Répertorié').replace('_', ' ').title(),
             'reports_count': 0,
             'safe_reports_count': 0,
             'consensus_score': 0.0,
-            'anomalies': heuristic.get('anomalies', []),
+            'anomalies': all_anomalies,
             'ai': ai_diag,
             'updated_at': 'Jamais',
         })
@@ -447,7 +478,14 @@ def admin_triage_dashboard_view(request):
             'risk_score': rec.risk_score if rec else 0,
             'ai': ai_diag,
         })
+        # Auto-génération de proposition décisionnelle IA
+        if not AIDecisionProposal.objects.filter(phone_hash=r.phone_hash, status='PENDING').exists():
+            AIArbitrageProposalEngine.analyze_and_propose(
+                phone_hash=r.phone_hash,
+                raw_number=rec.masked_number if rec and rec.masked_number else None,
+            )
 
+    pending_ai_proposals = AIDecisionProposal.objects.filter(status='PENDING').order_by('-confidence_score')[:10]
     total_pending = SpamReport.objects.count()
     total_blocked = BlacklistedNumber.objects.filter(is_blocked=True).count()
     total_whitelisted = BlacklistedNumber.objects.filter(is_whitelisted=True).count()
@@ -457,6 +495,7 @@ def admin_triage_dashboard_view(request):
         **django_admin.site.each_context(request),
         'title': 'Centre de Triage SOC des Signalements',
         'triage_items': triage_items,
+        'pending_ai_proposals': pending_ai_proposals,
         'page_obj': page_obj,
         'category_filter': category_filter,
         'search_query': search_query,
@@ -466,6 +505,38 @@ def admin_triage_dashboard_view(request):
         'has_permission': True,
     }
     return render(request, 'admin/triage_dashboard.html', context)
+
+@staff_member_required
+@require_POST
+def admin_ai_proposal_action_view(request, proposal_id):
+    """
+    Validation humaine souveraine d'une recommandation IA (Human-in-the-Loop).
+    Permet à l'opérateur SOC d'approuver ou de rejeter en 1 clic la décision formulée par l'IA.
+    """
+    try:
+        data = json.loads(request.body.decode('utf-8'))
+    except Exception:
+        data = request.POST
+
+    action = (data.get('action') or '').strip().lower()
+    notes = (data.get('notes') or '').strip()
+
+    if action == 'approve':
+        success = AIArbitrageProposalEngine.apply_human_approval(proposal_id, request.user, notes)
+    elif action == 'reject':
+        success = AIArbitrageProposalEngine.apply_human_rejection(proposal_id, request.user, notes)
+    else:
+        return JsonResponse({'error': 'Action non supportée (valeurs valides: approve, reject).'}, status=400)
+
+    if not success:
+        return JsonResponse({'error': 'Proposition introuvable ou déjà traitée.'}, status=404)
+
+    return JsonResponse({
+        'success': True,
+        'proposal_id': str(proposal_id),
+        'action': action,
+        'message': f"Décision IA {'approuvée' if action == 'approve' else 'rejetée'} avec succès par l'opérateur.",
+    })
 
 @staff_member_required
 @require_GET

@@ -5588,6 +5588,18 @@ textarea:focus-visible {
   transition: opacity 0.25s ease;
 }
 
+/* Universal Word-Break & Anti-Overflow Protection */
+.hash-code,
+.mono,
+code,
+pre,
+.mono-badge,
+.sb-cat-val,
+.result-phone-title {
+  word-break: break-all !important;
+  overflow-wrap: anywhere !important;
+}
+
 /* =====================================================================
    BREAKPOINT 1 : TABLETTES & ÉCRANS ÉTROITS (< 1024px)
    ===================================================================== */
@@ -5613,15 +5625,19 @@ textarea:focus-visible {
     left: 0 !important;
     top: 0 !important;
     bottom: 0 !important;
-    width: 280px !important;
+    width: min(300px, 85vw) !important;
     max-width: 85vw !important;
     min-width: 0 !important;
     height: 100vh !important;
     height: 100dvh !important;
     z-index: 9999 !important;
     transform: translateX(-100%) !important;
-    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1) !important;
     box-shadow: 0 0 35px rgba(0, 0, 0, 0.6) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
   }
 
   .soc-sidebar.is-open {
@@ -5642,7 +5658,7 @@ textarea:focus-visible {
   }
 
   .soc-topbar {
-    padding: 0 18px !important;
+    padding: 0 16px !important;
   }
 
   /* Grilles à 2 colonnes transformées en colonne simple */
@@ -5671,8 +5687,16 @@ textarea:focus-visible {
     min-width: 0 !important;
   }
 
+  .metrics-grid,
+  .kpi-grid,
+  .sandbox-metrics-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 12px !important;
+  }
+
   /* Listes de changement Django Admin & Protection Anti-Débordement Flex */
   #changelist {
+    display: flex !important;
     flex-direction: column !important;
     gap: 20px !important;
     width: 100% !important;
@@ -5685,6 +5709,7 @@ textarea:focus-visible {
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
+    order: 1 !important;
   }
 
   .changelist-form-container {
@@ -5695,20 +5720,37 @@ textarea:focus-visible {
 
   #changelist-filter {
     width: 100% !important;
+    max-width: 100% !important;
     min-width: 0 !important;
     order: 2 !important;
-    margin-top: 16px !important;
+    position: static !important;
+    margin-top: 20px !important;
+    box-sizing: border-box !important;
+    border-left: none !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 12px !important;
   }
 
-  .triage-panel {
+  /* Conteneurs de Tableaux Défilables avec Scrollbar Fluide */
+  .results,
+  .table-container,
+  .triage-panel,
+  .tabular,
+  .tabular fieldset.module {
     overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
     max-width: 100% !important;
     width: 100% !important;
-    -webkit-overflow-scrolling: touch !important;
+    display: block !important;
+    border-radius: 10px !important;
   }
 
-  .triage-table {
-    min-width: 650px !important;
+  #result_list,
+  .triage-table,
+  .tabular table {
+    min-width: 680px !important;
+    width: 100% !important;
+    display: table !important;
   }
 }
 
@@ -5716,21 +5758,27 @@ textarea:focus-visible {
    BREAKPOINT 2 : SMARTPHONES & APPAREILS MOBILES (< 768px)
    ===================================================================== */
 @media (max-width: 767px) {
-  /* Barre Supérieure Compacte */
+  /* Barre Supérieure Ultra-Compacte */
   .soc-topbar {
     padding: 0 12px !important;
-    height: 56px !important;
+    height: 58px !important;
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
   }
 
   .topbar-left {
-    gap: 10px !important;
-    flex: 1 !important;
+    gap: 8px !important;
+    flex: 1 1 auto !important;
     min-width: 0 !important;
+    display: flex !important;
+    align-items: center !important;
   }
 
   .soc-breadcrumbs {
     font-size: 12px !important;
-    max-width: 180px !important;
+    max-width: 135px !important;
+    min-width: 0 !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
     white-space: nowrap !important;
@@ -5738,26 +5786,36 @@ textarea:focus-visible {
 
   .topbar-right {
     gap: 6px !important;
+    flex-shrink: 0 !important;
+    display: flex !important;
+    align-items: center !important;
   }
 
-  /* Masquer les labels longs pour préserver l'espace */
-  .status-text,
+  /* Masquer les labels textuels pour ne conserver que les boutons icônes épurés */
+  .status-indicator,
   .theme-btn-text,
-  .refresh-btn span:last-child {
+  .refresh-btn span:not(.action-btn-icon),
+  .soc-logout-topbar-btn span:not(.action-btn-icon) {
     display: none !important;
   }
 
-  .topbar-action-btn {
-    padding: 6px !important;
-    width: 36px !important;
-    height: 36px !important;
-    min-width: 36px !important;
+  .topbar-action-btn,
+  .soc-logout-topbar-btn {
+    padding: 0 !important;
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px !important;
+    display: inline-flex !important;
+    align-items: center !important;
     justify-content: center !important;
     border-radius: 8px !important;
+    box-sizing: border-box !important;
   }
 
-  .status-indicator {
-    padding: 6px 8px !important;
+  .topbar-logout-form {
+    display: inline-flex !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
 
   /* Conteneur de Page & Espacements */
@@ -5767,6 +5825,8 @@ textarea:focus-visible {
     padding: 14px 10px !important;
     max-width: 100vw !important;
     overflow-x: hidden !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
   }
 
   .soc-page-header {
@@ -5776,7 +5836,7 @@ textarea:focus-visible {
 
   .soc-header-content {
     flex-direction: column !important;
-    align-items: flex-start !important;
+    align-items: stretch !important;
     gap: 12px !important;
   }
 
@@ -5795,22 +5855,26 @@ textarea:focus-visible {
   .soc-header-actions {
     width: 100% !important;
     display: flex !important;
-    flex-wrap: wrap !important;
+    flex-direction: column !important;
     gap: 8px !important;
   }
 
   .soc-header-actions .btn-senior {
-    flex: 1 1 calc(50% - 4px) !important;
+    width: 100% !important;
     justify-content: center !important;
-    font-size: 12px !important;
-    padding: 9px 12px !important;
-    min-height: 40px !important;
+    font-size: 13px !important;
+    padding: 10px 14px !important;
+    min-height: 44px !important;
+    border-radius: 8px !important;
+    box-sizing: border-box !important;
   }
 
   .soc-status-badge {
     width: 100% !important;
     justify-content: center !important;
     font-size: 11.5px !important;
+    min-height: 36px !important;
+    box-sizing: border-box !important;
   }
 
   /* Onglets Horizontaux Défilables */
@@ -5832,14 +5896,15 @@ textarea:focus-visible {
     white-space: nowrap !important;
     flex-shrink: 0 !important;
     font-size: 12px !important;
-    padding: 8px 14px !important;
+    padding: 9px 14px !important;
+    min-height: 40px !important;
   }
 
   /* Grilles de Métriques KPI : 2 Colonnes Fluides */
   .metrics-grid,
   .kpi-grid,
   .sandbox-metrics-grid {
-    grid-template-columns: 1fr 1fr !important;
+    grid-template-columns: repeat(2, 1fr) !important;
     gap: 10px !important;
     margin-bottom: 16px !important;
   }
@@ -5849,6 +5914,9 @@ textarea:focus-visible {
   .sb-metric-box {
     padding: 12px 10px !important;
     border-radius: 10px !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    word-break: break-word !important;
   }
 
   .metric-label,
@@ -5871,19 +5939,22 @@ textarea:focus-visible {
   /* Tableaux Adaptatifs avec Défilement Doux */
   .table-container,
   .results,
+  .triage-panel,
+  .tabular,
   #result_list {
     overflow-x: auto !important;
     -webkit-overflow-scrolling: touch !important;
     width: 100% !important;
     max-width: 100% !important;
-    display: block !important;
     border-radius: 10px !important;
   }
 
   .data-table th,
   .data-table td,
   #result_list th,
-  #result_list td {
+  #result_list td,
+  .triage-table th,
+  .triage-table td {
     padding: 10px 8px !important;
     font-size: 12px !important;
     white-space: nowrap !important;
@@ -5894,13 +5965,20 @@ textarea:focus-visible {
   .sandbox-header-card,
   .sandbox-input-card,
   .sandbox-results-panel {
-    padding: 16px 12px !important;
+    padding: 14px 12px !important;
     border-radius: 12px !important;
+    box-sizing: border-box !important;
   }
 
   .triage-header-card,
   .sandbox-header-card {
     flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+  }
+
+  .header-left {
+    display: flex !important;
     align-items: flex-start !important;
     gap: 12px !important;
   }
@@ -5908,21 +5986,25 @@ textarea:focus-visible {
   .header-right {
     width: 100% !important;
     display: flex !important;
-    flex-wrap: wrap !important;
+    flex-direction: column !important;
     gap: 8px !important;
   }
 
   .header-right .ops-btn {
     width: 100% !important;
     justify-content: center !important;
+    min-height: 42px !important;
+    box-sizing: border-box !important;
   }
 
   /* Formulaires de Filtre et Recherche */
   .filter-form,
   .sandbox-search-row {
+    display: flex !important;
     flex-direction: column !important;
     width: 100% !important;
     gap: 10px !important;
+    box-sizing: border-box !important;
   }
 
   .search-input-wrap,
@@ -5933,11 +6015,13 @@ textarea:focus-visible {
     width: 100% !important;
     max-width: 100% !important;
     min-height: 44px !important;
+    box-sizing: border-box !important;
+    border-radius: 8px !important;
   }
 
   .results-top-bar {
     flex-direction: column !important;
-    align-items: flex-start !important;
+    align-items: stretch !important;
     gap: 12px !important;
   }
 
@@ -5951,47 +6035,106 @@ textarea:focus-visible {
   .triage-action-btn {
     width: 100% !important;
     justify-content: center !important;
-    min-height: 42px !important;
+    min-height: 44px !important;
+    border-radius: 8px !important;
+    box-sizing: border-box !important;
   }
 
-  /* Django Admin Formulaires d'Édition */
+  /* Django Admin Formulaires d'Édition (.change-form) */
   .form-row {
+    display: flex !important;
     flex-direction: column !important;
     align-items: stretch !important;
     gap: 6px !important;
-    padding: 10px 0 !important;
+    padding: 12px 0 !important;
+    border-bottom: 1px solid var(--border-subtle) !important;
+    box-sizing: border-box !important;
   }
 
   .form-row label {
     width: 100% !important;
-    font-size: 12.5px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
     margin-bottom: 4px !important;
   }
 
   .form-row input[type="text"],
   .form-row input[type="password"],
   .form-row input[type="email"],
+  .form-row input[type="url"],
+  .form-row input[type="number"],
   .form-row select,
   .form-row textarea {
     width: 100% !important;
     max-width: 100% !important;
     min-height: 44px !important;
-    font-size: 14.5px !important;
+    font-size: 16px !important; /* Prévient le zoom intempestif sur iOS Safari */
+    border-radius: 8px !important;
+    box-sizing: border-box !important;
+  }
+
+  .form-row.checkbox-row,
+  .form-row:has(input[type="checkbox"]) {
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 10px !important;
+  }
+
+  .form-row.checkbox-row label,
+  .form-row:has(input[type="checkbox"]) label {
+    width: auto !important;
+    margin-bottom: 0 !important;
+    cursor: pointer !important;
+  }
+
+  .form-row input[type="checkbox"] {
+    width: 20px !important;
+    height: 20px !important;
+    min-height: 20px !important;
+    flex-shrink: 0 !important;
+    cursor: pointer !important;
   }
 
   .submit-row {
+    display: flex !important;
     flex-direction: column !important;
     gap: 10px !important;
     align-items: stretch !important;
-    padding: 16px 0 !important;
+    padding: 16px 12px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    background: var(--bg-card) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 12px !important;
+    margin-top: 20px !important;
   }
 
   .submit-row input[type="submit"],
-  .submit-row a {
+  .submit-row a,
+  .submit-row .deletelink-box {
     width: 100% !important;
-    min-height: 44px !important;
+    min-height: 46px !important;
+    display: flex !important;
+    align-items: center !important;
     justify-content: center !important;
     text-align: center !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    border-radius: 8px !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+  }
+
+  .submit-row .deletelink-box a.deletelink {
+    width: 100% !important;
+    min-height: 44px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border-radius: 8px !important;
+    background: rgba(239, 68, 68, 0.12) !important;
+    border: 1px solid rgba(239, 68, 68, 0.35) !important;
+    color: #ef4444 !important;
   }
 
   /* Django Admin Barre d'outils objet (Boutons Ajouter / Historique) */
@@ -6016,6 +6159,9 @@ textarea:focus-visible {
     min-height: 44px !important;
     box-sizing: border-box !important;
     text-align: center !important;
+    border-radius: 8px !important;
+    display: flex !important;
+    align-items: center !important;
   }
 
   /* Barre de recherche Changelist */
@@ -6024,6 +6170,7 @@ textarea:focus-visible {
   }
 
   #changelist-search > div {
+    display: flex !important;
     flex-direction: column !important;
     align-items: stretch !important;
     gap: 8px !important;
@@ -6035,16 +6182,20 @@ textarea:focus-visible {
     max-width: 100% !important;
     min-width: 0 !important;
     height: 44px !important;
+    font-size: 16px !important;
     box-sizing: border-box !important;
+    border-radius: 8px !important;
   }
 
   #changelist-search input[type="submit"] {
     width: 100% !important;
     height: 44px !important;
+    border-radius: 8px !important;
   }
 
   /* Barre d'actions groupées Changelist */
   .actions {
+    display: flex !important;
     flex-direction: column !important;
     align-items: stretch !important;
     gap: 10px !important;
@@ -6052,9 +6203,11 @@ textarea:focus-visible {
     width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
+    border-radius: 10px !important;
   }
 
   .actions label {
+    display: flex !important;
     flex-direction: column !important;
     align-items: stretch !important;
     gap: 6px !important;
@@ -6066,7 +6219,9 @@ textarea:focus-visible {
     min-width: 0 !important;
     max-width: 100% !important;
     height: 44px !important;
+    font-size: 14px !important;
     box-sizing: border-box !important;
+    border-radius: 8px !important;
   }
 
   .actions button.button {
@@ -6074,26 +6229,53 @@ textarea:focus-visible {
     min-height: 44px !important;
     justify-content: center !important;
     text-align: center !important;
+    border-radius: 8px !important;
+    font-weight: 600 !important;
   }
 
   .actions .action-counter {
-    margin-left: 0 !important;
+    margin: 0 !important;
     text-align: center !important;
     width: 100% !important;
+    font-size: 12px !important;
+  }
+
+  /* Checkbox Touch Targets dans le Changelist */
+  .action-checkbox input[type="checkbox"],
+  #action-toggle {
+    width: 18px !important;
+    height: 18px !important;
+    cursor: pointer !important;
   }
 
   /* Pagination Changelist */
   .paginator {
+    display: flex !important;
     flex-wrap: wrap !important;
     justify-content: center !important;
     gap: 6px !important;
     font-size: 12px !important;
+    padding: 12px 0 !important;
   }
 
   /* Centre de triage : Bouton Retour */
   .topbar-return-btn {
     width: 100% !important;
     justify-content: center !important;
+    min-height: 42px !important;
+    border-radius: 8px !important;
+  }
+
+  /* Messages & Alertes Système */
+  .soc-messages-list {
+    width: 100% !important;
+    margin-bottom: 14px !important;
+  }
+
+  .soc-alert {
+    padding: 10px 12px !important;
+    font-size: 12.5px !important;
+    border-radius: 8px !important;
   }
 
   /* Pied de Page Épuré */
@@ -6124,44 +6306,75 @@ textarea:focus-visible {
 }
 
 /* =====================================================================
-   BREAKPOINT 3 : TRÈS PETITS SMARTPHONES (< 420px)
+   BREAKPOINT 3 : SMARTPHONES COMPACTS & ULTRA-PORTABLES (< 480px)
    ===================================================================== */
-@media (max-width: 419px) {
+@media (max-width: 479px) {
+  .soc-topbar {
+    height: 54px !important;
+    padding: 0 10px !important;
+  }
+
+  .soc-mobile-menu-btn {
+    width: 34px !important;
+    height: 34px !important;
+  }
+
+  .topbar-action-btn,
+  .soc-logout-topbar-btn {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+  }
+
+  .soc-breadcrumbs {
+    max-width: 100px !important;
+    font-size: 11px !important;
+  }
+
+  .soc-body-container,
+  #content,
+  #content-main {
+    padding: 12px 8px !important;
+  }
+
   .metrics-grid,
   .kpi-grid,
   .sandbox-metrics-grid {
     grid-template-columns: 1fr !important;
+    gap: 8px !important;
   }
 
-  .soc-header-actions .btn-senior {
-    flex: 1 1 100% !important;
+  .data-card,
+  .surface-card,
+  .triage-panel,
+  .sandbox-results-panel {
+    padding: 12px 10px !important;
+  }
+
+  .soc-page-heading,
+  .soc-page-title,
+  .page-main-title {
+    font-size: 16px !important;
   }
 
   .brand-name {
     font-size: 14px !important;
   }
 
-  .status-indicator {
-    display: none !important;
+  .user-avatar {
+    width: 34px !important;
+    height: 34px !important;
+    font-size: 13px !important;
   }
 
-  .soc-breadcrumbs {
-    max-width: 120px !important;
-    font-size: 11px !important;
+  .user-name {
+    font-size: 12.5px !important;
   }
 
-  .topbar-action-btn {
-    width: 32px !important;
-    height: 32px !important;
-    min-width: 32px !important;
-    padding: 4px !important;
-  }
-
-  .data-card, .surface-card, .triage-panel, .sandbox-results-panel {
-    padding: 12px 8px !important;
-  }
-
-  .triage-table th, .triage-table td {
+  .triage-table th,
+  .triage-table td,
+  #result_list th,
+  #result_list td {
     padding: 8px 6px !important;
     font-size: 11.5px !important;
   }

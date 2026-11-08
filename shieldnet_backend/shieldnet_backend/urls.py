@@ -18,6 +18,7 @@ from shield_api.admin_views import (
     admin_triage_dashboard_view,
     admin_sandbox_dashboard_view,
     admin_honeypot_view,
+    admin_ai_proposal_action_view,
 )
 
 ADMIN_SLUG = getattr(settings, 'DJANGO_ADMIN_URL', 'shield-ops-gateway').strip('/')
@@ -34,6 +35,7 @@ urlpatterns = [
     path(f'{ADMIN_SLUG}/operations/consensus/', trigger_consensus_view, name='admin-trigger-consensus'),
     path(f'{ADMIN_SLUG}/operations/purge/', trigger_purge_view, name='admin-trigger-purge'),
     path(f'{ADMIN_SLUG}/operations/triage/action/', triage_action_view, name='admin-triage-action'),
+    path(f'{ADMIN_SLUG}/operations/ai-proposals/<uuid:proposal_id>/action/', admin_ai_proposal_action_view, name='admin-ai-proposal-action'),
     path(f'{ADMIN_SLUG}/operations/telemetry/live/', telemetry_live_view, name='admin-telemetry-live'),
     path(f'{ADMIN_SLUG}/operations/report/executive/', executive_report_view, name='admin-report-executive'),
 

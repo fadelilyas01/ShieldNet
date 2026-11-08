@@ -177,6 +177,9 @@ class AuditLogAction(models.TextChoices):
     PURGE_DATABASE = 'PURGE_DATABASE', 'Purge de la Base'
     PASSWORD_CHANGE = 'PASSWORD_CHANGE', 'Changement de Mot de Passe'
     HONEYPOT_TRIGGERED = 'HONEYPOT_TRIGGERED', 'Honeypot Déclenché'
+    AI_PROPOSAL_APPROVED = 'AI_PROPOSAL_APPROVED', 'Approbation Décision IA'
+    AI_PROPOSAL_REJECTED = 'AI_PROPOSAL_REJECTED', 'Rejet Décision IA'
+    IMMUNITY_REGISTERED = 'IMMUNITY_REGISTERED', 'Enregistrement Immunité'
 
 class AuditLog(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -253,4 +256,115 @@ def create_or_update_user_profile(sender, instance, created, **kwargs):
     else:
         if hasattr(instance, 'profile'):
             instance.profile.save()
+
+
+# =========================================================================
+# REGISTRE D'IMMUNITÉ INSTITUTIONNELLE & PROPOSITIONS DÉCISIONNELLES IA
+# =========================================================================
+
+class InstitutionCategoryChoices(models.TextChoices):
+    HEALTH_HOSPITAL = 'health', 'Santé / Hôpitaux / Cliniques / 811'
+    EMERGENCY_SECURITY = 'emergency', 'Urgence / Police / Pompiers / 911'
+    EDUCATION_SCHOOL = 'education', 'Éducation / Écoles / Universités'
+    PUBLIC_SERVICE = 'public_service', 'Services Publics / Ville / 311'
+    FINANCIAL_FRAUD_ALERT = 'financial_alert', 'Alerte Fraude Bancaire / 2FA'
+
+
+class ImmuneNumberRegistry(models.Model):
+    """
+    Registre d'Immunité Institutionnelle et de Santé Publique.
+    Tout numéro présent dans ce registre bénéficie d'une immunité totale :
+    il ne peut être bloqué automatiquement, éliminant les faux positifs critiques.
+    """
+    phone_hash = models.CharField(
+        max_length=64,
+        unique=True,
+        db_index=True,
+        validators=[sha256_validator],
+        help_text="Empreinte SHA-256 anonymisée du numéro protégé"
+    )
+    institution_name = models.CharField(
+        max_length=150,
+        help_text="Nom officiel de l'établissement (ex: CHU Sainte-Justine, Info-Santé 811)"
+    )
+    category = models.CharField(
+        max_length=30,
+        choices=InstitutionCategoryChoices.choices,
+        default=InstitutionCategoryChoices.HEALTH_HOSPITAL
+    )
+    masked_number = models.CharField(
+        max_length=30,
+        blank=True,
+        null=True,
+        help_text="Numéro masqué pour affichage de supervision"
+    )
+    notes = models.TextField(blank=True, default='')
+    is_active = models.BooleanField(default=True, help_text="Immunité active")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Registre d'Immunité Télécom"
+        verbose_name_plural = "Registres d'Immunité (Santé & Urgences)"
+        ordering = ['institution_name']
+        indexes = [
+            models.Index(fields=['phone_hash', 'is_active'], name='idx_immune_hash_active'),
+        ]
+
+    def __str__(self):
+        return f"{self.institution_name} ({self.get_category_display()})"
+
+
+class AIProposalActionChoices(models.TextChoices):
+    BLOCK_PERMANENT = 'BLOCK_PERMANENT', 'Inscrire en Liste Noire (Bloquer)'
+    WHITELIST_CONFIRMED = 'WHITELIST_CONFIRMED', 'Blanchir et Débloquer (Faux Positif)'
+    IMMUNIZE_INSTITUTION = 'IMMUNIZE_INSTITUTION', 'Accorder l\'Immunité Institutionnelle'
+    SUSPEND_MONITOR = 'SUSPEND_MONITOR', 'Maintenir sous Veille Active'
+
+
+class AIRiskLevelChoices(models.TextChoices):
+    GREEN = 'GREEN', 'Vert (Faible Risque - Autoriser)'
+    YELLOW = 'YELLOW', 'Jaune (Risque Modéré - Informer)'
+    ORANGE = 'ORANGE', 'Orange (Risque Élevé - Filtrer/Call Screen)'
+    RED = 'RED', 'Rouge (Risque Critique - Rejet Immédiat)'
+
+
+class AIProposalStatusChoices(models.TextChoices):
+    PENDING = 'PENDING', 'En Attente de Validation Humaine'
+    APPROVED = 'APPROVED', 'Approuvé par Opérateur SOC'
+    REJECTED = 'REJECTED', 'Rejeté par Opérateur SOC'
+
+
+class AIDecisionProposal(models.Model):
+    """
+    File d'arbitrage et de propositions décisionnelles par IA (Human-in-the-Loop).
+    L'IA analyse les signaux faibles, l'usurpation et le snowshoeing, formule une recommandation
+    argumentée, et attend la validation souveraine d'un opérateur humain.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    phone_hash = models.CharField(max_length=64, db_index=True, validators=[sha256_validator])
+    masked_number = models.CharField(max_length=30, blank=True, null=True)
+    proposed_action = models.CharField(max_length=30, choices=AIProposalActionChoices.choices)
+    confidence_score = models.FloatField(default=0.0, help_text="Confiance du modèle IA de 0.0 à 1.0")
+    risk_level = models.CharField(max_length=10, choices=AIRiskLevelChoices.choices, default=AIRiskLevelChoices.YELLOW)
+    reasoning_fr = models.TextField(help_text="Explication pédagogique en français pour l'opérateur")
+    detected_patterns = models.JSONField(default=list, help_text="Liste des anomalies et motifs détectés")
+    status = models.CharField(max_length=20, choices=AIProposalStatusChoices.choices, default=AIProposalStatusChoices.PENDING, db_index=True)
+    reviewed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='reviewed_proposals')
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_notes = models.TextField(blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Recommandation Décisionnelle IA"
+        verbose_name_plural = "Recommandations IA (Human-in-the-Loop)"
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['status', 'created_at'], name='idx_ai_prop_status_created'),
+            models.Index(fields=['phone_hash', 'status'], name='idx_ai_prop_hash_status'),
+        ]
+
+    def __str__(self):
+        return f"Proposition IA [{self.get_proposed_action_display()}] sur {self.phone_hash[:10]} ({round(self.confidence_score * 100)}%)"
 

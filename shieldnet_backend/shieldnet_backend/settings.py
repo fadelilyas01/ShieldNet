@@ -566,19 +566,15 @@ LOGGING = {
 
 # 15. Observabilité & Monitoring des Erreurs Sentry (Zero-Crash & Loi 25 PII Scrubbing)
 SENTRY_DSN = os.environ.get('SENTRY_DSN', '').strip()
-if SENTRY_DSN and 'placeholder' not in SENTRY_DSN.lower() and not IS_TESTING:
-    try:
-        import sentry_sdk
-        from sentry_sdk.integrations.django import DjangoIntegration
+try:
+    from shield_api.sentry_config import init_sentry
+    init_sentry(
+        dsn=SENTRY_DSN,
+        debug=DEBUG,
+        is_production=IS_PRODUCTION,
+        is_testing=IS_TESTING,
+    )
+except Exception as _sentry_err:
+    import logging
+    logging.getLogger('shieldnet.security').warning("Initialisation Sentry backend ignoree: %s", _sentry_err)
 
-        sentry_sdk.init(
-            dsn=SENTRY_DSN,
-            integrations=[DjangoIntegration()],
-            traces_sample_rate=0.2 if not DEBUG else 1.0,
-            profiles_sample_rate=0.1,
-            send_default_pii=False,
-            environment='production' if IS_PRODUCTION else 'development',
-        )
-    except Exception as _sentry_err:
-        import logging
-        logging.getLogger('shieldnet.security').warning("Initialisation Sentry backend ignoree: %s", _sentry_err)

@@ -97,6 +97,13 @@ class CheckNumberResponseSerializer(serializers.Serializer):
     consensus_score = serializers.FloatField(default=0.0)
     is_whitelisted = serializers.BooleanField(default=False)
     whitelist_reason = serializers.CharField(allow_null=True, required=False)
+    reputation_status = serializers.CharField(default='unverified', required=False)
+    action_recommendation = serializers.CharField(default='ALLOW', required=False)
+    is_immune = serializers.BooleanField(default=False, required=False)
+    snowshoeing_detected = serializers.BooleanField(default=False, required=False)
+    is_unassigned_suspect = serializers.BooleanField(default=False, required=False)
+    attestation = serializers.CharField(allow_null=True, required=False)
+    anomalies = serializers.ListField(child=serializers.CharField(), default=list, required=False)
 
 class BatchCheckRequestSerializer(serializers.Serializer):
     """
