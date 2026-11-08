@@ -616,6 +616,15 @@
       }
     });
 
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const sidebar = document.querySelector('.soc-sidebar');
+        if (sidebar && sidebar.classList.contains('is-open')) {
+          toggleMobileSidebar();
+        }
+      }
+    });
+
     if (window.lucide) {
       lucide.createIcons();
     }

@@ -1,0 +1,275 @@
+from django.test import TestCase, Client
+from django.contrib.auth import get_user_model
+from django.urls import reverse
+from rest_framework.test import APIClient
+from rest_framework import status
+
+from shield_api.models import (
+    ImmuneNumberRegistry,
+    AIDecisionProposal,
+    AIProposalActionChoices,
+    AIProposalStatusChoices,
+    AIRiskLevelChoices,
+    BlacklistedNumber,
+    AuditLog,
+    AuditLogAction,
+)
+from shield_api.services import (
+    ImmunityService,
+    SnowshoeingClusterDetector,
+    AIArbitrageProposalEngine,
+    hash_phone_number,
+)
+
+User = get_user_model()
+
+
+class ImmunityServiceTestCase(TestCase):
+    """
+    Vérification du registre d'immunité institutionnelle vitale (Anti-Faux Positifs).
+    Garantit qu'aucun service d'urgence, hôpital ou ligne de crise ne soit bloqué par erreur.
+    """
+
+    def setUp(self):
+        ImmunityService.seed_default_institutions()
+        self.user = User.objects.create_user(
+            username="citizen_user",
+            password="StrongPassword2026!",
+        )
+
+    def test_vital_institutions_are_immune(self):
+        """Les services d'urgence et lignes de crise vitales doivent être reconnus comme immunisés."""
+        # Info-Santé 811
+        p_hash_811 = hash_phone_number("+1 811")
+        is_immune, inst_name = ImmunityService.is_immune(p_hash_811)
+        self.assertTrue(is_immune)
+        self.assertIn("Info-Santé", inst_name)
+
+        # Ligne de crise du suicide 988
+        p_hash_988 = hash_phone_number("+1 988")
+        is_immune, inst_name = ImmunityService.is_immune(p_hash_988)
+        self.assertTrue(is_immune)
+        self.assertIn("988", inst_name)
+
+        # Numéro ordinaire non immunisé
+        unknown_hash = hash_phone_number("+1 514 999 8877")
+        is_immune, inst_name = ImmunityService.is_immune(unknown_hash)
+        self.assertFalse(is_immune)
+        self.assertEqual(inst_name, "")
+
+    def test_custom_institution_registration(self):
+        """L'enregistrement d'une nouvelle institution vitale doit l'immuniser immédiatement."""
+        raw_number = "+1 514 340 8222"
+        inst = ImmunityService.register_institution(
+            raw_number=raw_number,
+            institution_name="Hôpital Général Juif",
+            category="health",
+            notes="Centre hospitalier de référence",
+        )
+        self.assertIsNotNone(inst)
+
+        p_hash = hash_phone_number(raw_number)
+        is_immune, retrieved_name = ImmunityService.is_immune(p_hash)
+        self.assertTrue(is_immune)
+        self.assertEqual(retrieved_name, "Hôpital Général Juif")
+
+    def test_api_check_immune_number_returns_zero_risk_and_allow(self):
+        """
+        Un appel API de vérification sur un numéro immunisé doit impérativement retourner
+        risk_score: 0, is_spam: False, is_immune: True, action_recommendation: ALLOW.
+        """
+        client = APIClient()
+        client.force_authenticate(user=self.user)
+        raw_number = "+1 988"
+        p_hash = hash_phone_number(raw_number)
+
+        url = reverse('check-number', kwargs={'phone_hash': p_hash})
+        response = client.get(f"{url}?raw_number={raw_number}")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()
+        self.assertEqual(data['risk_score'], 0)
+        self.assertFalse(data['is_spam'])
+        self.assertTrue(data['is_immune'])
+        self.assertEqual(data['action_recommendation'], 'ALLOW')
+        self.assertEqual(data['reputation_status'], 'confirmed_safe')
+
+
+class SnowshoeingClusterDetectorTestCase(TestCase):
+    """
+    Vérification de la détection de dispersion par blocs contigus (Snowshoeing / Anti-Faux Négatifs).
+    """
+
+    def test_no_snowshoeing_on_clean_block(self):
+        """Un bloc contigu sans numéros malveillants ne doit pas déclencher d'alerte."""
+        raw_number = "+1 514 800 1234"
+        result = SnowshoeingClusterDetector.evaluate_cluster(raw_number=raw_number)
+        self.assertFalse(result['is_snowshoeing'])
+        self.assertEqual(result['active_cluster_count'], 0)
+
+    def test_snowshoeing_detected_when_cluster_has_multiple_offenders(self):
+        """
+        Si 2 numéros ou plus d'une même tranche /24 (ex: +1 514 777 88xx) sont déjà bloqués,
+        tout appel émanant d'un autre numéro de la même tranche doit activer l'alerte Snowshoeing.
+        """
+        # Création de 2 numéros malveillants dans le bloc +1 514 777 88xx
+        num1 = "+1 514 777 8810"
+        num2 = "+1 514 777 8825"
+        BlacklistedNumber.objects.create(
+            phone_hash=hash_phone_number(num1),
+            masked_number="+1 514 777 88**",
+            category="fraud",
+            risk_score=95,
+            is_blocked=True,
+            is_whitelisted=False,
+        )
+        BlacklistedNumber.objects.create(
+            phone_hash=hash_phone_number(num2),
+            masked_number="+1 514 777 88**",
+            category="robocall",
+            risk_score=90,
+            is_blocked=True,
+            is_whitelisted=False,
+        )
+
+        # Évaluation d'un 3ème numéro du même bloc /24
+        target_number = "+1 514 777 8899"
+        result = SnowshoeingClusterDetector.evaluate_cluster(raw_number=target_number)
+
+        self.assertTrue(result['is_snowshoeing'])
+        self.assertGreaterEqual(result['active_cluster_count'], 2)
+        self.assertIn("+1 514 777 88", result['cluster_prefix'])
+        self.assertIn("Snowshoeing", result['description'])
+
+
+class AIArbitrageProposalEngineTestCase(TestCase):
+    """
+    Vérification du moteur d'arbitrage IA assisté par validation humaine (Human-in-the-Loop).
+    L'IA ne prend pas de décision autonome destructrice : elle soumet une proposition
+    argumentée en base de données et attend la validation souveraine de l'opérateur SOC.
+    """
+
+    def setUp(self):
+        self.operator = User.objects.create_superuser(
+            username="soc_lead",
+            email="soc@shieldnet.local",
+            password="SecurePassword2026!",
+        )
+
+    def test_analyze_and_propose_creates_pending_proposal(self):
+        """L'analyse d'un numéro usurpé ou non attribué génère une proposition PENDING."""
+        raw_number = "+1 514 911 1234"  # Central N11 invalide
+        p_hash = hash_phone_number(raw_number)
+
+        proposal = AIArbitrageProposalEngine.analyze_and_propose(
+            phone_hash=p_hash,
+            raw_number=raw_number,
+        )
+
+        self.assertIsNotNone(proposal)
+        self.assertEqual(proposal.status, AIProposalStatusChoices.PENDING)
+        self.assertEqual(proposal.proposed_action, AIProposalActionChoices.BLOCK_PERMANENT)
+        self.assertEqual(proposal.risk_level, AIRiskLevelChoices.RED)
+        self.assertIn("usurpation", proposal.reasoning_fr.lower())
+
+    def test_apply_human_approval_executes_action_and_logs_audit(self):
+        """L'approbation humaine applique l'action en base et consigne l'audit immuable."""
+        raw_number = "+1 514 888 5678"
+        p_hash = hash_phone_number(raw_number)
+
+        proposal = AIDecisionProposal.objects.create(
+            phone_hash=p_hash,
+            masked_number="+1 514 888 5***",
+            proposed_action=AIProposalActionChoices.BLOCK_PERMANENT,
+            risk_level=AIRiskLevelChoices.RED,
+            confidence_score=0.95,
+            reasoning_fr="Robocall massif détecté sur plage non attribuée.",
+            status=AIProposalStatusChoices.PENDING,
+        )
+
+        success = AIArbitrageProposalEngine.apply_human_approval(
+            proposal_id=proposal.id,
+            user=self.operator,
+            notes="Validé par analyste SOC suite à vérification télécom.",
+        )
+
+        self.assertTrue(success)
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, AIProposalStatusChoices.APPROVED)
+        self.assertEqual(proposal.reviewed_by, self.operator)
+
+        # Vérification de l'inscription au blacklist
+        blacklisted = BlacklistedNumber.objects.filter(phone_hash=p_hash, is_blocked=True).exists()
+        self.assertTrue(blacklisted)
+
+        # Vérification du journal d'audit
+        audit = AuditLog.objects.filter(action=AuditLogAction.AI_PROPOSAL_APPROVED).first()
+        self.assertIsNotNone(audit)
+        self.assertEqual(audit.user, self.operator)
+
+    def test_apply_human_rejection_cancels_proposal_without_blacklisting(self):
+        """Le rejet de la recommandation IA par l'humain annule l'action sans blacklister."""
+        raw_number = "+1 514 888 9999"
+        p_hash = hash_phone_number(raw_number)
+
+        proposal = AIDecisionProposal.objects.create(
+            phone_hash=p_hash,
+            masked_number="+1 514 888 9***",
+            proposed_action=AIProposalActionChoices.BLOCK_PERMANENT,
+            risk_level=AIRiskLevelChoices.YELLOW,
+            confidence_score=0.65,
+            reasoning_fr="Suspicion de démarchage non confirmée.",
+            status=AIProposalStatusChoices.PENDING,
+        )
+
+        success = AIArbitrageProposalEngine.apply_human_rejection(
+            proposal_id=proposal.id,
+            user=self.operator,
+            notes="Faux positif confirmé après contre-enquête.",
+        )
+
+        self.assertTrue(success)
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, AIProposalStatusChoices.REJECTED)
+        self.assertEqual(proposal.reviewed_by, self.operator)
+
+        # Le numéro ne doit PAS être blacklisté
+        blacklisted = BlacklistedNumber.objects.filter(phone_hash=p_hash).exists()
+        self.assertFalse(blacklisted)
+
+        # Journal d'audit
+        audit = AuditLog.objects.filter(action=AuditLogAction.AI_PROPOSAL_REJECTED).first()
+        self.assertIsNotNone(audit)
+
+    def test_admin_ai_proposal_action_endpoint(self):
+        """Test de l'endpoint POST d'action humaine depuis la console SOC."""
+        raw_number = "+1 514 222 3344"
+        p_hash = hash_phone_number(raw_number)
+
+        proposal = AIDecisionProposal.objects.create(
+            phone_hash=p_hash,
+            proposed_action=AIProposalActionChoices.BLOCK_PERMANENT,
+            risk_level=AIRiskLevelChoices.RED,
+            confidence_score=0.91,
+            reasoning_fr="Usurpation d'identité institutionnelle.",
+            status=AIProposalStatusChoices.PENDING,
+        )
+
+        url = reverse('admin-ai-proposal-action', kwargs={'proposal_id': proposal.id})
+
+        # Sans authentification -> Rejet (302 vers login admin)
+        anon_client = Client()
+        res_anon = anon_client.post(url, {'action': 'approve'}, content_type='application/json')
+        self.assertEqual(res_anon.status_code, status.HTTP_302_FOUND)
+
+        # Authentifié en tant qu'opérateur SOC
+        auth_client = Client()
+        auth_client.force_login(self.operator)
+        res_auth = auth_client.post(url, {'action': 'approve'}, content_type='application/json')
+        self.assertEqual(res_auth.status_code, status.HTTP_200_OK)
+        data = res_auth.json()
+        self.assertTrue(data['success'])
+        self.assertEqual(data['action'], 'approve')
+
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, AIProposalStatusChoices.APPROVED)

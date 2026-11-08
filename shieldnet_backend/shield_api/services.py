@@ -137,6 +137,196 @@ class AutomatedSpamVerifier:
             'attestation': attestation_clean if attestation_clean in ('A', 'B', 'C') else None,
         }
 
+
+class UnassignedAndSpoofDetector:
+    """
+    Détecteur de fraude télécom avancé pour neutraliser l'usurpation de numéros non attribués
+    (Unassigned / Unallocated Number Spoofing), le spoofing de proximité (Neighbor Spoofing),
+    et l'exploitation de passerelles VoIP non authentifiées (STIR/SHAKEN Attestation C).
+    Comble l'angle mort des appels automatisés sur des numéros sans historique en base.
+    """
+    NANP_REGEX = re.compile(r'^\+1([2-9]\d{2})([2-9]\d{2})(\d{4})$')
+    N11_CODES = {'211', '311', '411', '511', '611', '711', '811', '911'}
+    TOLL_FREE_NPAS = {'800', '888', '877', '866', '855', '844', '833'}
+
+    # Codes régionaux réservés pour l'expansion future du NANP (chiffre central = 9) :
+    # Ces indicatifs ([2-9]9[0-9]) ne sont pas alloués à des abonnés réguliers.
+    RESERVED_EXPANSION_NPAS = re.compile(r'^[2-9]9\d$')
+
+    # Préfixes internationaux à haut risque de rappel surtaxé (Wangiri / Callback traps)
+    WANGIRI_PREFIXES = {
+        '247', '290', '881', '882', '883', '870', '676', '685', '674', '688',
+        '682', '232', '252', '220', '235', '245', '269', '387', '371'
+    }
+
+    @classmethod
+    def evaluate(
+        cls,
+        phone_hash: str,
+        raw_number: str = None,
+        attestation: str = None,
+        target_phone: str = None,
+    ) -> dict:
+        score = 0
+        anomalies = []
+        category = 'unverified'
+        is_unassigned_suspect = False
+        is_neighbor_spoof = False
+        is_impossible_routing = False
+        attestation_clean = (attestation or '').strip().upper()[:1]
+        if attestation_clean not in ('A', 'B', 'C'):
+            attestation_clean = None
+
+        # 1. Analyse structurelle et vérification des tranches non attribuées / impossibles
+        if raw_number:
+            clean = raw_number.strip()
+            digits = re.sub(r'\D', '', clean)
+            has_plus = clean.startswith('+')
+            if len(digits) == 10 and not has_plus:
+                digits = f"1{digits}"
+            e164 = f"+{digits}"
+
+            # Détection Wangiri internationale
+            for wp in cls.WANGIRI_PREFIXES:
+                if digits.startswith(wp):
+                    score += 95
+                    anomalies.append(f"Destination internationale à haut risque de rappel frauduleux Wangiri (+{wp})")
+                    category = 'wangiri_trap'
+                    is_unassigned_suspect = True
+                    break
+
+            match = cls.NANP_REGEX.match(e164)
+            if match:
+                npa, nxx, line = match.group(1), match.group(2), match.group(3)
+
+                # Règle A : Central N11 réservé (ex: 514-911-xxxx ou 819-311-xxxx)
+                if nxx in cls.N11_CODES:
+                    score += 100
+                    is_impossible_routing = True
+                    is_unassigned_suspect = True
+                    category = 'spoofed_unallocated'
+                    anomalies.append(f"Routage impossible : Le code central NXX ({nxx}) est un code de service public N11 réservé.")
+
+                # Règle B : Plage fictive réservée 555-01xx
+                elif nxx == '555' and line.startswith('01'):
+                    score += 95
+                    is_impossible_routing = True
+                    is_unassigned_suspect = True
+                    category = 'fictitious_number'
+                    anomalies.append("Plage fictive 555-01xx réservée aux fictions et tests télécoms (non attribuable).")
+
+                # Règle C : Indicatifs réservés expansion NANP ([2-9]9x)
+                elif cls.RESERVED_EXPANSION_NPAS.match(npa):
+                    score += 90
+                    is_unassigned_suspect = True
+                    category = 'unallocated_npa'
+                    anomalies.append(f"Indicatif régional {npa} réservé pour l'expansion du plan de numérotation (non attribué).")
+
+                # Règle D : Appel sortant depuis un numéro sans frais (Toll-Free)
+                elif npa in cls.TOLL_FREE_NPAS:
+                    # Les numéros 1-800 sont conçus pour la réception d'appels entrants d'entreprises.
+                    if attestation_clean != 'A':
+                        score += 55
+                        anomalies.append(f"Appel sortant émis depuis un numéro sans frais ({npa}) sans attestation opérateur légitime.")
+                        category = 'toll_free_spoof'
+
+                # Règle E : Motif synthétique répétitif ou séquentiel
+                if line in ('0000', '1111', '2222', '3333', '4444', '5555', '6666', '7777', '8888', '9999', '1234', '4321'):
+                    score += 50
+                    anomalies.append(f"Suffixe de ligne artificiel ({line}) caractéristique d'un générateur de numérotation prédictive.")
+
+                # Règle F : Détection du Neighbor Spoofing (Spoofing de proximité locale)
+                if target_phone:
+                    target_digits = re.sub(r'\D', '', target_phone)
+                    if len(target_digits) == 10:
+                        target_digits = f"1{target_digits}"
+                    target_e164 = f"+{target_digits}"
+                    target_match = cls.NANP_REGEX.match(target_e164)
+                    if target_match:
+                        t_npa, t_nxx = target_match.group(1), target_match.group(2)
+                        # Même indicatif et même central que la cible, mais numéro différent
+                        if npa == t_npa and nxx == t_nxx and line != target_match.group(3):
+                            is_neighbor_spoof = True
+                            if attestation_clean != 'A':
+                                score += 55
+                                category = 'neighbor_spoof'
+                                is_unassigned_suspect = True
+                                anomalies.append(f"Usurpation de proximité (Neighbor Spoofing) : même indicatif ({npa}) et central ({nxx}) que votre ligne.")
+
+                # Analyse spectrale & arithmétique avancée
+                try:
+                    from .ai_engine import ShannonEntropyAnalyzer, ArithmeticSequenceAnalyzer
+                    entropy_res = ShannonEntropyAnalyzer.evaluate_entropy_risk(e164)
+                    if entropy_res.get('is_synthetic', False):
+                        score += 35
+                        anomalies.append(entropy_res['description'])
+                    seq_res = ArithmeticSequenceAnalyzer.evaluate_sequences(e164)
+                    if seq_res.get('has_pattern', False):
+                        score += 45
+                        anomalies.append(seq_res['description'])
+                except Exception:
+                    pass
+
+            else:
+                # Format non NANP
+                if not (len(digits) >= 8 and not digits.startswith('1')):
+                    score += 65
+                    is_impossible_routing = True
+                    anomalies.append("Format téléphonique invalide ou longueur hors norme télécom internationale.")
+
+        # 2. Évaluation de l'Attestation STIR/SHAKEN
+        if attestation_clean == 'A':
+            # Attestation A : L'opérateur certifie l'identité ET le droit d'utiliser ce numéro
+            # Réduction massive du risque
+            score = max(0, score - 40)
+            is_unassigned_suspect = False
+        elif attestation_clean == 'B':
+            # Attestation B : L'opérateur authentifie le client mais pas son droit sur ce numéro
+            score += 15
+            anomalies.append("Attestation STIR/SHAKEN niveau B : Propriété du numéro non certifiée par l'opérateur.")
+        elif attestation_clean == 'C':
+            # Attestation C : Passerelle non authentifiée / VoIP tiers (vecteur prédominant des robocalls)
+            score += 55
+            is_unassigned_suspect = True
+            if category == 'unverified':
+                category = 'unverified_voip'
+            anomalies.append("Attestation STIR/SHAKEN niveau C : Passerelle VoIP non sécurisée / Appel non authentifié.")
+
+        calculated_score = min(100, max(0, score))
+        is_spam = calculated_score >= 50 or is_impossible_routing or is_unassigned_suspect
+
+        if calculated_score >= 80:
+            reputation_status = 'confirmed_threat'
+        elif calculated_score >= 50 or is_unassigned_suspect or is_neighbor_spoof:
+            reputation_status = 'suspected_spoof'
+        elif attestation_clean == 'A' and calculated_score <= 20:
+            reputation_status = 'verified_safe'
+        else:
+            reputation_status = 'unverified'
+
+        # Détermination du palier d'action graduelle à 4 niveaux (Vert / Jaune / Orange / Rouge)
+        if calculated_score <= 25:
+            action_recommendation = 'ALLOW'
+        elif calculated_score <= 49:
+            action_recommendation = 'INFORM'
+        elif calculated_score <= 79:
+            action_recommendation = 'SCREEN'
+        else:
+            action_recommendation = 'BLOCK'
+
+        return {
+            'calculated_score': calculated_score,
+            'is_spam': is_spam,
+            'reputation_status': reputation_status,
+            'action_recommendation': action_recommendation,
+            'is_unassigned_suspect': is_unassigned_suspect,
+            'is_neighbor_spoof': is_neighbor_spoof,
+            'is_impossible_routing': is_impossible_routing,
+            'category': category if is_spam else None,
+            'anomalies': anomalies,
+            'attestation': attestation_clean,
+        }
+
 class FalsePositiveConsensusService:
     """
     Gestion du consensus communautaire et réhabilitation des faux positifs.
@@ -917,4 +1107,320 @@ class RegionalComplianceService:
                     {'number': '211', 'label': 'Community Resources & Information', 'immune': True},
                 ],
             }
+
+
+# =========================================================================
+# SERVICES D'IMMUNITÉ INSTITUTIONNELLE, DÉTECTION SNOWSHOEING & ARBITRAGE IA
+# =========================================================================
+
+class ImmunityService:
+    """
+    Service de gestion de l'immunité télécom absolue pour les hôpitaux,
+    cliniques, écoles, services d'urgence et lignes de crise.
+    Garantit zéro faux positif sur les services vitaux.
+    """
+    @classmethod
+    def is_immune(cls, phone_hash: str) -> tuple[bool, str]:
+        from .models import ImmuneNumberRegistry
+        entry = ImmuneNumberRegistry.objects.filter(phone_hash=phone_hash, is_active=True).first()
+        if entry:
+            return True, entry.institution_name
+        return False, ''
+
+    @classmethod
+    def register_institution(
+        cls,
+        raw_number: str,
+        institution_name: str,
+        category: str = 'health',
+        notes: str = ''
+    ):
+        from .models import ImmuneNumberRegistry
+        phone_hash = hash_phone_number(raw_number)
+        masked = mask_phone_number(raw_number)
+        entry, _ = ImmuneNumberRegistry.objects.update_or_create(
+            phone_hash=phone_hash,
+            defaults={
+                'institution_name': institution_name,
+                'category': category,
+                'masked_number': masked,
+                'notes': notes,
+                'is_active': True,
+            }
+        )
+        return entry
+
+    @classmethod
+    def seed_default_institutions(cls):
+        """Initialise les lignes d'urgence et de santé d'intérêt public."""
+        defaults = [
+            ('+1 811', 'Info-Santé & Info-Social Québec (811)', 'health'),
+            ('+1 911', 'Centrale d\'Urgences Vitales (911)', 'emergency'),
+            ('+1 988', 'Ligne Nationale de Prévention du Suicide (988)', 'health'),
+            ('+1 514 345 4931', 'CHU Sainte-Justine - Centre Hospitalier Universitaire', 'health'),
+            ('+1 514 934 1934', 'Centre Universitaire de Santé McGill (CUSM)', 'health'),
+            ('+1 418 525 4444', 'CHU de Québec - Université Laval', 'health'),
+            ('+1 819 777 3871', 'CISSS de l\'Outaouais - Hôpital de Hull', 'health'),
+            ('+1 514 280 2222', 'Service de Police de la Ville de Montréal (SPVM)', 'emergency'),
+            ('+1 800 463 5060', 'Sûreté du Québec (SQ - Ligne d\'Information)', 'emergency'),
+            ('+1 514 872 0311', 'Ville de Montréal - Accès Montréal (311)', 'public_service'),
+        ]
+        count = 0
+        for num, name, cat in defaults:
+            cls.register_institution(num, name, cat, notes="Seeded core vital institution")
+            count += 1
+        return count
+
+
+class SnowshoeingClusterDetector:
+    """
+    Détecteur de dispersion de robocalls par sous-tranches contiguës de 100 numéros (/24 NPA-NXX-XX).
+    Piège les campagnes 'Low & Slow' où les robots n'émettent qu'un seul appel par numéro
+    à partir d'une tranche achetée en bloc (ex: 514-800-2100 à 2199).
+    """
+    @classmethod
+    def evaluate_cluster(cls, raw_number: str) -> dict:
+        if not raw_number:
+            return {'is_snowshoeing': False, 'cluster_prefix': '', 'active_cluster_count': 0}
+        digits = re.sub(r'\D', '', raw_number)
+        if len(digits) == 10:
+            digits = f"1{digits}"
+        if not (len(digits) == 11 and digits.startswith('1')):
+            return {'is_snowshoeing': False, 'cluster_prefix': '', 'active_cluster_count': 0}
+
+        # Tranche de 100 numéros = les 9 premiers chiffres (+1 NPA NXX XX)
+        npa = digits[1:4]
+        nxx = digits[4:7]
+        c_two = digits[7:9]
+        search_pattern = f"+1 {npa} {nxx} {c_two}"
+
+        from .models import BlacklistedNumber
+        twenty_four_hours_ago = timezone.now() - timedelta(hours=24)
+        active_in_cluster = BlacklistedNumber.objects.filter(
+            masked_number__startswith=search_pattern,
+            is_blocked=True,
+            updated_at__gte=twenty_four_hours_ago,
+        ).count()
+
+        is_snowshoeing = active_in_cluster >= 2
+        return {
+            'is_snowshoeing': is_snowshoeing,
+            'cluster_prefix': search_pattern,
+            'active_cluster_count': active_in_cluster,
+            'description': (
+                f"Campagne Snowshoeing détectée : {active_in_cluster} numéros de la même tranche ({search_pattern}xx) ont déjà été bloqués en 24h."
+                if is_snowshoeing else ""
+            )
+        }
+
+
+class AIArbitrageProposalEngine:
+    """
+    Moteur de décision souverain assisté par IA (Human-in-the-Loop).
+    Analyse les anomalies heuristiques, sémantiques et de réseau, émet une recommandation
+    décisionnelle justifiée et stocke une proposition en base de données dans l'attente
+    de la validation par un opérateur humain.
+    """
+    @classmethod
+    def analyze_and_propose(cls, phone_hash: str, raw_number: str = None, attestation: str = None):
+        from .models import (
+            AIDecisionProposal,
+            BlacklistedNumber,
+            SpamReport,
+            SafeReport,
+            AIProposalActionChoices,
+            AIRiskLevelChoices,
+            AIProposalStatusChoices,
+        )
+
+        # 1. Vérifier l'immunité
+        is_immune, inst_name = ImmunityService.is_immune(phone_hash)
+        if is_immune:
+            proposal, _ = AIDecisionProposal.objects.update_or_create(
+                phone_hash=phone_hash,
+                defaults={
+                    'masked_number': mask_phone_number(raw_number) if raw_number else None,
+                    'proposed_action': AIProposalActionChoices.IMMUNIZE_INSTITUTION,
+                    'confidence_score': 0.99,
+                    'risk_level': AIRiskLevelChoices.GREEN,
+                    'reasoning_fr': f"Établissement officiel d'intérêt public reconnu ({inst_name}). Immunité vitale garantie contre les faux positifs.",
+                    'detected_patterns': ['ImmuneRegistryMatch', 'HealthOrEmergencyService'],
+                    'status': AIProposalStatusChoices.PENDING,
+                }
+            )
+            return proposal
+
+        # 2. Analyse structurelle, STIR/SHAKEN et snowshoeing
+        spoof_eval = UnassignedAndSpoofDetector.evaluate(
+            phone_hash=phone_hash,
+            raw_number=raw_number,
+            attestation=attestation,
+        )
+        snow_eval = SnowshoeingClusterDetector.evaluate_cluster(raw_number)
+
+        number_obj = BlacklistedNumber.objects.filter(phone_hash=phone_hash).first()
+        reports = list(SpamReport.objects.filter(phone_hash=phone_hash).order_by('-created_at')[:10])
+        safe_reports = list(SafeReport.objects.filter(phone_hash=phone_hash).order_by('-created_at')[:10])
+
+        patterns = list(spoof_eval.get('anomalies', []))
+        if snow_eval.get('is_snowshoeing', False):
+            patterns.append(snow_eval['description'])
+
+        # Logique de proposition d'arbitrage
+        if spoof_eval.get('is_impossible_routing', False) or spoof_eval.get('is_unassigned_suspect', False):
+            action = AIProposalActionChoices.BLOCK_PERMANENT
+            confidence = 0.95
+            risk_level = AIRiskLevelChoices.RED
+            reasoning = (
+                f"L'analyse technique confirme une tentative d'usurpation télécom ({spoof_eval.get('category')}). "
+                f"Ce numéro ne correspond à aucune attribution légitime ou utilise une passerelle VoIP non certifiée. "
+                f"Recommandation : Inscription immédiate en liste noire."
+            )
+        elif len(safe_reports) >= 2 and number_obj and number_obj.consensus_score >= 0.50:
+            action = AIProposalActionChoices.WHITELIST_CONFIRMED
+            confidence = 0.90
+            risk_level = AIRiskLevelChoices.GREEN
+            reasoning = (
+                f"Quorum de réhabilitation citoyenne atteint avec {len(safe_reports)} avis favorables pondérés "
+                f"(Consensus de {round(number_obj.consensus_score * 100)}%). "
+                f"Recommandation : Blanchir et lever le blocage pour éliminer le faux positif."
+            )
+        elif snow_eval.get('is_snowshoeing', False):
+            action = AIProposalActionChoices.BLOCK_PERMANENT
+            confidence = 0.92
+            risk_level = AIRiskLevelChoices.RED
+            reasoning = (
+                f"Détection d'une campagne de snowshoeing par bloc contigu : {snow_eval.get('active_cluster_count')} numéros "
+                f"de la tranche {snow_eval.get('cluster_prefix')}xx ont été confirmés malveillants. "
+                f"Recommandation : Bloquer préventivement ce numéro appartenant au même cluster."
+            )
+        elif len(reports) >= 3 or (number_obj and number_obj.risk_score >= 75):
+            action = AIProposalActionChoices.BLOCK_PERMANENT
+            confidence = 0.88
+            risk_level = AIRiskLevelChoices.RED
+            reasoning = (
+                f"Convergence de {len(reports)} signalements citoyens avec un score de risque élevé ({number_obj.risk_score if number_obj else 75}%). "
+                f"Recommandation : Confirmer l'inscription en liste noire."
+            )
+        else:
+            action = AIProposalActionChoices.SUSPEND_MONITOR
+            confidence = 0.65
+            risk_level = AIRiskLevelChoices.YELLOW
+            reasoning = (
+                f"Signaux actuels insuffisants pour trancher avec certitude (score heuristique : {spoof_eval['calculated_score']}%). "
+                f"Recommandation : Maintenir sous veille active sans bloquer pour préserver les faux positifs."
+            )
+
+        proposal, _ = AIDecisionProposal.objects.update_or_create(
+            phone_hash=phone_hash,
+            defaults={
+                'masked_number': (number_obj.masked_number if number_obj else None) or (mask_phone_number(raw_number) if raw_number else None),
+                'proposed_action': action,
+                'confidence_score': confidence,
+                'risk_level': risk_level,
+                'reasoning_fr': reasoning,
+                'detected_patterns': patterns,
+                'status': AIProposalStatusChoices.PENDING,
+            }
+        )
+        return proposal
+
+    @classmethod
+    @transaction.atomic
+    def apply_human_approval(cls, proposal_id, user, notes: str = '') -> bool:
+        """
+        Approbation formelle par un opérateur SOC de la recommandation IA.
+        Applique l'action en base de données et consigne l'audit immuable.
+        """
+        from .models import (
+            AIDecisionProposal,
+            BlacklistedNumber,
+            AuditLog,
+            AuditLogAction,
+            AIProposalActionChoices,
+            AIProposalStatusChoices,
+        )
+        proposal = AIDecisionProposal.objects.select_for_update().filter(id=proposal_id).first()
+        if not proposal or proposal.status != AIProposalStatusChoices.PENDING:
+            return False
+
+        proposal.status = AIProposalStatusChoices.APPROVED
+        proposal.reviewed_by = user
+        proposal.reviewed_at = timezone.now()
+        proposal.review_notes = notes
+        proposal.save()
+
+        # Application de la décision
+        if proposal.proposed_action == AIProposalActionChoices.BLOCK_PERMANENT:
+            num, _ = BlacklistedNumber.objects.get_or_create(
+                phone_hash=proposal.phone_hash,
+                defaults={'masked_number': proposal.masked_number, 'category': 'fraud'}
+            )
+            num.is_blocked = True
+            num.is_whitelisted = False
+            num.risk_score = max(num.risk_score, 85)
+            num.save()
+            action_code = AuditLogAction.AI_PROPOSAL_APPROVED
+            details = f"Approbation IA : Blocage confirmé sur {proposal.masked_number or proposal.phone_hash[:10]}. Raison : {proposal.reasoning_fr}"
+
+        elif proposal.proposed_action == AIProposalActionChoices.WHITELIST_CONFIRMED:
+            num = BlacklistedNumber.objects.filter(phone_hash=proposal.phone_hash).first()
+            if num:
+                num.is_whitelisted = True
+                num.is_blocked = False
+                num.risk_score = 0
+                num.whitelist_reason = 'ai_human_consensus'
+                num.save()
+            action_code = AuditLogAction.AI_PROPOSAL_APPROVED
+            details = f"Approbation IA : Blanchiment validé sur {proposal.masked_number or proposal.phone_hash[:10]}. Raison : {proposal.reasoning_fr}"
+
+        elif proposal.proposed_action == AIProposalActionChoices.IMMUNIZE_INSTITUTION:
+            ImmunityService.register_institution(
+                raw_number=proposal.masked_number or '',
+                institution_name="Établissement Validé SOC",
+                category='health',
+                notes=proposal.reasoning_fr
+            )
+            action_code = AuditLogAction.IMMUNITY_REGISTERED
+            details = f"Approbation IA : Immunité accordée sur {proposal.masked_number or proposal.phone_hash[:10]}."
+
+        else:
+            action_code = AuditLogAction.AI_PROPOSAL_APPROVED
+            details = f"Approbation IA : Maintien sous veille active sur {proposal.phone_hash[:10]}."
+
+        AuditLog.objects.create(
+            user=user,
+            action=action_code,
+            details=details,
+            target_hash=proposal.phone_hash,
+            source='WEB_ADMIN'
+        )
+        return True
+
+    @classmethod
+    @transaction.atomic
+    def apply_human_rejection(cls, proposal_id, user, notes: str = '') -> bool:
+        """
+        Rejet formel par un opérateur SOC de la recommandation formulée par l'IA.
+        Préserve la primauté du jugement humain.
+        """
+        from .models import AIDecisionProposal, AuditLog, AuditLogAction, AIProposalStatusChoices
+        proposal = AIDecisionProposal.objects.select_for_update().filter(id=proposal_id).first()
+        if not proposal or proposal.status != AIProposalStatusChoices.PENDING:
+            return False
+
+        proposal.status = AIProposalStatusChoices.REJECTED
+        proposal.reviewed_by = user
+        proposal.reviewed_at = timezone.now()
+        proposal.review_notes = notes
+        proposal.save()
+
+        AuditLog.objects.create(
+            user=user,
+            action=AuditLogAction.AI_PROPOSAL_REJECTED,
+            details=f"Rejet d'arbitrage IA par l'opérateur pour {proposal.masked_number or proposal.phone_hash[:10]}. Notes : {notes}",
+            target_hash=proposal.phone_hash,
+            source='WEB_ADMIN'
+        )
+        return True
 

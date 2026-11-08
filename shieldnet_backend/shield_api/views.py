@@ -2,6 +2,7 @@ import hmac
 import json
 import logging
 import random
+import re
 import secrets
 import urllib.request
 
@@ -53,6 +54,10 @@ from .services import (
     DatabaseSanitizerService,
     FalsePositiveConsensusService,
     ReputationService,
+    UnassignedAndSpoofDetector,
+    ImmunityService,
+    SnowshoeingClusterDetector,
+    AIArbitrageProposalEngine,
     hash_phone_number,
     mask_phone_number,
     mask_email,
@@ -364,7 +369,10 @@ class CheckNumberView(APIView):
     """
     GET /api/v1/check/<phone_hash>/
     Vérifie le score de risque, la consensualité et le statut d'un numéro d'après son empreinte SHA-256.
-    Supporte le paramètre optionnel ?attestation=A|B|C (norme STIR/SHAKEN).
+    Supporte les paramètres optionnels :
+      ?attestation=A|B|C (norme STIR/SHAKEN)
+      ?phone_number=<raw_number> (pour l'analyse heuristique des numéros non répertoriés)
+      ?target_phone=<user_phone> (pour la détection de l'usurpation de proximité / Neighbor Spoofing)
     """
     permission_classes = [HasAPIKeyOrAuthenticated]
     throttle_classes = [PhoneCheckThrottle]
@@ -372,10 +380,41 @@ class CheckNumberView(APIView):
     @extend_schema(responses={200: CheckNumberResponseSerializer})
     def get(self, request, phone_hash):
         attestation = request.query_params.get('attestation', '').strip()[:1].upper()
-        cache_key = f"fast_check_{phone_hash}_{attestation}"
+        raw_number = request.query_params.get('phone_number', '').strip()[:32]
+        target_phone = request.query_params.get('target_phone', '').strip()[:32]
+
+        safe_raw = re.sub(r'\D', '', raw_number)
+        safe_target = re.sub(r'\D', '', target_phone)
+        cache_key = f"fast_check_{phone_hash}_{attestation}_{safe_raw}_{safe_target}"
         cached_res = cache.get(cache_key)
         if cached_res is not None:
             return Response(cached_res)
+
+        # 1. Vérification d'immunité vitale prioritaire (Santé / Urgences / Écoles)
+        is_immune, immune_name = ImmunityService.is_immune(phone_hash)
+        if is_immune:
+            res_data = {
+                'is_spam': False,
+                'risk_score': 0,
+                'category': 'vital_institution',
+                'reports_count': 0,
+                'safe_reports_count': 100,
+                'consensus_score': 1.0,
+                'is_whitelisted': True,
+                'whitelist_reason': 'immune_registry',
+                'reputation_status': 'confirmed_safe',
+                'action_recommendation': 'ALLOW',
+                'is_immune': True,
+                'snowshoeing_detected': False,
+                'is_unassigned_suspect': False,
+                'attestation': attestation if attestation in ('A', 'B', 'C') else None,
+                'anomalies': [],
+            }
+            cache.set(cache_key, res_data, timeout=300)
+            return Response(res_data)
+
+        # 2. Détection du Snowshoeing par bloc contigu
+        snow_eval = SnowshoeingClusterDetector.evaluate_cluster(raw_number) if raw_number else {'is_snowshoeing': False}
 
         try:
             number = BlacklistedNumber.objects.get(phone_hash=phone_hash)
@@ -389,6 +428,25 @@ class CheckNumberView(APIView):
             elif attestation == 'C' and is_spam:
                 risk_score = min(100, risk_score + 10)
 
+            # Majoration si dans un cluster snowshoeing actif
+            if snow_eval.get('is_snowshoeing', False) and is_spam:
+                risk_score = min(100, risk_score + 15)
+
+            reputation_status = 'confirmed_threat' if is_spam else ('confirmed_safe' if number.is_whitelisted else 'monitored')
+
+            if risk_score <= 25:
+                action_recommendation = 'ALLOW'
+            elif risk_score <= 49:
+                action_recommendation = 'INFORM'
+            elif risk_score <= 79:
+                action_recommendation = 'SCREEN'
+            else:
+                action_recommendation = 'BLOCK'
+
+            anomalies = []
+            if snow_eval.get('is_snowshoeing', False):
+                anomalies.append(snow_eval['description'])
+
             res_data = {
                 'is_spam': is_spam,
                 'risk_score': risk_score,
@@ -398,19 +456,58 @@ class CheckNumberView(APIView):
                 'consensus_score': number.consensus_score,
                 'is_whitelisted': number.is_whitelisted,
                 'whitelist_reason': number.whitelist_reason,
+                'reputation_status': reputation_status,
+                'action_recommendation': action_recommendation,
+                'is_immune': False,
+                'snowshoeing_detected': snow_eval.get('is_snowshoeing', False),
+                'is_unassigned_suspect': False,
+                'attestation': attestation if attestation in ('A', 'B', 'C') else None,
+                'anomalies': anomalies,
             }
             cache.set(cache_key, res_data, timeout=60)
             return Response(res_data)
         except BlacklistedNumber.DoesNotExist:
+            # Évaluation heuristique temps réel contre l'usurpation de numéros non attribués
+            eval_result = UnassignedAndSpoofDetector.evaluate(
+                phone_hash=phone_hash,
+                raw_number=raw_number or None,
+                attestation=attestation,
+                target_phone=target_phone or None,
+            )
+
+            score = eval_result['calculated_score']
+            if snow_eval.get('is_snowshoeing', False):
+                score = min(100, score + 35)
+
+            anomalies = list(eval_result['anomalies'])
+            if snow_eval.get('is_snowshoeing', False):
+                anomalies.append(snow_eval['description'])
+
+            if score <= 25:
+                action_recommendation = 'ALLOW'
+            elif score <= 49:
+                action_recommendation = 'INFORM'
+            elif score <= 79:
+                action_recommendation = 'SCREEN'
+            else:
+                action_recommendation = 'BLOCK'
+
             res_data = {
-                'is_spam': False,
-                'risk_score': 0,
-                'category': None,
+                'is_spam': eval_result['is_spam'] or snow_eval.get('is_snowshoeing', False),
+                'risk_score': score,
+                'category': eval_result['category'] or ('snowshoeing_campaign' if snow_eval.get('is_snowshoeing') else None),
                 'reports_count': 0,
                 'safe_reports_count': 0,
                 'consensus_score': 0.0,
                 'is_whitelisted': False,
                 'whitelist_reason': None,
+                'reputation_status': eval_result['reputation_status'],
+                'action_recommendation': action_recommendation,
+                'is_immune': False,
+                'snowshoeing_detected': snow_eval.get('is_snowshoeing', False),
+                'is_unassigned_suspect': eval_result['is_unassigned_suspect'],
+                'attestation': eval_result['attestation'],
+                'anomalies': anomalies,
             }
             cache.set(cache_key, res_data, timeout=60)
             return Response(res_data)
@@ -436,29 +533,67 @@ class BatchCheckNumberView(APIView):
 
         results = {}
         for h in hashes:
+            is_immune, _ = ImmunityService.is_immune(h)
+            if is_immune:
+                results[h] = {
+                    'is_spam': False,
+                    'risk_score': 0,
+                    'category': 'vital_institution',
+                    'reports_count': 0,
+                    'safe_reports_count': 100,
+                    'consensus_score': 1.0,
+                    'is_whitelisted': True,
+                    'whitelist_reason': 'immune_registry',
+                    'reputation_status': 'confirmed_safe',
+                    'action_recommendation': 'ALLOW',
+                    'is_immune': True,
+                    'snowshoeing_detected': False,
+                    'is_unassigned_suspect': False,
+                    'attestation': None,
+                    'anomalies': [],
+                }
+                continue
+
             num = number_map.get(h)
             if num:
                 is_spam = num.is_blocked and not num.is_whitelisted
+                r_score = num.risk_score
+                act_rec = 'ALLOW' if r_score <= 25 else ('INFORM' if r_score <= 49 else ('SCREEN' if r_score <= 79 else 'BLOCK'))
                 results[h] = {
                     'is_spam': is_spam,
-                    'risk_score': num.risk_score,
+                    'risk_score': r_score,
                     'category': num.category,
                     'reports_count': num.reports_count,
                     'safe_reports_count': num.safe_reports_count,
                     'consensus_score': num.consensus_score,
                     'is_whitelisted': num.is_whitelisted,
                     'whitelist_reason': num.whitelist_reason,
+                    'reputation_status': 'confirmed_threat' if is_spam else ('confirmed_safe' if num.is_whitelisted else 'monitored'),
+                    'action_recommendation': act_rec,
+                    'is_immune': False,
+                    'snowshoeing_detected': False,
+                    'is_unassigned_suspect': False,
+                    'attestation': None,
+                    'anomalies': [],
                 }
             else:
+                eval_result = UnassignedAndSpoofDetector.evaluate(phone_hash=h)
                 results[h] = {
-                    'is_spam': False,
-                    'risk_score': 0,
-                    'category': None,
+                    'is_spam': eval_result['is_spam'],
+                    'risk_score': eval_result['calculated_score'],
+                    'category': eval_result['category'],
                     'reports_count': 0,
                     'safe_reports_count': 0,
                     'consensus_score': 0.0,
                     'is_whitelisted': False,
                     'whitelist_reason': None,
+                    'reputation_status': eval_result['reputation_status'],
+                    'action_recommendation': eval_result['action_recommendation'],
+                    'is_immune': False,
+                    'snowshoeing_detected': False,
+                    'is_unassigned_suspect': eval_result['is_unassigned_suspect'],
+                    'attestation': None,
+                    'anomalies': eval_result['anomalies'],
                 }
 
         return Response({

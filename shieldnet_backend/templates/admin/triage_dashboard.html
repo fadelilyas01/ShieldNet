@@ -77,6 +77,78 @@
     </div>
   </div>
 
+  <!-- Section d'Arbitrage IA avec Validation Humaine Souveraine (Human-in-the-Loop) -->
+  {% if pending_ai_proposals %}
+  <div class="surface-card" style="margin-bottom: 24px; border-left: 4px solid #3b82f6;">
+    <div class="surface-header" style="margin-bottom: 16px;">
+      <div>
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <h2 class="surface-title" style="margin: 0;">File d'Arbitrage IA &bull; Human-in-the-Loop</h2>
+          <span class="soc-pill soc-pill-blue">
+            <span class="pulse-dot"></span> {{ pending_ai_proposals|length }} Recommandation(s) Active(s)
+          </span>
+        </div>
+        <p class="surface-subtitle" style="margin-top: 4px;">
+          L'IA formule des décisions argumentées pour éliminer les faux positifs et capturer les faux négatifs. L'approbation humaine est souveraine.
+        </p>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      {% for proposal in pending_ai_proposals %}
+      <div id="ai-proposal-{{ proposal.id }}" class="data-card" style="padding: 16px; border: 1px solid var(--border-color); border-radius: 10px; display: flex; flex-direction: column; gap: 10px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap;">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            {% if proposal.proposed_action == 'BLOCK_PERMANENT' %}
+              <span class="badge-critical" style="font-weight: 700; padding: 4px 10px; border-radius: 6px;">RECOMMANDATION : BLOQUER</span>
+            {% elif proposal.proposed_action == 'WHITELIST_CONFIRMED' %}
+              <span class="badge-safe" style="font-weight: 700; padding: 4px 10px; border-radius: 6px;">RECOMMANDATION : BLANCHIR</span>
+            {% elif proposal.proposed_action == 'IMMUNIZE_INSTITUTION' %}
+              <span class="badge-info" style="font-weight: 700; padding: 4px 10px; border-radius: 6px; background: rgba(59, 130, 246, 0.15); color: #3b82f6;">IMMUNITÉ INSTITUTIONNELLE</span>
+            {% else %}
+              <span class="badge-warning" style="font-weight: 700; padding: 4px 10px; border-radius: 6px;">VEILLE ACTIVE</span>
+            {% endif %}
+
+            <code class="mono-badge">{{ proposal.masked_number|default:proposal.phone_hash|truncatechars:18 }}</code>
+
+            <span style="font-size: 12px; color: var(--text-muted);">
+              Confiance IA : <strong style="color: var(--text-main);">{{ proposal.confidence_score|floatformat:2 }}</strong>
+            </span>
+          </div>
+
+          <!-- Boutons de validation humaine à 1 clic -->
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <button type="button" class="triage-action-btn triage-btn-whitelist" onclick="executeAIProposalAction('{{ proposal.id }}', 'approve')" title="Valider la recommandation IA">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <span>Approuver Décision IA</span>
+            </button>
+            <button type="button" class="triage-action-btn" style="background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-color); color: var(--text-muted);" onclick="executeAIProposalAction('{{ proposal.id }}', 'reject')" title="Rejeter la recommandation">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              <span>Rejeter</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Argumentaire explicatif rédigé par l'IA -->
+        <div style="font-size: 13px; line-height: 1.5; color: var(--text-main); background: rgba(0, 0, 0, 0.2); padding: 10px 14px; border-radius: 8px; border-left: 3px solid {% if proposal.risk_level == 'RED' %}#ef4444{% elif proposal.risk_level == 'GREEN' %}#10b981{% else %}#f59e0b{% endif %};">
+          {{ proposal.reasoning_fr }}
+        </div>
+
+        {% if proposal.detected_patterns %}
+        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+          {% for pattern in proposal.detected_patterns %}
+            <span style="font-size: 11px; padding: 2px 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border-color); color: var(--text-muted);">
+              &bull; {{ pattern }}
+            </span>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
   <!-- Barre de Recherche & Filtres -->
   <div class="triage-filter-bar">
     <form method="get" class="filter-form">
@@ -274,6 +346,44 @@ function executeTriage(reportId, action) {
   .finally(() => {
     buttons.forEach(b => { b.disabled = false; b.style.opacity = '1'; });
     if (window.lucide) { lucide.createIcons(); }
+  });
+}
+
+function executeAIProposalAction(proposalId, action) {
+  const card = document.getElementById(`ai-proposal-${proposalId}`);
+  const buttons = card ? card.querySelectorAll('button') : [];
+  buttons.forEach(b => { b.disabled = true; b.style.opacity = '0.5'; });
+
+  const csrftoken = getCookie('csrftoken');
+  const actionUrlTemplate = "{% url 'admin-ai-proposal-action' proposal_id='00000000-0000-0000-0000-000000000000' %}";
+  const actionUrl = actionUrlTemplate.replace('00000000-0000-0000-0000-000000000000', proposalId);
+
+  fetch(actionUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': csrftoken
+    },
+    body: JSON.stringify({ action: action })
+  })
+  .then(res => res.json())
+  .then(data => {
+    if (data.success) {
+      showSocToast(data.message, action === 'approve' ? 'success' : 'info');
+      if (card) {
+        card.style.transition = 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)';
+        card.style.opacity = '0';
+        card.style.transform = 'scale(0.96)';
+        setTimeout(() => { card.remove(); }, 320);
+      }
+    } else {
+      showSocToast(data.error || 'Erreur lors du traitement.', 'error');
+      buttons.forEach(b => { b.disabled = false; b.style.opacity = '1'; });
+    }
+  })
+  .catch(() => {
+    showSocToast('Erreur de communication avec le serveur.', 'error');
+    buttons.forEach(b => { b.disabled = false; b.style.opacity = '1'; });
   });
 }
 </script>

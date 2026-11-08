@@ -265,6 +265,67 @@
       border-bottom: 1px solid rgba(255, 255, 255, 0.2);
     }
 
+    /* Responsive Screen Styles for Mobile & Tablet */
+    @media screen and (max-width: 768px) {
+      body {
+        padding: 14px 10px !important;
+      }
+      .report-container {
+        padding: 20px 14px !important;
+        border-radius: 12px !important;
+      }
+      .action-bar {
+        flex-direction: column !important;
+        gap: 12px !important;
+        align-items: stretch !important;
+      }
+      .action-bar .btn {
+        width: 100% !important;
+        justify-content: center !important;
+        min-height: 44px !important;
+      }
+      .report-header {
+        flex-direction: column !important;
+        gap: 16px !important;
+      }
+      .meta-grid {
+        grid-template-columns: 1fr !important;
+        gap: 10px !important;
+      }
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 10px !important;
+      }
+      .signature-section {
+        grid-template-columns: 1fr !important;
+        gap: 16px !important;
+      }
+      table {
+        display: block !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+        width: 100% !important;
+        min-width: 0 !important;
+      }
+      table th, table td {
+        white-space: nowrap !important;
+        font-size: 12px !important;
+        padding: 10px 8px !important;
+      }
+      code {
+        word-break: break-all !important;
+      }
+    }
+
+    @media screen and (max-width: 480px) {
+      .kpi-grid {
+        grid-template-columns: 1fr !important;
+      }
+      .title h1 {
+        font-size: 18px !important;
+      }
+    }
+
     /* Print Styles */
     @media print {
       body {
