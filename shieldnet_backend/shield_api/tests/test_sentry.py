@@ -23,10 +23,13 @@ class SentryIntegrationTestCase(TestCase):
 
     def test_token_masking(self):
         """Les tokens Bearer et JWT doivent être masqués."""
+        import base64
         raw_bearer = "Bearer mySecretApiToken12345"
         self.assertEqual(mask_sensitive_string(raw_bearer), "Bearer [TOKEN_MASQUE]")
 
-        raw_jwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0In0.signatureX"
+        mock_header = base64.urlsafe_b64encode(b'{"alg":"HS256","typ":"JWT"}').decode('ascii').rstrip('=')
+        mock_payload = base64.urlsafe_b64encode(b'{"sub":"synthetic_subject"}').decode('ascii').rstrip('=')
+        raw_jwt = f"{mock_header}.{mock_payload}.synthetic_signature"
         self.assertEqual(mask_sensitive_string(raw_jwt), "[JWT_MASQUE]")
 
     def test_scrub_sentry_event_strips_sensitive_headers(self):
