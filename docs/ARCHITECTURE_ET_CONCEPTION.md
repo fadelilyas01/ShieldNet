@@ -1,6 +1,6 @@
 # Architecture logicielle et conception — ShieldNet
 
-Ce document détaille l'architecture globale, la modélisation des composants et les flux de données du projet **ShieldNet**. Il présente les choix d'ingénierie retenus pour concilier réactivité en temps réel sur mobile, fonctionnement hors-ligne (*offline-first*) et protection rigoureuse de la vie privée.
+Ce document détaille l'architecture globale, la modélisation des composants et les flux de données du projet **ShieldNet**. Il présente les choix d'ingénierie retenus pour concilier réactivité en temps réel sur mobile, fonctionnement hors-ligne (*offline-first*), robustesse aux attaques par déni de service et protection rigoureuse de la vie privée.
 
 ---
 
@@ -10,7 +10,7 @@ Le système ShieldNet est articulé autour de trois environnements complémentai
 
 1. **L'application mobile (Flutter / Dart)** : Fournit l'interface utilisateur réactive, la gestion d'état avec Riverpod et les appels réseau avec Dio en gérant le cache et les erreurs hors-ligne.
 2. **Le module natif Android (Kotlin)** : Implémente le `CallScreeningService` du système d'exploitation pour intercepter les appels entrants en temps réel, avec une contrainte de réponse rapide (< 100 ms).
-3. **Le backend (Django / Python)** : Propose une API REST, la gestion des comptes et permissions (RBAC), le moteur de réputation collaborative et un journal d'audit pour les actions administratives.
+3. **Le backend (Django / Python)** : Propose une API REST, la gestion des comptes et permissions (RBAC), le moteur de réputation collaborative, l'arbitrage IA et un journal d'audit inaltérable pour les actions administratives.
 
 Afin de faciliter la maintenance et d'éviter un couplage fort avec les bibliothèques externes, le code Flutter suit les principes de la **Clean Architecture** :
 
@@ -68,13 +68,13 @@ flowchart TD
 
 ### Avantages de ce découpage
 - **Indépendance des règles métier** : Le calcul du score de risque, l'analyse heuristique des SMS et les logiques de décision ne dépendent d'aucun framework graphique.
-- **Facilité des tests** : Les interfaces permettent d'injecter facilement des mocks lors des tests automatisés (201 tests côté Flutter et 141 tests côté Django, soit 342 tests validés au total).
+- **Facilité des tests** : Les interfaces permettent d'injecter facilement des mocks lors des tests automatisés (201 tests côté Flutter et 175 tests côté Django, soit 376 tests validés au total avec 100% de réussite).
 
 ---
 
 ## 2. Diagramme de composants du système
 
-L'application a été conçue selon une approche *offline-first*. Même en l'absence de réseau mobile ou Wi-Fi, le filtrage téléphonique reste 100 % opérationnel grâce à la base de données locale synchronisée.
+L'application a été conçue selon une approche *offline-first*. Même en l'absence de réseau mobile ou Wi-Fi, le filtrage téléphonique reste 100 % opérationnel grâce à la base de données locale synchronisée et au filtre de Bloom en mémoire vive.
 
 ```mermaid
 flowchart TD
@@ -100,9 +100,10 @@ flowchart TD
         subgraph Django ["API Django REST"]
             AuthAPI["Authentification et Permissions RBAC"]
             DeltaAPI["Synchronisation différentielle"]
+            BloomAPI["Filtre de Bloom Compact (Cache 120s)"]
             ConsensusAPI["Gestion du consensus communautaire"]
             AuditAPI["Journal d'audit administratif"]
-            RepEngine["Moteur de réputation"]
+            RepEngine["Moteur de réputation et arbitrage IA"]
         end
         CentralDB[("Base de données centrale")]
     end
@@ -115,9 +116,11 @@ flowchart TD
     UI -->|"Action utilisateur"| StateMgr
     StateMgr -->|"Hachage normalisé"| CryptoEngine
     OfflineQueue -->|"GET /sync/delta"| DeltaAPI
+    OfflineQueue -->|"GET /sync/bloom-filter/"| BloomAPI
     DeltaAPI -->|"Lecture deltas"| CentralDB
+    BloomAPI -->|"Lecture empreintes"| CentralDB
     ConsensusAPI -->|"Seuil de signalements"| CentralDB
-    AuditAPI -->|"Traçabilité"| CentralDB
+    AuditAPI -->|"Traçabilité inaltérable"| CentralDB
     RepEngine -->|"Calcul du score"| CentralDB
 ```
 
@@ -136,6 +139,8 @@ classDiagram
         +getAuditLogs(int page, int limit) Future~List~
         +purgeInactiveEntries(int days) Future~int~
         +runConsensusAudit() Future~Map~
+        +getAiProposals() Future~List~
+        +applyAiProposal(String proposalId, bool approved) Future~bool~
     }
 
     class AdminStats {
@@ -178,6 +183,8 @@ classDiagram
         +getAuditLogs(int page, int limit) Future~List~
         +purgeInactiveEntries(int days) Future~int~
         +runConsensusAudit() Future~Map~
+        +getAiProposals() Future~List~
+        +applyAiProposal(String proposalId, bool approved) Future~bool~
     }
 
     %% Socle Technique
@@ -185,6 +192,7 @@ classDiagram
         -Dio dio
         -DatabaseHelper dbHelper
         +syncBlacklistWithBackend(bool delta) Future~int~
+        +downloadBloomFilter() Future~Uint8List~
         +reportSpamNumber(String hash, String reason) Future~bool~
         +submitSafeReport(String hash, String category, String notes) Future~bool~
         +checkNumbersBatch(List hashes) Future~Map~
@@ -506,7 +514,7 @@ L'accès aux fonctionnalités et aux écrans de configuration est régi par une 
 | Rôle | Niveau d'accès | Vues et actions autorisées sur mobile | Droits API Backend |
 |:---|:---:|:---|:---|
 | **Citoyen** | Utilisateur standard | Dashboard personnel, historique d'appels local, gestion de ses propres numéros bloqués, bascule Mode Aînés, préférences Loi 25. | Consultation blacklist, envoi signalements, contestation légitime, gestion de son compte. |
-| **Gestionnaire** | Superviseur régional | Toutes les vues Citoyen + métriques régionales, outils de vérification rapide de numéros, accès aux alertes de consensus. | Accès modération (`/admin/reports/`, `/admin/moderate/`), consultation logs de consensus. |
+| **Gestionnaire** | Superviseur régional | Toutes les vues Citoyen + métriques régionales, outils de vérification rapide de numéros, accès aux alertes de consensus et arbitrage IA. | Accès modération (`/admin/reports/`, `/admin/moderate/`), arbitrage IA (`/admin/ai-proposals/`). |
 | **Administrateur** | Administrateur SOC | Toutes les vues Gestionnaire + console d'administration SOC, bouton de synchronisation delta forcée, audit de sécurité système. | Pleins pouvoirs : audit logs (`/admin/audit-logs/`), statistiques globales, purges système. |
 
 Sur mobile, le composant `SettingsPage` affiche un badge distinctif et adapte dynamiquement les sections visibles selon le rôle décodé du jeton JWT.
@@ -525,3 +533,37 @@ Pour éliminer les débordements visuels (*overflow*) sur les écrans de petite 
 Pour prévenir la reconnaissance automatisée par les robots et scanners de vulnérabilités :
 - L'URL de la console d'administration est configurable via la variable d'environnement `DJANGO_ADMIN_URL` (ex. `admin-portal-soc-3981a4/`).
 - Toute tentative d'accès sur les chemins conventionnels (`/admin/`, `/admin/login/`, `/wp-login.php`, `/admin/shell/`) renvoie un code HTTP 404 strict et journalise un événement d'alerte sécurité (honeypot) pour le SOC.
+
+---
+
+### 5.11. Architecture du Filtre de Bloom & Protection Anti-DoS (CWE-400 / CWE-369)
+Pour permettre un contrôle instantané en mémoire vive sans requête réseau et sans risque de saturation des ressources serveur :
+- **Confinement de taille mathématique** : La vue `BloomFilterDownloadView` borne formellement la taille du filtre (`size_bits`) entre 8 192 (1 Ko) et 524 288 (64 Ko), empêchant tout attaquant de demander des gigaoctets de mémoire pour crasher Gunicorn par OOM.
+- **Mise en cache serveur active** : Le filtre calculé est conservé en mémoire sous `bloom_filter_payload_{size}` avec un TTL de 120 secondes, immunisant le serveur contre les attaques de type Cache Stampede.
+- **Résolution O(1) sur le terminal** : Le client mobile charge les bits en mémoire vive, offrant une réponse en moins de 0.1 ms avec 0 faux négatifs garantis.
+
+---
+
+### 5.12. Moteur d'Arbitrage IA & Synchronisation Bidirectionnelle Mobile / SOC
+Le moteur d'intelligence artificielle évalue en permanence les signalements, clusters d'usurpation (*snowshoeing*) et motifs de spam pour soumettre des propositions d'arbitrage :
+- **Génération des propositions** : L'IA formule des recommandations de blocage ou de blanchiment basées sur la récurrence, les plages NANP et l'historique des signalements.
+- **Arbitrage humain en boucle (Human-in-the-Loop)** : Les propositions peuvent être validées ou rejetées indifféremment depuis la console web d'administration SOC ou directement depuis la console mobile par les utilisateurs ayant le rôle Gestionnaire ou Administrateur.
+- **Synchronisation d'état bidirectionnelle** : Toute décision prise sur un canal met à jour instantanément la base centrale, invalide le cache des numéros concernés et empêche toute réapparition de proposition déjà arbitrée.
+
+---
+
+### 5.13. Architecture Fail-Secure & Découplage des Sondes SRE (Liveness / Readiness)
+L'infrastructure conteneurisée applique le principe de défense en profondeur :
+- **Démarrage conteneurisé Fail-Secure** : Dans `docker-entrypoint.sh`, toute erreur lors des migrations de base de données en production interrompt immédiatement le conteneur (`exit 1`), éliminant l'exécution de Gunicorn sur un schéma désynchronisé.
+- **Dissociation Liveness vs Readiness** :
+  - **Liveness Probe (`/health/live/`)** : Sonde légère vérifiant la vie du processus Python sans interroger la base de données.
+  - **Readiness Probe (`/health/ready/` et `/api/v1/healthz/`)** : Sonde complète vérifiant la connectivité à PostgreSQL et au cache Redis avant d'acheminer le trafic utilisateur.
+- Ce découplage empêche les redémarrages intempestifs en cascade lors de pics de charge sur la base de données.
+
+---
+
+### 5.14. Standard Typographique & Éradication des Débordements Web
+La console d'administration SOC a fait l'objet d'une refonte ergonomique éradiquant tout débordement de lettres et de boutons :
+- **Standardisation de la hauteur de ligne** : Application universelle de `line-height: 1.35 !important;` pour les boutons et l'ensemble de leurs éléments enfants (`button *`, `.btn *`, `.ops-btn *`).
+- **Confinement dimensionnel** : `box-sizing: border-box !important;` forcé sur tous les éléments cliquables pour garantir que les bordures et espacements ne repoussent pas les caractères en dehors des limites.
+- **Retour à la ligne adaptatif** : Application systématique de `flex-wrap: wrap !important;` sur les groupes d'actions, garantissant une lisibilité parfaite des libellés longs sur tous les formats d'écrans.

@@ -8,13 +8,13 @@ Ce document expose les principes de sécurité, l'évaluation des risques selon 
 
 La majorité des applications d'identification d'appels existantes fonctionnent en téléversant l'intégralité du carnet d'adresses de leurs utilisateurs sur des serveurs distants. Cette pratique pose de sérieux problèmes de conformité avec la législation québécoise et canadienne :
 
-* **Loi 25 du Québec** : Exige la protection des renseignements personnels dès la conception (*Privacy by Design*), la stricte minimisation de la collecte aux seules données indispensables et la transparence quant aux décisions automatisées.
-* **LPRPDE (Canada)** : Impose le consentement éclairé de la personne concernée. L'envoi automatique de contacts tiers qui n'ont jamais consenti à ce traitement est directement contraire à ce principe.
+- **Loi 25 du Québec** : Exige la protection des renseignements personnels dès la conception (*Privacy by Design*), la stricte minimisation de la collecte aux seules données indispensables et la transparence quant aux décisions automatisées.
+- **LPRPDE (Canada)** : Impose le consentement éclairé de la personne concernée. L'envoi automatique de contacts tiers qui n'ont jamais consenti à ce traitement est directement contraire à ce principe.
 
 ### Les choix de conception de ShieldNet :
 1. **Zéro accès au carnet d'adresses côté serveur** : Aucun contact n'est jamais lu, aspiré ou envoyé à un serveur.
 2. **Aucun numéro stocké en clair** : Toutes les requêtes et les enregistrements en base s'effectuent sur des empreintes cryptographiques **HMAC-SHA256**.
-3. **Filtrage local autonome** : L'interception et le contrôle des appels sont exécutés directement sur le téléphone via SQLite, sans requête réseau obligatoire lors de l'appel.
+3. **Filtrage local autonome** : L'interception et le contrôle des appels sont exécutés directement sur le téléphone via SQLite WAL et le filtre de Bloom en mémoire vive, sans requête réseau obligatoire lors de l'appel.
 
 ---
 
@@ -27,8 +27,8 @@ Chaque numéro suit la structure UIT-T E.164 :
 $$\text{+1 } [N_1 X_1 X_2] - [N_2 X_3 X_4] - [X_5 X_6 X_7 X_8]$$
 
 Selon les spécifications du CRTC et de l'ATIS :
-* Le premier chiffre de l'indicatif régional et du central ($N_1, N_2$) est compris entre 2 et 9 (les chiffres 0 et 1 étant réservés pour le routage d'opérateur).
-* Les autres chiffres ($X_i$) varient de 0 à 9.
+- Le premier chiffre de l'indicatif régional et du central ($N_1, N_2$) est compris entre 2 et 9 (les chiffres 0 et 1 étant réservés pour le routage d'opérateur).
+- Les autres chiffres ($X_i$) varient de 0 à 9.
 
 Le nombre maximal théorique de combinaisons possibles est de :
 $$N_{\text{théorique}} = 8 \times 10^2 \times 8 \times 10^2 \times 10^4 = 6{,}4 \times 10^9 \text{ combinaisons}$$
@@ -76,38 +76,37 @@ L'analyse des risques a été menée selon la méthodologie STRIDE pour chaque c
 
 | Menace STRIDE | Scénario envisagé | Contre-mesure mise en place |
 |---|---|---|
-| **Spoofing (Usurpation)** | Un utilisateur malveillant inonde l'API de faux signalements pour faire bloquer un numéro légitime (attaque Sybil). | **Moteur de consensus** : Seuil minimal de 3 signalements indépendants, prise en compte des contestations légitimes et pondération des utilisateurs. |
-| **Tampering (Altération)** | Interception ou falsification des listes de réputation lors de leur transit réseau (attaque MitM). | **Chiffrement TLS 1.3 / HTTPS** et validation stricte du format des empreintes reçues (chaîne hexadécimale de 64 caractères). |
-| **Repudiation (Répudiation)** | Un modérateur modifie ou retire un numéro de la liste sans laisser de trace. | **Journal d'audit (`AuditLog`)** traçant systématiquement l'auteur de l'action, son adresse IP, la date UTC et les valeurs modifiées. |
-| **Information Disclosure (Fuite)** | Vol ou fuite de la base de données PostgreSQL exposant les numéros des utilisateurs. | **Zéro numéro en clair** : Seules des empreintes HMAC-SHA256 sont stockées en base. Masquage systématique à l'affichage (`+1 819 *** **99`). |
-| **Denial of Service (DDoS)** | Tentative de saturation de l'API de consultation par des requêtes répétitives. | **Limitation du débit (Rate Limiting avec Redis)**, synchronisation différentielle (`/api/v1/sync/delta`) et consultations groupées par lots (`/api/v1/check/batch/`). |
-| **Elevation of Privilege (Élévation)** | Tentative d'un utilisateur ordinaire d'accéder aux fonctions de modération ou de purge. | **Contrôle d'accès RBAC** géré par Django avec vérification des drapeaux `is_staff` et `is_superuser`, sans accès OAuth pour les comptes sensibles. |
+| **Spoofing (Usurpation)** | Un attaquant inonde l'API de faux signalements pour faire bloquer un numéro légitime (attaque Sybil). | **Moteur de consensus & Arbitrage IA** : Seuil minimal de 3 signalements indépendants, analyse par clusters NANP, contestations citoyennes et validation gestionnaire. |
+| **Tampering (Altération)** | Interception ou falsification des listes de réputation lors de leur transit réseau (attaque MitM). | **Chiffrement TLS 1.3 / HTTPS**, Certificate Pinning sur l'application mobile et validation stricte du format hexadécimal 64 caractères. |
+| **Repudiation (Répudiation)** | Un modérateur modifie ou retire un numéro de la liste sans laisser de trace. | **Journal d'audit inaltérable ([`AuditLog`](file:///C:/Projet/ShieldNet/shieldnet_backend/shield_api/models.py))** traçant systématiquement l'auteur de l'action, son adresse IP, la date UTC et les valeurs modifiées. |
+| **Information Disclosure (Fuite)** | Vol ou fuite de la base de données PostgreSQL exposant les numéros des utilisateurs. | **Zéro numéro en clair** : Seules des empreintes HMAC-SHA256 sont stockées en base. Masquage systématique à l'affichage (`+1 819 *** **99`) et scrubber Sentry Zero-PII. |
+| **Denial of Service (DDoS / DoS)** | Saturation mémoire du serveur par demande d'un filtre de Bloom gigantesque (CWE-400 / CWE-369) ou requêtes répétitives. | **Protection DoS du filtre de Bloom** : Bornage strict de `size_bits` (8 192 à 524 288 bits), cache serveur TTL 120s, rate limiting multi-niveaux avec Redis et pagination bornée (`limit <= 100`). |
+| **Elevation of Privilege (Élévation)** | Tentative d'un utilisateur ordinaire d'accéder aux fonctions de modération, d'arbitrage IA ou de purge. | **Contrôle d'accès RBAC** strict avec vérification des rôles Citoyen, Gestionnaire et Administrateur, interdiction d'accès OAuth sur les profils sensibles. |
 
 ---
 
-## 5. Mesures de sécurité complémentaires
+## 5. Mesures de sécurité complémentaires & Standard Zéro-Vulnérabilité
 
-### 5.1. Comparaison à temps constant
-Pour éviter les attaques par canal auxiliaire basées sur le temps de réponse (*timing attacks*, CWE-208), toutes les vérifications de jetons et de clés API dans le backend utilisent la fonction `hmac.compare_digest` de Python au lieu d'une comparaison standard `==`.
+### 5.1. Comparaison à temps constant (CWE-208)
+Pour éliminer toute attaque par canal auxiliaire temporel (*timing attacks*), toutes les vérifications de jetons, de clés API et d'empreintes dans le backend utilisent la fonction `secrets.compare_digest` / `hmac.compare_digest` de Python au lieu d'une comparaison standard `==`.
 
-### 5.2. Filtre de Bloom pré-calculé
+### 5.2. Filtre de Bloom pré-calculé & Protection DoS (CWE-400 / CWE-369)
 Pour accélérer les consultations côté client et réduire l'usure de la mémoire de stockage :
-- Le serveur met à disposition un filtre de Bloom probabiliste généré à partir des numéros indésirables connus (`/api/v1/sync/bloom/`).
-- Le client peut tester la présence d'un hash en mémoire en temps constant $O(1)$.
-- Si le filtre indique que le numéro n'est pas présent (garantie mathématique sans faux négatifs), l'appel est validé immédiatement sans avoir à interroger le disque SQLite.
+- Le serveur met à disposition un filtre de Bloom probabiliste généré à partir des numéros indésirables connus ([`BloomFilterDownloadView`](file:///C:/Projet/ShieldNet/shieldnet_backend/shield_api/views.py#L358-L410)).
+- Bornage strict de la mémoire allouée (1 Ko à 64 Ko maximum) éliminant tout crash par saturation mémoire (*OOM Killed*).
+- Mise en cache mémoire côté serveur avec un TTL de 120 secondes (`bloom_filter_payload_{size}`).
+- Le client peut tester la présence d'un hash en mémoire vive en temps constant $O(1)$ (< 0.1 ms).
 
 ### 5.3. Détection des environnements altérés
 L'application mobile intègre une routine de vérification au démarrage pour détecter si l'appareil est déverrouillé (*root*) ou s'il utilise des binaires super-utilisateur (`su`), afin d'informer l'utilisateur des risques pour l'intégrité de ses données locales.
 
 ### 5.4. Durcissement des configurations d'environnement et politique TLS / HSTS
-Pour prémunir le backend contre les erreurs d'inattention et les fuites d'informations en production :
-- **Validation d'entropie des secrets (`_validate_secrets`)** : Au démarrage du serveur Django, une inspection stricte vérifie que `SECRET_KEY`, `API_KEY` et `HASH_SALT` ne contiennent aucun préfixe par défaut de test (`dev-`, `test-`, `change-me`, `django-insecure`) et respectent une longueur minimale cryptographique (50 caractères pour Django, 32 pour les clés HMAC et API).
+- **Validation d'entropie des secrets (`_validate_secrets`)** : Au démarrage du serveur Django, une inspection stricte vérifie que `SECRET_KEY`, `API_KEY` et `HMAC_SECRET_SALT` ne contiennent aucun préfixe par défaut de test (`dev-`, `test-`, `change-me`, `django-insecure`) et respectent une longueur minimale cryptographique (50 caractères pour Django, 32 pour les clés HMAC et API).
 - **Interdiction formelle des jokers `ALLOWED_HOSTS`** : En mode production (`DJANGO_ENV=production`), la présence d'un caractère générique `*` provoque immédiatement un arrêt du serveur via `ImproperlyConfigured`.
 - **Politique CORS & CSRF hermétique** : `CORS_ALLOW_ALL_ORIGINS` est forcé à `False` en production, et les origines fiables doivent être expressément déclarées sous protocole HTTPS (`CSRF_TRUSTED_ORIGINS`).
 - **En-têtes TLS stricts et sécurité des cookies** : En production, `SECURE_SSL_REDIRECT=True`, `SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO', 'https')`, `SECURE_HSTS_SECONDS=31536000` (HSTS actif 1 an avec sous-domaines et préchargement), `SESSION_COOKIE_SECURE=True`, `SESSION_COOKIE_HTTPONLY=True` et `CSRF_COOKIE_SECURE=True` garantissent l'inviolabilité des sessions contre les attaques par écoute et vol de cookies (CWE-614, CWE-1004).
 
 ### 5.5. Obscurcissement de l'URL d'administration SOC & Pièges Honeypots (CWE-200)
-Pour neutraliser la reconnaissance passive et active par des scanners de vulnérabilités :
 - L'URL de la console d'administration SOC est découplée de tout chemin standard via la variable `DJANGO_ADMIN_URL` (ex. `/admin-portal-soc-3981a4/`).
 - Les requêtes ciblant les URL d'attaque usuelles (`/admin/`, `/admin/login/`, `/wp-login.php`, `/admin/shell/`) déclenchent une réponse HTTP 404 immédiate et sont captées par une vue sentinelle qui alerte le SOC et journalise les adresses IP d'origine.
 
@@ -121,10 +120,12 @@ L'intégration du monitoring d'erreurs (Sentry) respecte un cadre strict de non-
   - Contournement automatique de l'envoi télémétrique lors de l'exécution des tests automatisés (`IS_TESTING = True`).
 
 ### 5.7. Cloisonnement strict des autorisations RBAC (CWE-285)
-Pour empêcher toute élévation de privilèges ou exposition indue de données :
 - Le profil **Citoyen** n'a aucun accès aux outils de modération, aux statistiques globales ni aux journaux d'audit.
-- Le profil **Gestionnaire** a accès aux fonctions d'arbitrage régional mais ne peut ni purger la base ni modifier les paramètres système.
+- Le profil **Gestionnaire** a accès aux fonctions d'arbitrage régional et d'arbitrage IA, sans pouvoir purger la base ni modifier les paramètres système.
 - Le profil **Administrateur** est le seul habilité à déclencher les purges et audits globaux, avec traçabilité cryptographique inaltérable dans la table `AuditLog`.
+
+### 5.8. Mode Fail-Secure au Démarrage Conteneurisé (CWE-636)
+Dans [`docker-entrypoint.sh`](file:///C:/Projet/ShieldNet/shieldnet_backend/docker-entrypoint.sh), l'exécution de migrations de schéma est une condition bloquante en production : en cas d'échec de migration (ex: base de données inaccessible ou corruption), le processus s'interrompt avec code d'erreur (`exit 1`), éliminant tout lancement en mode dégradé ou inconsistant.
 
 ---
 
