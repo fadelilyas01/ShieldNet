@@ -5,8 +5,11 @@ et la Loi canadienne C-28 (CASL) pour garantir l'arrivée directe en boîte de r
 sans déclencher les filtres anti-pourriel (anti-spam).
 """
 
+import json
 import logging
 import threading
+import urllib.error
+import urllib.request
 import uuid
 from typing import Optional, List, Dict
 from django.conf import settings
@@ -19,7 +22,84 @@ class ShieldNetEmailDispatcher:
     """
     Gestionnaire centralisé d'expédition de courriels transactionnels haute délivrabilité.
     Injecte les en-têtes RFC 5322, RFC 2369 et RFC 8058 requis par les fournisseurs de messagerie.
+    Prend en charge l'API HTTPS Resend (Port 443) ainsi que le relais SMTP de secours.
     """
+
+    @classmethod
+    def _dispatch_payload(
+        cls,
+        recipient_email: str,
+        subject: str,
+        text_body: str,
+        html_body: str,
+        headers: Dict[str, str],
+        from_header: str,
+        log_label: str = 'Courriel',
+    ) -> None:
+        """
+        Expédie le courriel de manière asynchrone et résiliente :
+        1. Priorité à l'API HTTPS Resend (Port 443) si RESEND_API_KEY est configurée (indispensable sur Railway).
+        2. Repli automatique sur le transport SMTP classique si Resend n'est pas actif.
+        """
+        def _send():
+            clean_recipient = recipient_email.strip()
+            resend_key = getattr(settings, 'RESEND_API_KEY', '') or ''
+
+            # Voie 1 : API REST HTTPS Resend (Port 443 - Bypasse tout blocage SMTP cloud)
+            if resend_key:
+                try:
+                    resend_from = getattr(settings, 'RESEND_FROM_EMAIL', '') or 'ShieldNet <onboarding@resend.dev>'
+                    payload = {
+                        'from': resend_from,
+                        'to': [clean_recipient],
+                        'subject': subject,
+                        'html': html_body,
+                        'text': text_body,
+                        'headers': headers,
+                    }
+                    data = json.dumps(payload).encode('utf-8')
+                    req = urllib.request.Request(
+                        'https://api.resend.com/emails',
+                        data=data,
+                        headers={
+                            'Authorization': f'Bearer {resend_key}',
+                            'Content-Type': 'application/json',
+                            'User-Agent': 'ShieldNet-Security-Dispatcher/1.0',
+                        },
+                        method='POST',
+                    )
+                    with urllib.request.urlopen(req, timeout=10) as resp:
+                        res_body = resp.read().decode('utf-8')
+                        res_data = json.loads(res_body)
+                        email_id = res_data.get('id', 'N/A')
+                        logger.info(f"{log_label} délivré avec succès via Resend HTTPS (Port 443) à {clean_recipient} [ID: {email_id}]")
+                        return
+                except urllib.error.HTTPError as http_err:
+                    err_resp = http_err.read().decode('utf-8', errors='ignore')
+                    logger.warning(f"Erreur Resend API ({http_err.code}) pour {clean_recipient}: {err_resp}")
+                except Exception as ex:
+                    logger.warning(f"Exception Resend HTTPS pour {clean_recipient}: {ex}")
+
+            # Voie 2 : Relais SMTP classique (si Resend non configuré ou échec)
+            try:
+                if not getattr(settings, 'EMAIL_HOST_USER', None) and not resend_key:
+                    logger.info(f"[SIMULATION] Courriel ({log_label}) simulé pour {clean_recipient} (aucun transport configuré).")
+                    return
+
+                msg = EmailMultiAlternatives(
+                    subject=subject,
+                    body=text_body,
+                    from_email=from_header,
+                    to=[clean_recipient],
+                    headers=headers,
+                )
+                msg.attach_alternative(html_body, "text/html")
+                msg.send(fail_silently=False)
+                logger.info(f"{log_label} délivré avec succès via SMTP à {clean_recipient}")
+            except Exception as e:
+                logger.warning(f"Erreur envoi {log_label} à {clean_recipient}: {e}")
+
+        threading.Thread(target=_send, daemon=True).start()
 
     @classmethod
     def _resolve_sender_and_domain(cls) -> tuple[str, str, str]:
@@ -181,23 +261,15 @@ Pour gérer vos préférences de notifications : https://{domain}/support/notifi
 </html>"""
 
         headers = cls._build_compliant_headers(recipient_email, domain, sender_address, category='welcome')
-
-        def _send():
-            try:
-                msg = EmailMultiAlternatives(
-                    subject=subject,
-                    body=text_body,
-                    from_email=from_header,
-                    to=[recipient_email],
-                    headers=headers,
-                )
-                msg.attach_alternative(html_body, "text/html")
-                msg.send(fail_silently=False)
-                logger.info(f"Courriel de bienvenue délivré avec succès à {recipient_email}")
-            except Exception as e:
-                logger.warning(f"Erreur envoi courriel de bienvenue à {recipient_email}: {e}")
-
-        threading.Thread(target=_send, daemon=True).start()
+        cls._dispatch_payload(
+            recipient_email=recipient_email,
+            subject=subject,
+            text_body=text_body,
+            html_body=html_body,
+            headers=headers,
+            from_header=from_header,
+            log_label="Courriel de bienvenue",
+        )
 
     @classmethod
     def send_password_changed_email(cls, user, request=None) -> None:
@@ -273,23 +345,15 @@ ShieldNet • Cybersécurité et protection des télécommunications • Montré
 </html>"""
 
         headers = cls._build_compliant_headers(recipient_email, domain, sender_address, category='security_alert')
-
-        def _send():
-            try:
-                msg = EmailMultiAlternatives(
-                    subject=subject,
-                    body=text_body,
-                    from_email=from_header,
-                    to=[recipient_email],
-                    headers=headers,
-                )
-                msg.attach_alternative(html_body, "text/html")
-                msg.send(fail_silently=False)
-                logger.info(f"Courriel confirmation mot de passe délivré avec succès à {recipient_email}")
-            except Exception as e:
-                logger.warning(f"Erreur envoi confirmation mot de passe à {recipient_email}: {e}")
-
-        threading.Thread(target=_send, daemon=True).start()
+        cls._dispatch_payload(
+            recipient_email=recipient_email,
+            subject=subject,
+            text_body=text_body,
+            html_body=html_body,
+            headers=headers,
+            from_header=from_header,
+            log_label="Courriel confirmation mot de passe",
+        )
 
     @classmethod
     def send_otp_email(cls, recipient_email: str, otp_code: str) -> None:
@@ -364,20 +428,13 @@ ShieldNet • Cybersécurité et protection des télécommunications • Montré
 </html>"""
 
         headers = cls._build_compliant_headers(clean_email, domain, sender_address, category='security_otp')
+        cls._dispatch_payload(
+            recipient_email=clean_email,
+            subject=subject,
+            text_body=text_body,
+            html_body=html_body,
+            headers=headers,
+            from_header=from_header,
+            log_label="Code OTP",
+        )
 
-        def _send():
-            try:
-                msg = EmailMultiAlternatives(
-                    subject=subject,
-                    body=text_body,
-                    from_email=from_header,
-                    to=[clean_email],
-                    headers=headers,
-                )
-                msg.attach_alternative(html_body, "text/html")
-                msg.send(fail_silently=False)
-                logger.info(f"Code OTP délivré avec succès à {clean_email}")
-            except Exception as e:
-                logger.warning(f"Erreur envoi OTP à {clean_email}: {e}")
-
-        threading.Thread(target=_send, daemon=True).start()

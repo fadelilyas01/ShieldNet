@@ -523,6 +523,8 @@ EMAIL_TIMEOUT = int(os.environ.get('EMAIL_TIMEOUT', 10))
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL') or (f'ShieldNet <{EMAIL_HOST_USER}>' if EMAIL_HOST_USER else 'ShieldNet <no-reply@shieldnet.app>')
 SERVER_EMAIL = os.environ.get('SERVER_EMAIL', DEFAULT_FROM_EMAIL)
 SUPPORT_EMAIL = os.environ.get('SUPPORT_EMAIL', 'support@shieldnet.app')
+RESEND_API_KEY = os.environ.get('RESEND_API_KEY', '')
+RESEND_FROM_EMAIL = os.environ.get('RESEND_FROM_EMAIL', 'ShieldNet <onboarding@resend.dev>')
 
 # Configuration de Journalisation Centralisée et Observabilité Sécurité (Pillar 8)
 LOGGING = {
