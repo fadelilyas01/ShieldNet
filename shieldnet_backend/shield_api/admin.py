@@ -2,7 +2,16 @@ from django.contrib import admin
 from django.utils.html import format_html
 from django.contrib.auth.models import User
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
-from .models import BlacklistedNumber, SpamReport, SafeReport, AuditLog, AuditLogAction, UserProfile, CountryChoices
+from .models import (
+    BlacklistedNumber,
+    SpamReport,
+    SafeReport,
+    AuditLog,
+    AuditLogAction,
+    UserProfile,
+    CountryChoices,
+    AIDecisionProposal,
+)
 
 admin.site.site_header = "ShieldNet — Administration"
 admin.site.site_title = "ShieldNet Admin"
@@ -139,6 +148,7 @@ class SpamReportAdmin(admin.ModelAdmin):
     list_filter = ('category', 'created_at')
     search_fields = ('phone_hash', 'comment')
     readonly_fields = ('id', 'created_at')
+    list_select_related = ('reporter',)
 
     class Media:
         css = {
@@ -159,6 +169,7 @@ class SafeReportAdmin(admin.ModelAdmin):
     list_filter = ('reason', 'created_at')
     search_fields = ('phone_hash', 'comment', 'ip_address')
     readonly_fields = ('id', 'created_at')
+    list_select_related = ('reporter',)
 
     class Media:
         css = {
@@ -182,6 +193,7 @@ class AuditLogAdmin(admin.ModelAdmin):
     list_filter = ('action', 'source', 'created_at')
     search_fields = ('details', 'target_hash', 'user__username')
     readonly_fields = ('id', 'user', 'action', 'details', 'target_hash', 'source', 'created_at')
+    list_select_related = ('user',)
 
     def user_display(self, obj):
         return obj.user.username if obj.user else 'Système'
@@ -243,6 +255,7 @@ class CustomUserAdmin(BaseUserAdmin):
     inlines = (UserProfileInline,)
     list_display = ('username', 'email', 'first_name', 'last_name', 'country_display', 'province_display', 'norm_display', 'is_staff', 'is_superuser')
     list_filter = ('is_staff', 'is_superuser', 'is_active', 'profile__country', 'profile__province_or_state')
+    list_select_related = ('profile',)
 
     def country_display(self, obj):
         profile = getattr(obj, 'profile', None)
@@ -282,6 +295,7 @@ class UserProfileAdmin(admin.ModelAdmin):
     list_display = ('user', 'country_badge', 'province_or_state_badge', 'norm_badge', 'updated_at')
     list_filter = ('country', 'province_or_state')
     search_fields = ('user__username', 'user__email', 'province_or_state')
+    list_select_related = ('user',)
 
     def country_badge(self, obj):
         flag = "🇨🇦 Canada" if obj.country == 'CA' else ("🇺🇸 États-Unis" if obj.country == 'US' else obj.country)
@@ -302,6 +316,15 @@ class UserProfileAdmin(admin.ModelAdmin):
     norm_badge.short_description = "Norme Juridique Régionale"
 
 
+@admin.register(AIDecisionProposal)
+class AIDecisionProposalAdmin(admin.ModelAdmin):
+    list_display = ('id', 'masked_number', 'proposed_action', 'risk_level', 'confidence_score', 'status', 'reviewed_by', 'created_at')
+    list_filter = ('status', 'proposed_action', 'risk_level', 'created_at')
+    search_fields = ('phone_hash', 'masked_number', 'reasoning_fr')
+    list_select_related = ('reviewed_by',)
+    readonly_fields = ('id', 'created_at', 'updated_at')
+
+
 # Métriques pour le tableau de bord d'administration
 original_admin_index = admin.site.index
 
@@ -320,7 +343,7 @@ def custom_admin_index(request, extra_context=None):
         total_safe_reports = SafeReport.objects.count()
         total_users = User.objects.count()
         recent_threats = BlacklistedNumber.objects.order_by('-updated_at')[:6]
-        recent_audits = AuditLog.objects.order_by('-created_at')[:5]
+        recent_audits = AuditLog.objects.select_related('user').order_by('-created_at')[:5]
 
         # Données analytiques : Répartition par catégorie (Chart Donut)
         categories_map = {
@@ -338,18 +361,32 @@ def custom_admin_index(request, extra_context=None):
             cat_labels = ['Fraudes Détectées', 'Hameçonnage SMS', 'Robocalls']
             cat_data = [5, 3, 2]
 
-        # Données temporelles : Signalements & Blocages des 7 derniers jours (Chart Line)
+        # Données temporelles : Signalements & Blocages des 7 derniers jours (agrégation optimisée)
         now = timezone.now()
+        start_day = (now - timedelta(days=6)).date()
+        from django.db.models.functions import TruncDate
+        rep_counts_by_day = dict(
+            SpamReport.objects.filter(created_at__date__gte=start_day)
+            .annotate(day=TruncDate('created_at'))
+            .values('day')
+            .annotate(count=Count('id'))
+            .values_list('day', 'count')
+        )
+        blk_counts_by_day = dict(
+            BlacklistedNumber.objects.filter(is_blocked=True, updated_at__date__gte=start_day)
+            .annotate(day=TruncDate('updated_at'))
+            .values('day')
+            .annotate(count=Count('id'))
+            .values_list('day', 'count')
+        )
         daily_labels = []
         daily_reports_data = []
         daily_blocked_data = []
         for i in range(6, -1, -1):
             day = (now - timedelta(days=i)).date()
             daily_labels.append(day.strftime('%d/%m'))
-            cnt_rep = SpamReport.objects.filter(created_at__date=day).count()
-            cnt_blk = BlacklistedNumber.objects.filter(is_blocked=True, updated_at__date=day).count()
-            daily_reports_data.append(cnt_rep)
-            daily_blocked_data.append(cnt_blk)
+            daily_reports_data.append(rep_counts_by_day.get(day, 0))
+            daily_blocked_data.append(blk_counts_by_day.get(day, 0))
 
         # Transformation des menaces récentes pour l'affichage du tableau d'arbitrage
         recent_pending = []
@@ -406,9 +443,9 @@ def custom_admin_index(request, extra_context=None):
         for key, item in area_codes.items():
             item['pct'] = round((item['count'] / total_geo) * 100, 1)
 
-        # File d'attente pour le Centre de Triage Rapide (Fast Triage Hub)
+        # File d'attente pour le Centre de Triage Rapide (Fast Triage Hub, pré-chargement optimisé)
         from .ai_engine import ShieldNetAIEngine
-        pending_reports = list(SpamReport.objects.order_by('-created_at')[:6])
+        pending_reports = list(SpamReport.objects.select_related('reporter').order_by('-created_at')[:6])
         pending_hashes = list({rep.phone_hash for rep in pending_reports})
         # Préchargement groupé (évite les requêtes N+1 par signalement)
         bn_by_hash = {}

@@ -579,11 +579,11 @@ class BatchCheckNumberView(APIView):
         hashes = serializer.validated_data['hashes']
         numbers = BlacklistedNumber.objects.filter(phone_hash__in=hashes)
         number_map = {num.phone_hash: num for num in numbers}
+        immune_map = ImmunityService.get_immune_map(hashes)
 
         results = {}
         for h in hashes:
-            is_immune, _ = ImmunityService.is_immune(h)
-            if is_immune:
+            if h in immune_map:
                 results[h] = {
                     'is_spam': False,
                     'risk_score': 0,
@@ -1081,16 +1081,24 @@ class AdminStatsView(APIView):
         categories_qs = SpamReport.objects.values('category').annotate(count=Count('id')).order_by('-count')
         fraud_categories = {item['category']: item['count'] for item in categories_qs}
 
-        # Tendances d'activité réelles mesurées sur les 7 derniers jours (données strictes de production)
+        # Tendances d'activité réelles mesurées sur les 7 derniers jours (agrégation en une seule requête SQL)
         today = timezone.now().date()
+        start_date = today - datetime.timedelta(days=6)
+        from django.db.models.functions import TruncDate
+        counts_by_day = dict(
+            SpamReport.objects.filter(created_at__date__gte=start_date)
+            .annotate(day=TruncDate('created_at'))
+            .values('day')
+            .annotate(count=Count('id'))
+            .values_list('day', 'count')
+        )
         daily_trends = []
         for i in range(6, -1, -1):
             day = today - datetime.timedelta(days=i)
-            day_reports = SpamReport.objects.filter(created_at__date=day).count()
             daily_trends.append({
                 'date': day.strftime('%Y-%m-%d'),
                 'day_name': day.strftime('%a'),
-                'reports': day_reports,
+                'reports': counts_by_day.get(day, 0),
             })
 
         users_by_country = {
@@ -1103,9 +1111,15 @@ class AdminStatsView(APIView):
             .order_by('-total')[:10]
         )
 
+        recent_slice = list(SpamReport.objects.select_related('reporter').order_by('-created_at')[:15])
+        hashes = [r.phone_hash for r in recent_slice]
+        num_map = {
+            num.phone_hash: num
+            for num in BlacklistedNumber.objects.filter(phone_hash__in=hashes)
+        }
         recent_reports = []
-        for r in SpamReport.objects.select_related('reporter').order_by('-created_at')[:15]:
-            num_obj = BlacklistedNumber.objects.filter(phone_hash=r.phone_hash).first()
+        for r in recent_slice:
+            num_obj = num_map.get(r.phone_hash)
             recent_reports.append({
                 'id': str(r.id),
                 'phone_hash': r.phone_hash,
@@ -1312,7 +1326,13 @@ class AdminUsersListView(APIView):
     permission_classes = [IsAdminOnlyUser]
 
     def get(self, request):
-        users = User.objects.all().select_related('profile').order_by('-date_joined')
+        from django.db.models import Count
+        users = (
+            User.objects.all()
+            .select_related('profile')
+            .annotate(annotated_reports_count=Count('spam_reports'))
+            .order_by('-date_joined')
+        )
         country_filter = request.query_params.get('country', '').strip().upper()
         province_filter = request.query_params.get('province', '').strip().upper()
 
@@ -1324,7 +1344,7 @@ class AdminUsersListView(APIView):
         from .services import RegionalComplianceService
         data = []
         for u in users:
-            reports_count = SpamReport.objects.filter(reporter=u).count()
+            reports_count = getattr(u, 'annotated_reports_count', 0)
             profile = getattr(u, 'profile', None)
             country = profile.country if profile else 'CA'
             province_or_state = profile.province_or_state if profile else 'QC'
@@ -1364,10 +1384,15 @@ class AdminReportsListView(APIView):
     permission_classes = [IsManagerOrAdminUser]
 
     def get(self, request):
-        reports = SpamReport.objects.all().select_related('reporter').order_by('-created_at')[:50]
+        reports = list(SpamReport.objects.all().select_related('reporter').order_by('-created_at')[:50])
+        hashes = [r.phone_hash for r in reports]
+        num_map = {
+            num.phone_hash: num
+            for num in BlacklistedNumber.objects.filter(phone_hash__in=hashes)
+        }
         data = []
         for r in reports:
-            num = BlacklistedNumber.objects.filter(phone_hash=r.phone_hash).first()
+            num = num_map.get(r.phone_hash)
             data.append({
                 'id': str(r.id),
                 'phone_hash': r.phone_hash,
@@ -1450,7 +1475,7 @@ class AdminAIProposalsView(APIView):
 
     def get(self, request):
         status_filter = request.query_params.get('status', 'PENDING').strip().upper()
-        qs = AIDecisionProposal.objects.all().order_by('-confidence_score', '-created_at')
+        qs = AIDecisionProposal.objects.all().select_related('reviewed_by').order_by('-confidence_score', '-created_at')
         if status_filter in ('PENDING', 'APPROVED', 'REJECTED'):
             qs = qs.filter(status=status_filter)
 
@@ -1591,10 +1616,15 @@ class AdminSafeReportsListView(APIView):
     permission_classes = [IsAdminStaffUser]
 
     def get(self, request):
-        reports = SafeReport.objects.all().select_related('reporter').order_by('-created_at')[:50]
+        reports = list(SafeReport.objects.all().select_related('reporter').order_by('-created_at')[:50])
+        hashes = [r.phone_hash for r in reports]
+        num_map = {
+            num.phone_hash: num
+            for num in BlacklistedNumber.objects.filter(phone_hash__in=hashes)
+        }
         data = []
         for r in reports:
-            num = BlacklistedNumber.objects.filter(phone_hash=r.phone_hash).first()
+            num = num_map.get(r.phone_hash)
             data.append({
                 'id': str(r.id),
                 'phone_hash': r.phone_hash,

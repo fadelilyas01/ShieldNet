@@ -154,7 +154,12 @@ class UserSerializer(serializers.ModelSerializer):
     def get_role(self, obj):
         if obj.is_superuser:
             return 'ADMIN'
-        if obj.is_staff or obj.groups.filter(name='Gestionnaires').exists():
+        if obj.is_staff:
+            return 'MANAGER'
+        if hasattr(obj, '_prefetched_objects_cache') and 'groups' in obj._prefetched_objects_cache:
+            if any(g.name == 'Gestionnaires' for g in obj.groups.all()):
+                return 'MANAGER'
+        elif obj.groups.filter(name='Gestionnaires').exists():
             return 'MANAGER'
         return 'CITIZEN'
 

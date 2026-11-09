@@ -16,6 +16,20 @@ class ImmunityService:
         return False, ''
 
     @classmethod
+    def get_immune_map(cls, phone_hashes: list[str]) -> dict[str, str]:
+        """
+        Vérification groupée en une seule requête SQL pour éliminer les requêtes N+1.
+        Retourne un dictionnaire {phone_hash: institution_name}.
+        """
+        from shield_api.models import ImmuneNumberRegistry
+        if not phone_hashes:
+            return {}
+        return dict(
+            ImmuneNumberRegistry.objects.filter(phone_hash__in=phone_hashes, is_active=True)
+            .values_list('phone_hash', 'institution_name')
+        )
+
+    @classmethod
     def register_institution(
         cls,
         raw_number: str,

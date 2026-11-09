@@ -439,7 +439,7 @@ def executive_report_view(request):
 
     categories_counts = list(BlacklistedNumber.objects.values('category').annotate(count=Count('category')).order_by('-count'))
     top_threats = BlacklistedNumber.objects.order_by('-risk_score', '-reports_count')[:10]
-    recent_audits = AuditLog.objects.order_by('-created_at')[:8]
+    recent_audits = AuditLog.objects.select_related('user').order_by('-created_at')[:8]
 
     context = {
         'generated_at': timezone.now(),
@@ -525,7 +525,7 @@ def admin_triage_dashboard_view(request):
             )
             hashes_with_proposal.add(r.phone_hash)
 
-    pending_ai_proposals = AIDecisionProposal.objects.filter(status='PENDING').order_by('-confidence_score')[:10]
+    pending_ai_proposals = AIDecisionProposal.objects.filter(status='PENDING').select_related('reviewed_by').order_by('-confidence_score')[:10]
     total_pending = SpamReport.objects.count()
     total_blocked = BlacklistedNumber.objects.filter(is_blocked=True).count()
     total_whitelisted = BlacklistedNumber.objects.filter(is_whitelisted=True).count()
@@ -586,7 +586,7 @@ def admin_sandbox_dashboard_view(request):
     Permet à l'opérateur de tester tout numéro de téléphone ou empreinte,
     d'analyser les anomalies heuristiques et d'exécuter des actions directes.
     """
-    recent_audits = AuditLog.objects.order_by('-created_at')[:8]
+    recent_audits = AuditLog.objects.select_related('user').order_by('-created_at')[:8]
     recent_blacklisted = BlacklistedNumber.objects.order_by('-updated_at')[:8]
 
     from django.contrib import admin as django_admin
