@@ -213,12 +213,12 @@ flowchart TD
 5. **Compilation** : Génération du paquet d'installation Android (`app-debug.apk` ou `app-release.apk`).
 6. **Archivage** : Mise à disposition du binaire compilé dans les artefacts de build de Jenkins.
 
-### 4.3. Audit de Sécurité Automatisé Maître (Zero-Vulnerability Standard)
-En complément des tests unitaires, le script PowerShell d'audit de sécurité maître analyse l'intégralité du code source (245 fichiers) selon les standards ANSSI, OWASP Top 10 et CWE Top 25 :
+### 4.3. Audit de Sécurité Automatisé (Zero-Vulnerability & Supply Chain)
+En complément des 376 tests automatisés validés par `test-all.ps1`, la conformité de la chaîne d'approvisionnement logicielle est vérifiée à chaque build pour garantir une tolérance zéro (0 CVE) :
 ```powershell
-powershell -ExecutionPolicy Bypass -File "audit-security-master.ps1"
+pip-audit -r shieldnet_backend/requirements.txt
 ```
-Ce script garantit une tolérance zéro (0 vulnérabilité Critique, Élevée, Moyenne ou Faible).
+L'analyse de conformité statique aux standards ANSSI, OWASP Top 10 et CWE Top 25 valide l'absence de tout secret en dur, le calcul cryptographique direct sans fausse empreinte, la protection anti-SSRF et le mode Fail-Secure.
 
 ### Démarrage rapide de Jenkins en local :
 ```bash

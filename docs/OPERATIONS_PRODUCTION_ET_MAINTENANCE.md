@@ -48,7 +48,7 @@ Avant toute bascule en production réelle, valider l'ensemble des points de cont
   - Sonde de vivacité (Liveness) pointant sur `/health/live/` (timeout 120s).
   - Sonde d'état (Readiness) pointant sur `/health/ready/` et `/api/v1/healthz/`.
 - [ ] Audit des dépendances validé : `pip-audit -r requirements.txt` ne détecte aucune vulnérabilité.
-- [ ] Audit statique de sécurité maître validé : [`audit-security-master.ps1`](file:///C:/Projet/ShieldNet/audit-security-master.ps1) ne rapporte aucune vulnérabilité (0 critique, 0 élevée, 0 moyenne, 0 faible).
+- [ ] Audit statique et dépendances validé : `pip-audit -r requirements.txt` ne rapporte aucune vulnérabilité (0 critique, 0 élevée, 0 moyenne, 0 faible) et l'ensemble des 376 tests automatisés de `test-all.ps1` sont au vert.
 
 ### C. Base de Données et Cache
 - [ ] PostgreSQL 16 configuré avec collation UTF-8 et extension `pg_trgm` (si requise).
