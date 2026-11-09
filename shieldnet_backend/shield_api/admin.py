@@ -408,11 +408,28 @@ def custom_admin_index(request, extra_context=None):
 
         # File d'attente pour le Centre de Triage Rapide (Fast Triage Hub)
         from .ai_engine import ShieldNetAIEngine
-        pending_reports = SpamReport.objects.order_by('-created_at')[:6]
+        pending_reports = list(SpamReport.objects.order_by('-created_at')[:6])
+        pending_hashes = list({rep.phone_hash for rep in pending_reports})
+        # Préchargement groupé (évite les requêtes N+1 par signalement)
+        bn_by_hash = {}
+        for bn_obj in BlacklistedNumber.objects.filter(phone_hash__in=pending_hashes).order_by('-risk_score', '-reports_count'):
+            bn_by_hash.setdefault(bn_obj.phone_hash, bn_obj)
+        spam_by_hash = {}
+        for s in SpamReport.objects.filter(phone_hash__in=pending_hashes).order_by('-created_at'):
+            spam_by_hash.setdefault(s.phone_hash, []).append(s)
+        safe_by_hash = {}
+        for s in SafeReport.objects.filter(phone_hash__in=pending_hashes).order_by('-created_at'):
+            safe_by_hash.setdefault(s.phone_hash, []).append(s)
         triage_items = []
         for rep in pending_reports:
-            bn = BlacklistedNumber.objects.filter(phone_hash=rep.phone_hash).first()
-            ai_diag = ShieldNetAIEngine.diagnose(phone_number=bn.masked_number if bn and bn.masked_number else '', phone_hash=rep.phone_hash)
+            bn = bn_by_hash.get(rep.phone_hash)
+            ai_diag = ShieldNetAIEngine.diagnose(
+                phone_number=bn.masked_number if bn and bn.masked_number else '',
+                phone_hash=rep.phone_hash,
+                number_obj=bn,
+                spam_reports=spam_by_hash.get(rep.phone_hash, []),
+                safe_reports=safe_by_hash.get(rep.phone_hash, []),
+            )
             triage_items.append({
                 'report': rep,
                 'blacklisted': bn,
