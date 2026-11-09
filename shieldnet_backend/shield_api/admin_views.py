@@ -478,8 +478,8 @@ def admin_triage_dashboard_view(request):
             'risk_score': rec.risk_score if rec else 0,
             'ai': ai_diag,
         })
-        # Auto-génération de proposition décisionnelle IA
-        if not AIDecisionProposal.objects.filter(phone_hash=r.phone_hash, status='PENDING').exists():
+        # Auto-génération de proposition décisionnelle IA uniquement si aucune proposition n'existe déjà (ni en attente, ni déjà arbitrée)
+        if not AIDecisionProposal.objects.filter(phone_hash=r.phone_hash).exists():
             AIArbitrageProposalEngine.analyze_and_propose(
                 phone_hash=r.phone_hash,
                 raw_number=rec.masked_number if rec and rec.masked_number else None,

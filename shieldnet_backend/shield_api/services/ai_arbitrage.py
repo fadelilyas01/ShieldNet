@@ -26,11 +26,20 @@ class AIArbitrageProposalEngine:
             AIProposalStatusChoices,
         )
 
+        # 0. Primauté de la décision souveraine humaine : si une proposition a déjà été approuvée ou rejetée, on ne la réinitialise JAMAIS
+        existing_decided = AIDecisionProposal.objects.filter(
+            phone_hash=phone_hash,
+            status__in=[AIProposalStatusChoices.APPROVED, AIProposalStatusChoices.REJECTED]
+        ).first()
+        if existing_decided:
+            return existing_decided
+
         # 1. Vérifier l'immunité
         is_immune, inst_name = ImmunityService.is_immune(phone_hash)
         if is_immune:
             proposal, _ = AIDecisionProposal.objects.update_or_create(
                 phone_hash=phone_hash,
+                status=AIProposalStatusChoices.PENDING,
                 defaults={
                     'masked_number': mask_phone_number(raw_number) if raw_number else None,
                     'proposed_action': AIProposalActionChoices.IMMUNIZE_INSTITUTION,
@@ -38,7 +47,6 @@ class AIArbitrageProposalEngine:
                     'risk_level': AIRiskLevelChoices.GREEN,
                     'reasoning_fr': f"Établissement officiel d'intérêt public reconnu ({inst_name}). Immunité vitale garantie contre les faux positifs.",
                     'detected_patterns': ['ImmuneRegistryMatch', 'HealthOrEmergencyService'],
-                    'status': AIProposalStatusChoices.PENDING,
                 }
             )
             return proposal
@@ -106,6 +114,7 @@ class AIArbitrageProposalEngine:
 
         proposal, _ = AIDecisionProposal.objects.update_or_create(
             phone_hash=phone_hash,
+            status=AIProposalStatusChoices.PENDING,
             defaults={
                 'masked_number': (number_obj.masked_number if number_obj else None) or (mask_phone_number(raw_number) if raw_number else None),
                 'proposed_action': action,
@@ -113,7 +122,6 @@ class AIArbitrageProposalEngine:
                 'risk_level': risk_level,
                 'reasoning_fr': reasoning,
                 'detected_patterns': patterns,
-                'status': AIProposalStatusChoices.PENDING,
             }
         )
         return proposal
@@ -138,7 +146,7 @@ class AIArbitrageProposalEngine:
             return False
 
         proposal.status = AIProposalStatusChoices.APPROVED
-        proposal.reviewed_by = user
+        proposal.reviewed_by = user if (user and user.is_authenticated) else None
         proposal.reviewed_at = timezone.now()
         proposal.review_notes = notes
         proposal.save()
@@ -178,11 +186,16 @@ class AIArbitrageProposalEngine:
             details = f"Approbation IA : Immunité accordée sur {proposal.masked_number or proposal.phone_hash[:10]}."
 
         else:
+            num = BlacklistedNumber.objects.filter(phone_hash=proposal.phone_hash).first()
+            if num:
+                num.is_blocked = False
+                num.is_whitelisted = False
+                num.save()
             action_code = AuditLogAction.AI_PROPOSAL_APPROVED
             details = f"Approbation IA : Maintien sous veille active sur {proposal.phone_hash[:10]}."
 
         AuditLog.objects.create(
-            user=user,
+            user=user if (user and user.is_authenticated) else None,
             action=action_code,
             details=details,
             target_hash=proposal.phone_hash,
@@ -203,13 +216,13 @@ class AIArbitrageProposalEngine:
             return False
 
         proposal.status = AIProposalStatusChoices.REJECTED
-        proposal.reviewed_by = user
+        proposal.reviewed_by = user if (user and user.is_authenticated) else None
         proposal.reviewed_at = timezone.now()
         proposal.review_notes = notes
         proposal.save()
 
         AuditLog.objects.create(
-            user=user,
+            user=user if (user and user.is_authenticated) else None,
             action=AuditLogAction.AI_PROPOSAL_REJECTED,
             details=f"Rejet d'arbitrage IA par l'opérateur pour {proposal.masked_number or proposal.phone_hash[:10]}. Notes : {notes}",
             target_hash=proposal.phone_hash,
