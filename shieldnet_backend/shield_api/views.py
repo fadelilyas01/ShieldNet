@@ -29,6 +29,8 @@ from .models import (
     SafeReport,
     SpamReport,
     UserProfile,
+    AIDecisionProposal,
+    AIProposalStatusChoices,
 )
 from .permissions import (
     HasAPIKeyOrAuthenticated,
@@ -1324,6 +1326,15 @@ class AdminModerateView(APIView):
                 entry.risk_score = 0
                 entry.whitelist_reason = 'manual_admin'
                 entry.save()
+                AIDecisionProposal.objects.filter(
+                    phone_hash=phone_hash,
+                    status=AIProposalStatusChoices.PENDING,
+                ).update(
+                    status=AIProposalStatusChoices.REJECTED,
+                    reviewed_by=request.user,
+                    reviewed_at=timezone.now(),
+                    review_notes=f"Numéro blanchi via console mobile par {role_label}.",
+                )
                 AuditLog.objects.create(
                     user=request.user,
                     action=AuditLogAction.WHITELIST_UNBLOCK,
@@ -1339,6 +1350,15 @@ class AdminModerateView(APIView):
                 if entry.risk_score < 50:
                     entry.risk_score = 75
                 entry.save()
+                AIDecisionProposal.objects.filter(
+                    phone_hash=phone_hash,
+                    status=AIProposalStatusChoices.PENDING,
+                ).update(
+                    status=AIProposalStatusChoices.APPROVED,
+                    reviewed_by=request.user,
+                    reviewed_at=timezone.now(),
+                    review_notes=f"Numéro bloqué via console mobile par {role_label}.",
+                )
                 AuditLog.objects.create(
                     user=request.user,
                     action=AuditLogAction.APPROVE_BLOCK,
@@ -1380,7 +1400,10 @@ class AdminBlacklistManagerView(APIView):
         raw_number = request.data.get('phone_number')
         phone_hash = request.data.get('phone_hash')
         category = request.data.get('category', 'fraud')
-        risk_score = int(request.data.get('risk_score', 75))
+        try:
+            risk_score = min(100, max(0, int(request.data.get('risk_score', 75))))
+        except (ValueError, TypeError):
+            risk_score = 75
         is_blocked = request.data.get('is_blocked', True)
         is_whitelisted = request.data.get('is_whitelisted', False)
 
@@ -1423,6 +1446,15 @@ class AdminBlacklistDetailView(APIView):
             entry = BlacklistedNumber.objects.get(phone_hash=phone_hash)
             masked = entry.masked_number or phone_hash[:10]
             entry.delete()
+            AIDecisionProposal.objects.filter(
+                phone_hash=phone_hash,
+                status=AIProposalStatusChoices.PENDING,
+            ).update(
+                status=AIProposalStatusChoices.REJECTED,
+                reviewed_by=request.user,
+                reviewed_at=timezone.now(),
+                review_notes="Numéro supprimé de la liste noire par l'administrateur mobile.",
+            )
             source = 'MOBILE_ADMIN' if request.user.is_superuser else 'MOBILE_MANAGER'
             AuditLog.objects.create(
                 user=request.user,
@@ -1746,8 +1778,16 @@ class AdminAuditLogsListView(APIView):
     permission_classes = [IsAdminStaffUser]
 
     def get(self, request):
-        page = int(request.query_params.get('page', 1))
-        limit = int(request.query_params.get('limit', 50))
+        try:
+            page = max(1, int(request.query_params.get('page', 1)))
+        except (ValueError, TypeError):
+            page = 1
+
+        try:
+            limit = min(100, max(1, int(request.query_params.get('limit', 50))))
+        except (ValueError, TypeError):
+            limit = 50
+
         offset = (page - 1) * limit
 
         logs = AuditLog.objects.all().select_related('user')[offset:offset + limit]
@@ -1887,11 +1927,23 @@ class BloomFilterDownloadView(APIView):
 
     def get(self, request):
         from .services import BloomFilterService
+        from django.core.cache import cache
+
         try:
-            size = int(request.query_params.get('size_bits', BloomFilterService.DEFAULT_SIZE_BITS))
+            raw_size = int(request.query_params.get('size_bits', BloomFilterService.DEFAULT_SIZE_BITS))
         except (ValueError, TypeError):
-            size = BloomFilterService.DEFAULT_SIZE_BITS
-        payload = BloomFilterService.generate_filter_payload(size_bits=size)
+            raw_size = BloomFilterService.DEFAULT_SIZE_BITS
+
+        # Protection CWE-400 (Consommation incontrôlée de ressources mémoire) :
+        # Borne strictement la taille entre 8 192 bits (1 Ko) et 524 288 bits (64 Ko)
+        size = min(524288, max(8192, raw_size))
+
+        cache_key = f"bloom_filter_payload_{size}"
+        payload = cache.get(cache_key)
+        if payload is None:
+            payload = BloomFilterService.generate_filter_payload(size_bits=size)
+            cache.set(cache_key, payload, timeout=120)
+
         return Response(payload, status=status.HTTP_200_OK)
 
 

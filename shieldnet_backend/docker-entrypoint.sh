@@ -43,7 +43,8 @@ if [ "${SKIP_MIGRATIONS}" != "true" ]; then
     echo " - Utilisateur requis sur le pooler : postgres.[PROJECT-REF]"
     echo " - Mot de passe sans caracteres speciaux non encodes"
     echo "=================================================================="
-    if [ "${STRICT_MIGRATIONS}" = "true" ]; then
+    if [ "${STRICT_MIGRATIONS}" = "true" ] || [ "${DJANGO_ENV}" = "production" ] || [ -n "${RAILWAY_ENVIRONMENT}" ] || [ -n "${RAILWAY_PROJECT_ID}" ]; then
+      echo "ERREUR CRITIQUE : Mode Fail-Secure actif en production. Arret du conteneur car les migrations ont echoue."
       exit 1
     fi
   fi
