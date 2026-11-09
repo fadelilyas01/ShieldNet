@@ -90,7 +90,7 @@ class ReputationService:
             if number_obj.is_whitelisted and number_obj.whitelist_reason != 'auto_consensus':
                 pass
             elif number_obj.is_whitelisted and number_obj.whitelist_reason == 'auto_consensus':
-                FalsePositiveConsensusService.apply_consensus_decision(phone_hash)
+                pass
             else:
                 weight = cls.CATEGORY_WEIGHTS.get(category, 20)
                 calculated_score = weight + (number_obj.reports_count * 15)

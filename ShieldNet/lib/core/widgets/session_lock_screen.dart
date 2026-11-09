@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:local_auth/local_auth.dart';
 import '../providers/app_providers.dart';
 import '../services/auth_service.dart';
 import '../services/biometric_service.dart';
@@ -35,6 +36,7 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
   bool _isBiometricsAvailable = false;
   bool _hasFaceBiometrics = false;
   bool _hasFingerprint = false;
+  BiometricType? _primaryBiometricType;
   bool _isAuthenticatingBiometrics = false;
   bool _isLoadingPassword = false;
   bool _obscurePassword = true;
@@ -64,12 +66,14 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
     final available = await _biometricService.isBiometricsAvailable();
     final hasFace = await _biometricService.hasFaceBiometrics();
     final hasFinger = await _biometricService.hasFingerprintBiometrics();
+    final primaryType = await _biometricService.getPrimaryBiometricType();
 
     if (mounted) {
       setState(() {
         _isBiometricsAvailable = available;
         _hasFaceBiometrics = hasFace;
         _hasFingerprint = hasFinger;
+        _primaryBiometricType = primaryType ?? (hasFinger ? BiometricType.fingerprint : (hasFace ? BiometricType.face : null));
       });
     }
 
@@ -90,10 +94,13 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
     });
 
     try {
+      final isFinger = _primaryBiometricType == BiometricType.fingerprint || (_hasFingerprint && !_hasFaceBiometrics);
+      final reason = isFinger
+          ? (isEn ? 'Touch the fingerprint sensor to unlock ShieldNet' : 'Confirmez votre empreinte pour déverrouiller ShieldNet')
+          : (isEn ? 'Confirm your identity with Face ID or biometric unlock' : 'Confirmez votre identité par biométrie pour déverrouiller ShieldNet');
+
       final success = await _biometricService.authenticate(
-        reason: isEn
-            ? 'Confirm your identity with Face ID or fingerprint to unlock ShieldNet'
-            : 'Confirmez votre identité par biométrie pour déverrouiller ShieldNet',
+        reason: reason,
         biometricOnly: false, // Essentiel : autorise la reconnaissance faciale Android Class 2 (Weak)
         isEn: isEn,
       );
@@ -102,7 +109,7 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
         if (mounted) {
           setState(() => _faceScanStatus = FaceScanStatus.success);
         }
-        await Future.delayed(const Duration(milliseconds: 400));
+        await Future.delayed(const Duration(milliseconds: 350));
         await SessionTimeoutService.instance.unlockSession();
         if (mounted) {
           widget.onUnlocked();
@@ -112,8 +119,8 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
           setState(() {
             _faceScanStatus = FaceScanStatus.failed;
             _errorMessage = isEn
-                ? 'Biometric identity not recognized. Please retry or enter your password.'
-                : 'Visage ou biométrie non reconnu. Réessayez ou utilisez votre mot de passe.';
+                ? (isFinger ? 'Fingerprint not recognized. Please retry or enter your password.' : 'Biometric identity not recognized. Please retry or enter your password.')
+                : (isFinger ? 'Empreinte non reconnue. Réessayez ou utilisez votre mot de passe.' : 'Biométrie non reconnue. Réessayez ou utilisez votre mot de passe.');
           });
         }
       }
@@ -306,23 +313,31 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
                   ),
                   const SizedBox(height: 18),
 
-                  // 1. SECTION BIOMÉTRIQUE STYLISÉE (Face ID & Réticule Holographique)
+                  // 1. SECTION BIOMÉTRIQUE ÉPURÉE (Empreinte Digitale / Face ID Adaptatif)
                   if (_isBiometricsAvailable) ...[
                     FaceScanVisualizer(
                       status: _faceScanStatus,
                       isEn: isEn,
-                      size: 160.0,
+                      size: 136.0,
+                      biometricType: _primaryBiometricType ?? (_hasFingerprint ? BiometricType.fingerprint : BiometricType.face),
                       onTriggerScan: _isAuthenticatingBiometrics ? null : _authenticateWithBiometrics,
                     ),
                     const SizedBox(height: 14),
 
-                    // Option secondaire capteur d'empreintes (si disponible en simultané)
+                    // Option secondaire si plusieurs modalités biométriques matérielles sont présentes
                     if (_hasFingerprint && _hasFaceBiometrics) ...[
                       Center(
                         child: ShieldButton.ghost(
                           onPressed: _isAuthenticatingBiometrics ? null : _authenticateWithBiometrics,
-                          icon: const Icon(Icons.fingerprint_rounded, size: 18),
-                          label: isEn ? 'Or use fingerprint sensor' : 'Ou utiliser le capteur d\'empreinte',
+                          icon: Icon(
+                            _primaryBiometricType == BiometricType.fingerprint
+                                ? Icons.face_unlock_rounded
+                                : Icons.fingerprint_rounded,
+                            size: 18,
+                          ),
+                          label: _primaryBiometricType == BiometricType.fingerprint
+                              ? (isEn ? 'Or use Face Unlock' : 'Ou utiliser la reconnaissance faciale')
+                              : (isEn ? 'Or use fingerprint sensor' : 'Ou utiliser le capteur d\'empreinte'),
                         ),
                       ),
                       const SizedBox(height: 10),

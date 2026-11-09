@@ -1,4 +1,6 @@
 import json
+from datetime import timedelta
+from django.utils import timezone
 from django.test import TestCase
 from django.urls import reverse
 from django.conf import settings
@@ -84,8 +86,19 @@ class ConsensusFalsePositiveServiceTest(APITestCase):
         self.assertFalse(num_before.is_whitelisted)
 
         from django.contrib.auth.models import User
+        week_ago = timezone.now() - timedelta(days=7)
         user1 = User.objects.create_user(username='u1@test.com', email='u1@test.com')
+        user1.date_joined = week_ago
+        user1.save(update_fields=['date_joined'])
         user2 = User.objects.create_user(username='u2@test.com', email='u2@test.com')
+        user2.date_joined = week_ago
+        user2.save(update_fields=['date_joined'])
+        user3 = User.objects.create_user(username='u3@test.com', email='u3@test.com')
+        user3.date_joined = week_ago
+        user3.save(update_fields=['date_joined'])
+        user4 = User.objects.create_user(username='u4@test.com', email='u4@test.com')
+        user4.date_joined = week_ago
+        user4.save(update_fields=['date_joined'])
 
         # Premier avis légitime
         FalsePositiveConsensusService.register_safe_feedback(
@@ -95,12 +108,28 @@ class ConsensusFalsePositiveServiceTest(APITestCase):
             user=user1,
         )
 
-        # Deuxième avis légitime : Quorum atteint et consensus validé
+        # Deuxième avis légitime
+        FalsePositiveConsensusService.register_safe_feedback(
+            phone_hash=phone_hash,
+            reason='medical',
+            comment='Clinique locale',
+            user=user2,
+        )
+
+        # Troisième avis légitime
+        FalsePositiveConsensusService.register_safe_feedback(
+            phone_hash=phone_hash,
+            reason='service',
+            comment='Secrétariat',
+            user=user3,
+        )
+
+        # Quatrième avis légitime : Quorum (4) atteint et consensus validé
         _, auto_whitelisted = FalsePositiveConsensusService.register_safe_feedback(
             phone_hash=phone_hash,
             reason='service',
             comment='Numéro officiel confirmé',
-            user=user2,
+            user=user4,
         )
 
         self.assertTrue(auto_whitelisted)
@@ -150,22 +179,37 @@ class ConsensusFalsePositiveServiceTest(APITestCase):
 
     def test_dynamic_revocation_on_massive_spam_surge(self):
         phone_hash = "5" * 64
-        # Initialement réhabilité par consensus
+        # Initialement réhabilité par consensus (quorum de 4 avis vérifiés requis)
         from django.contrib.auth.models import User
+        week_ago = timezone.now() - timedelta(days=7)
         u1 = User.objects.create_user(username='v1@test.com', email='v1@test.com')
+        u1.date_joined = week_ago
+        u1.save(update_fields=['date_joined'])
         u2 = User.objects.create_user(username='v2@test.com', email='v2@test.com')
+        u2.date_joined = week_ago
+        u2.save(update_fields=['date_joined'])
+        u3 = User.objects.create_user(username='v3@test.com', email='v3@test.com')
+        u3.date_joined = week_ago
+        u3.save(update_fields=['date_joined'])
+        u4 = User.objects.create_user(username='v4@test.com', email='v4@test.com')
+        u4.date_joined = week_ago
+        u4.save(update_fields=['date_joined'])
 
         ReputationService.process_new_report(phone_hash=phone_hash, category='other')
         FalsePositiveConsensusService.register_safe_feedback(phone_hash=phone_hash, reason='personal', user=u1)
         FalsePositiveConsensusService.register_safe_feedback(phone_hash=phone_hash, reason='personal', user=u2)
+        FalsePositiveConsensusService.register_safe_feedback(phone_hash=phone_hash, reason='personal', user=u3)
+        FalsePositiveConsensusService.register_safe_feedback(phone_hash=phone_hash, reason='personal', user=u4)
 
         num_obj = BlacklistedNumber.objects.get(phone_hash=phone_hash)
         self.assertTrue(num_obj.is_whitelisted)
         self.assertEqual(num_obj.whitelist_reason, 'auto_consensus')
 
-        # Vague massive de nouveaux signalements réels de fraude
-        for i in range(10):
+        # Vague massive de nouveaux signalements réels de fraude (comptes établis)
+        for i in range(12):
             spammer = User.objects.create_user(username=f'victim_{i}@test.com', email=f'victim_{i}@test.com')
+            spammer.date_joined = week_ago
+            spammer.save(update_fields=['date_joined'])
             ReputationService.process_new_report(phone_hash=phone_hash, category='financial_scam', user=spammer)
 
         num_obj.refresh_from_db()
@@ -189,7 +233,7 @@ class ConsensusFalsePositiveServiceTest(APITestCase):
         self.assertEqual(resp1.status_code, status.HTTP_201_CREATED)
         self.assertFalse(resp1.data['auto_whitelisted'])
 
-        # 2e avis API avec autre adresse IP / utilisateur
+        # 2e avis API avec autre adresse IP (quorum non atteint car quorum = 4)
         client2 = self.client_class()
         client2.credentials(HTTP_X_API_KEY=settings.API_KEY)
         resp2 = client2.post(url, {
@@ -198,8 +242,30 @@ class ConsensusFalsePositiveServiceTest(APITestCase):
             'comment': 'Confirmation service public'
         }, format='json', REMOTE_ADDR='198.51.100.2')
         self.assertEqual(resp2.status_code, status.HTTP_201_CREATED)
-        self.assertTrue(resp2.data['auto_whitelisted'])
-        self.assertTrue(resp2.data['is_whitelisted'])
+        self.assertFalse(resp2.data['auto_whitelisted'])
+
+        # 3e avis API
+        client3 = self.client_class()
+        client3.credentials(HTTP_X_API_KEY=settings.API_KEY)
+        resp3 = client3.post(url, {
+            'phone_hash': phone_hash,
+            'reason': 'service',
+            'comment': 'Cabinet médical'
+        }, format='json', REMOTE_ADDR='198.51.100.3')
+        self.assertEqual(resp3.status_code, status.HTTP_201_CREATED)
+        self.assertFalse(resp3.data['auto_whitelisted'])
+
+        # 4e avis API : Quorum de 4 avis distincts atteint -> Consensus validé et blanchiment automatique
+        client4 = self.client_class()
+        client4.credentials(HTTP_X_API_KEY=settings.API_KEY)
+        resp4 = client4.post(url, {
+            'phone_hash': phone_hash,
+            'reason': 'delivery',
+            'comment': 'Livreur officiel'
+        }, format='json', REMOTE_ADDR='198.51.100.4')
+        self.assertEqual(resp4.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(resp4.data['auto_whitelisted'])
+        self.assertTrue(resp4.data['is_whitelisted'])
 
     def test_consensus_status_and_check_endpoints(self):
         phone_hash = "7" * 64

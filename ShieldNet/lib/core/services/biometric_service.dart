@@ -50,11 +50,13 @@ class BiometricService {
     return biometrics.contains(BiometricType.fingerprint);
   }
 
-  /// Détermine le type de biométrie principal à privilégier pour l'expérience utilisateur
+  /// Détermine le type de biométrie principal à privilégier pour l'expérience utilisateur.
+  /// Sur terminaux Android (Samsung S24, Pixel, etc.), l'empreinte digitale est le standard matériel
+  /// certifié Class 3 (Strong Biometric) et doit primer sur la reconnaissance faciale 2D (Class 2 Weak).
   Future<BiometricType?> getPrimaryBiometricType() async {
     final biometrics = await getAvailableBiometrics();
-    if (biometrics.contains(BiometricType.face)) return BiometricType.face;
     if (biometrics.contains(BiometricType.fingerprint)) return BiometricType.fingerprint;
+    if (biometrics.contains(BiometricType.face)) return BiometricType.face;
     if (biometrics.contains(BiometricType.iris)) return BiometricType.iris;
     return null;
   }
