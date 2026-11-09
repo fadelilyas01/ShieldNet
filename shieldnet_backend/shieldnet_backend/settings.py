@@ -518,7 +518,11 @@ else:
 EMAIL_HOST = os.environ.get('EMAIL_HOST', 'smtp.gmail.com')
 EMAIL_PORT = int(os.environ.get('EMAIL_PORT', 587))
 EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True').lower() in ('true', '1', 'yes')
+EMAIL_USE_SSL = os.environ.get('EMAIL_USE_SSL', 'False').lower() in ('true', '1', 'yes')
+EMAIL_TIMEOUT = int(os.environ.get('EMAIL_TIMEOUT', 10))
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL') or (f'ShieldNet <{EMAIL_HOST_USER}>' if EMAIL_HOST_USER else 'ShieldNet <no-reply@shieldnet.app>')
+SERVER_EMAIL = os.environ.get('SERVER_EMAIL', DEFAULT_FROM_EMAIL)
+SUPPORT_EMAIL = os.environ.get('SUPPORT_EMAIL', 'support@shieldnet.app')
 
 # Configuration de Journalisation Centralisée et Observabilité Sécurité (Pillar 8)
 LOGGING = {

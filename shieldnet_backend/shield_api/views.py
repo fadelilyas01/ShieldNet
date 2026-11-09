@@ -608,222 +608,22 @@ class BatchCheckNumberView(APIView):
 
 def send_welcome_confirmation_email(user, request=None):
     """
-    Envoie un courriel de bienvenue officiel, concu selon les normes CASL et Google Postmaster
-    pour garantir une delivrabilite a 100% dans la boite de reception principale (anti-spam).
+    Envoie un courriel de bienvenue officiel via ShieldNetEmailDispatcher,
+    concu selon les normes CASL, Google Postmaster et Yahoo Mail 2024+
+    pour garantir une delivrabilite maximale dans la boite principale.
     """
-    if not user or not getattr(user, 'email', None):
-        return
+    from .services import ShieldNetEmailDispatcher
+    ShieldNetEmailDispatcher.send_welcome_email(user, request=request)
 
-    import threading
-    from django.conf import settings
-    from django.core.mail import EmailMultiAlternatives
 
-    recipient_email = user.email.strip()
-    display_name = (user.first_name or "").strip() or recipient_email.split('@')[0].capitalize()
-
-    raw_from = getattr(settings, 'DEFAULT_FROM_EMAIL', '') or 'ShieldNet <ilyf44118@gmail.com>'
-    if 'Security' in raw_from:
-        raw_from = raw_from.replace('ShieldNet Security', 'ShieldNet')
-    from_email = raw_from
-
-    subject = f"Bienvenue sur ShieldNet, {display_name}"
-
-    message = f"""Bonjour {display_name},
-
-Votre compte ShieldNet ({recipient_email}) a bien ete configure.
-
-L'application est prete a proteger vos communications :
-- Filtrage intelligent : Neutralisation des appels malveillants et demarchages abusifs
-- Inspecteur SMS : Analyse securisee des alertes et faux avis
-- Respect absolu de votre vie privee : Aucune de vos donnees personnelles ne quitte votre appareil
-
-Vous pouvez des a present profiter de vos protections sur votre telephone mobile.
-
-Si vous avez des questions, repondez directement a ce message.
-
-Bien cordialement,
-L'equipe ShieldNet
---
-ShieldNet • Protection et confidentialite des communications • Montreal, QC, Canada
-"""
-
-    html_message = f"""<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bienvenue sur ShieldNet</title>
-</head>
-<body style="margin: 0; padding: 0; background-color: #F8FAFC; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1E293B;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #F8FAFC; padding: 32px 14px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 560px; background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; overflow: hidden;">
-          
-          <tr>
-            <td style="background-color: #0F172A; padding: 24px 30px; text-align: center;">
-              <div style="font-size: 20px; font-weight: 800; color: #38BDF8; letter-spacing: 1.5px; text-transform: uppercase;">SHIELDNET</div>
-              <div style="font-size: 13px; color: #94A3B8; margin-top: 4px;">Protection et confidentialite de vos communications</div>
-            </td>
-          </tr>
-
-          <tr>
-            <td style="padding: 28px 30px 24px 30px;">
-              <h1 style="margin: 0 0 16px 0; font-size: 18px; font-weight: 700; color: #0F172A;">Bonjour {display_name},</h1>
-              <p style="margin: 0 0 20px 0; font-size: 14px; line-height: 1.6; color: #334155;">
-                Votre compte <strong>{recipient_email}</strong> a ete configure avec succes. Vos services de protection sont prets a fonctionner sur votre appareil.
-              </p>
-
-              <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-left: 4px solid #0284C7; border-radius: 6px; padding: 16px 18px; margin: 20px 0;">
-                <div style="font-size: 13px; font-weight: 700; color: #0F172A; margin-bottom: 8px;">Vos protections actives :</div>
-                <ul style="margin: 0; padding-left: 20px; font-size: 13px; color: #475569; line-height: 1.8;">
-                  <li><strong>Filtrage des appels :</strong> Blocage automatique des appels frauduleux et robots.</li>
-                  <li><strong>Inspecteur SMS :</strong> Detection en temps reel des messages suspects.</li>
-                  <li><strong>Vie privee garantie :</strong> Vos contacts restent strictement confidentiels sur votre mobile.</li>
-                </ul>
-              </div>
-
-              <p style="margin: 0 0 20px 0; font-size: 14px; line-height: 1.6; color: #334155;">
-                Toutes vos options de protection sont accessibles directement depuis votre application ShieldNet.
-              </p>
-
-              <p style="margin: 24px 0 0 0; font-size: 13px; line-height: 1.5; color: #64748B; border-top: 1px solid #E2E8F0; padding-top: 16px;">
-                Besoin d'aide ou une question ? Repondez directement a ce message.<br><br>
-                Bien cordialement,<br>
-                <strong>L'equipe ShieldNet</strong>
-              </p>
-            </td>
-          </tr>
-
-          <tr>
-            <td style="background-color: #F8FAFC; padding: 14px 30px; text-align: center; border-top: 1px solid #E2E8F0;">
-              <p style="margin: 0; font-size: 11px; color: #94A3B8;">
-                ShieldNet &bull; Securite et confidentialite des telecommunications &bull; Montreal, QC, Canada
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>"""
-
-    def _send_async():
-        try:
-            msg = EmailMultiAlternatives(
-                subject=subject,
-                body=message,
-                from_email=from_email,
-                to=[recipient_email],
-            )
-            msg.attach_alternative(html_message, "text/html")
-            msg.send(fail_silently=False)
-            logging.getLogger('shield_api').info(f"Courriel de bienvenue delivre avec succes a {recipient_email}")
-        except Exception as e:
-            logging.getLogger('shield_api').warning(f"Erreur envoi courriel de bienvenue a {recipient_email}: {e}")
-
-    threading.Thread(target=_send_async, daemon=True).start()
 def send_password_changed_confirmation_email(user, request=None):
     """
-    Envoie un courriel d'alerte securite confirmant le changement de mot de passe,
-    concu pour etre livre directement en boite principale (sans declencheurs de pourriel).
+    Envoie un courriel d'alerte securite confirmant le changement de mot de passe.
     """
-    if not user or not getattr(user, 'email', None):
-        return
+    from .services import ShieldNetEmailDispatcher
+    ShieldNetEmailDispatcher.send_password_changed_email(user, request=request)
 
-    import threading
-    from django.conf import settings
-    from django.core.mail import EmailMultiAlternatives
 
-    recipient_email = user.email.strip()
-    display_name = (user.first_name or "").strip() or recipient_email.split('@')[0].capitalize()
-
-    raw_from = getattr(settings, 'DEFAULT_FROM_EMAIL', '') or 'ShieldNet <ilyf44118@gmail.com>'
-    if 'Security' in raw_from:
-        raw_from = raw_from.replace('ShieldNet Security', 'ShieldNet')
-    from_email = raw_from
-
-    # Sujet clair sans ponctuation agressive
-    subject = "Votre mot de passe ShieldNet a ete modifie"
-
-    message = f"""Bonjour {display_name},
-
-Le mot de passe de votre compte ShieldNet ({recipient_email}) a ete mis a jour avec succes.
-
-Vous pouvez desormais vous connecter a votre compte avec votre nouveau mot de passe sur votre application.
-
-Si vous n'etes pas a l'origine de cette modification, repondez directement a ce message pour securiser votre compte.
-
-Bien cordialement,
-L'equipe ShieldNet
---
-ShieldNet • Protection et confidentialite des communications • Montreal, QC, Canada
-"""
-
-    html_message = f"""<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{subject}</title>
-</head>
-<body style="margin: 0; padding: 0; background-color: #F8FAFC; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1E293B;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #F8FAFC; padding: 32px 14px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 560px; background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; overflow: hidden;">
-          <tr>
-            <td style="background-color: #0F172A; padding: 24px 30px; text-align: center;">
-              <div style="font-size: 20px; font-weight: 800; color: #38BDF8; letter-spacing: 1.5px; text-transform: uppercase;">SHIELDNET</div>
-              <div style="font-size: 13px; color: #94A3B8; margin-top: 4px;">Securite de votre compte</div>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding: 28px 30px 24px 30px;">
-              <h1 style="margin: 0 0 16px 0; font-size: 18px; font-weight: 700; color: #0F172A;">Bonjour {display_name},</h1>
-              <p style="margin: 0 0 16px 0; font-size: 14px; line-height: 1.6; color: #334155;">
-                Le mot de passe associe a votre compte <strong>{recipient_email}</strong> a ete mis a jour avec succes.
-              </p>
-              <div style="background-color: #F0FDF4; border: 1px solid #BBF7D0; border-left: 4px solid #16A34A; border-radius: 6px; padding: 14px 18px; margin: 20px 0;">
-                <div style="font-size: 13px; font-weight: 700; color: #166534;">Mise a jour enregistree</div>
-                <div style="font-size: 13px; color: #15803D; margin-top: 4px;">Vous pouvez a present utiliser votre nouveau mot de passe pour vous connecter a ShieldNet.</div>
-              </div>
-              <p style="margin: 20px 0 0 0; font-size: 13px; line-height: 1.5; color: #64748B; border-top: 1px solid #E2E8F0; padding-top: 16px;">
-                <strong>Vous n'etes pas a l'origine de cette modification ?</strong><br>
-                Repondez simplement a ce courriel pour que notre equipe puisse securiser votre compte.
-              </p>
-            </td>
-          </tr>
-          <tr>
-            <td style="background-color: #F8FAFC; padding: 14px 30px; text-align: center; border-top: 1px solid #E2E8F0;">
-              <p style="margin: 0; font-size: 11px; color: #94A3B8;">
-                ShieldNet &bull; Securite et confidentialite des telecommunications &bull; Montreal, QC, Canada
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>"""
-
-    def _send_async():
-        try:
-            msg = EmailMultiAlternatives(
-                subject=subject,
-                body=message,
-                from_email=from_email,
-                to=[recipient_email],
-            )
-            msg.attach_alternative(html_message, "text/html")
-            msg.send(fail_silently=False)
-            logging.getLogger('shield_api').info(f"Courriel confirmation mot de passe modifie delivre a {recipient_email}")
-        except Exception as e:
-            logging.getLogger('shield_api').warning(f"Erreur envoi confirmation mot de passe a {recipient_email}: {e}")
-
-    threading.Thread(target=_send_async, daemon=True).start()
 class RegisterView(APIView):
     """
     POST /api/v1/auth/register/
@@ -2145,132 +1945,14 @@ class SendEmailOTPView(APIView):
             cache.set(f'otp_cooldown_{canonical_email}', True, timeout=60)
             cache.set(f'otp_hourly_count_{canonical_email}', cache.get(f'otp_hourly_count_{canonical_email}', 0) + 1, timeout=3600)
 
-        # Sujet professionnel et sobre sans code entre parentheses (evite les filtres antispam)
-        if is_reset:
-            subject = "Reinitialisation de votre mot de passe ShieldNet"
-            greeting_subtitle = "Recuperation de votre mot de passe"
-            action_desc = "Vous avez demande la reinitialisation du mot de passe de votre compte ShieldNet."
-        else:
-            subject = "Votre code de validation ShieldNet"
-            greeting_subtitle = "Code de verification"
-            action_desc = "Voici votre code de verification pour acceder a votre compte ShieldNet."
-
-        message = f"""Bonjour,
-
-{action_desc}
-
-Votre code de verification a 6 chiffres est :
-
-  {otp_code}
-
-Ce code est valable pendant 10 minutes. Pour des raisons de securite, ne communiquez ce code a personne.
-
-Si vous n'etes pas a l'origine de cette demande, vous pouvez ignorer ce message en toute securite. Votre compte reste protege.
-
-Bien cordialement,
-L'equipe ShieldNet
---
-ShieldNet • Protection et confidentialite des communications • Montreal, QC, Canada
-"""
-
-        html_message = f"""<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{subject}</title>
-</head>
-<body style="margin: 0; padding: 0; background-color: #F8FAFC; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1E293B;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #F8FAFC; padding: 32px 14px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 520px; background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; overflow: hidden;">
-          
-          <!-- En-tete epure -->
-          <tr>
-            <td style="background-color: #0F172A; padding: 24px 30px; text-align: center;">
-              <div style="font-size: 20px; font-weight: 800; color: #38BDF8; letter-spacing: 1.5px; text-transform: uppercase;">SHIELDNET</div>
-              <div style="font-size: 13px; color: #94A3B8; margin-top: 4px;">{greeting_subtitle}</div>
-            </td>
-          </tr>
-
-          <!-- Corps du message -->
-          <tr>
-            <td style="padding: 28px 30px 24px 30px;">
-              <p style="margin: 0 0 16px 0; font-size: 15px; line-height: 1.6; color: #334155;">
-                Bonjour,
-              </p>
-              <p style="margin: 0 0 20px 0; font-size: 14px; line-height: 1.6; color: #334155;">
-                {action_desc} Saisissez le code suivant dans votre application :
-              </p>
-
-              <!-- Bloc Code OTP a haute lisibilite, sans degradé agressif -->
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin: 20px 0;">
-                <tr>
-                  <td align="center" style="background-color: #F1F5F9; border: 1px solid #CBD5E1; border-radius: 10px; padding: 18px 16px;">
-                    <div style="font-size: 34px; font-weight: 800; letter-spacing: 8px; color: #0284C7; font-family: monospace;">
-                      {otp_code}
-                    </div>
-                    <div style="font-size: 12px; color: #64748B; margin-top: 6px;">
-                      Valable pendant 10 minutes
-                    </div>
-                  </td>
-                </tr>
-              </table>
-
-              <p style="margin: 0 0 16px 0; font-size: 13px; line-height: 1.5; color: #64748B;">
-                Pour des raisons de securite, ne partagez jamais ce code. Aucun collaborateur de ShieldNet ne vous demandera votre code de verification.
-              </p>
-
-              <p style="margin: 20px 0 0 0; font-size: 12px; line-height: 1.5; color: #94A3B8; border-top: 1px solid #E2E8F0; padding-top: 16px;">
-                Vous n'etes pas a l'origine de cette demande ? Vous pouvez ignorer ce courriel en toute securite.
-              </p>
-            </td>
-          </tr>
-
-          <!-- Pied de page -->
-          <tr>
-            <td style="background-color: #F8FAFC; padding: 14px 30px; text-align: center; border-top: 1px solid #E2E8F0;">
-              <p style="margin: 0; font-size: 11px; color: #94A3B8;">
-                ShieldNet &bull; Securite et confidentialite des telecommunications &bull; Montreal, QC, Canada
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>"""
-
-        def _send_otp_async():
-            try:
-                from django.conf import settings
-                from django.core.mail import EmailMultiAlternatives
-            
-                raw_from = getattr(settings, 'DEFAULT_FROM_EMAIL', '') or 'ShieldNet <ilyf44118@gmail.com>'
-                if 'Security' in raw_from:
-                    raw_from = raw_from.replace('ShieldNet Security', 'ShieldNet')
-
-                # RFC 5322 propre sans en-tetes declencheurs de pourriel (X-Priority, Auto-Submitted, X-Mailer)
-                msg = EmailMultiAlternatives(
-                    subject=subject,
-                    body=message,
-                    from_email=raw_from,
-                    to=[email],
-                )
-                msg.attach_alternative(html_message, "text/html")
-                msg.send(fail_silently=False)
-                logging.getLogger('shield_api').info(f"Code OTP delivre avec succes a {email}")
-            except Exception as e:
-                            logging.getLogger('shield_api').warning(f"Erreur envoi OTP a {email}: {e}")
-
-        import threading
-        threading.Thread(target=_send_otp_async, daemon=True).start()
+        from .services import ShieldNetEmailDispatcher
+        ShieldNetEmailDispatcher.send_otp_email(email, otp_code)
 
         return Response({
             'detail': 'Code de verification envoye avec succes a votre adresse courriel.'
         }, status=status.HTTP_200_OK)
+
+
 class VerifyEmailOTPView(APIView):
     """
     POST /api/v1/auth/email/verify-otp/

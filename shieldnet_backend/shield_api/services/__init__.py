@@ -39,6 +39,9 @@ from .snowshoeing import (
 from .ai_arbitrage import (
     AIArbitrageProposalEngine,
 )
+from .email_service import (
+    ShieldNetEmailDispatcher,
+)
 
 __all__ = [
     'hash_phone_number',
@@ -56,4 +59,5 @@ __all__ = [
     'ImmunityService',
     'SnowshoeingClusterDetector',
     'AIArbitrageProposalEngine',
+    'ShieldNetEmailDispatcher',
 ]
