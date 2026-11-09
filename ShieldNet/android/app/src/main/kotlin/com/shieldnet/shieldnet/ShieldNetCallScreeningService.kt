@@ -308,10 +308,10 @@ class ShieldNetCallScreeningService : CallScreeningService() {
             val isEnabled = flutterPrefs.getBoolean("flutter.settings_night_shield_enabled", false)
             if (!isEnabled) return false
 
-            val startH = flutterPrefs.getInt("flutter.settings_night_start_h", 22)
-            val startM = flutterPrefs.getInt("flutter.settings_night_start_m", 0)
-            val endH = flutterPrefs.getInt("flutter.settings_night_end_h", 7)
-            val endM = flutterPrefs.getInt("flutter.settings_night_end_m", 0)
+            val startH = flutterPrefs.getSafeInt("flutter.settings_night_start_h", 22)
+            val startM = flutterPrefs.getSafeInt("flutter.settings_night_start_m", 0)
+            val endH = flutterPrefs.getSafeInt("flutter.settings_night_end_h", 7)
+            val endM = flutterPrefs.getSafeInt("flutter.settings_night_end_m", 0)
 
             val now = Calendar.getInstance()
             val nowMinutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)

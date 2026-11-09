@@ -2,7 +2,7 @@
 # ShieldNet - Script d'Execution & de Validation Globale des Tests
 # =====================================================================
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "  SHIELDNET - VALIDATION GLOBALE DES TESTS (389 TESTS)    " -ForegroundColor Cyan
+Write-Host "  SHIELDNET - VALIDATION GLOBALE DES TESTS (393 TESTS)    " -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host ""
 
@@ -10,13 +10,13 @@ $rootPath = $PSScriptRoot
 $backendPath = Join-Path $rootPath "shieldnet_backend"
 $mobilePath = Join-Path $rootPath "ShieldNet"
 
-# 1. Tests Backend Django (188 tests)
-Write-Host "[1/3] Execution des tests Django REST API (188 tests)..." -ForegroundColor Yellow
+# 1. Tests Backend Django (192 tests)
+Write-Host "[1/3] Execution des tests Django REST API (192 tests)..." -ForegroundColor Yellow
 $backendProcess = Start-Process python -ArgumentList "manage.py test" -WorkingDirectory $backendPath -NoNewWindow -Wait -PassThru
 $backendExit = $backendProcess.ExitCode
 
 if ($backendExit -eq 0) {
-    Write-Host "  -> Backend Django : SUCCES (188 tests reussis)" -ForegroundColor Green
+    Write-Host "  -> Backend Django : SUCCES (192 tests reussis)" -ForegroundColor Green
 } else {
     Write-Host "  -> Backend Django : ECHEC" -ForegroundColor Red
 }
@@ -49,7 +49,7 @@ Write-Host ""
 # Bilan
 Write-Host "==========================================================" -ForegroundColor Cyan
 if ($backendExit -eq 0 -and $analyzeExit -eq 0 -and $flutterTestExit -eq 0) {
-    Write-Host "  BILAN : TOUS LES 389 TESTS SONT AU VERT ! PROJET CONFORME." -ForegroundColor Green
+    Write-Host "  BILAN : TOUS LES 393 TESTS SONT AU VERT ! PROJET CONFORME." -ForegroundColor Green
 } else {
     Write-Host "  BILAN : CERTAINS TESTS ONT ECHOUE. VERIFIER LES LOGS." -ForegroundColor Red
 }
