@@ -277,6 +277,68 @@ class AIArbitrageProposalEngineTestCase(TestCase):
         proposal.refresh_from_db()
         self.assertEqual(proposal.status, AIProposalStatusChoices.APPROVED)
 
+    def test_admin_ai_proposals_rest_api_list_and_action(self):
+        """Test de l'endpoint REST API /api/v1/admin/ai-proposals/ (GET et POST approve/reject)."""
+        raw_number = "+1 514 111 2233"
+        p_hash = hash_phone_number(raw_number)
+
+        proposal = AIDecisionProposal.objects.create(
+            phone_hash=p_hash,
+            masked_number=mask_phone_number(raw_number),
+            proposed_action=AIProposalActionChoices.BLOCK_PERMANENT,
+            risk_level=AIRiskLevelChoices.RED,
+            confidence_score=0.95,
+            reasoning_fr="Campagne de phishing bancaire automatisée.",
+            status=AIProposalStatusChoices.PENDING,
+        )
+
+        api_client = APIClient()
+        url = reverse('admin-ai-proposals')
+
+        # 1. Non authentifié -> 401
+        res_unauth = api_client.get(url)
+        self.assertEqual(res_unauth.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        # 2. Authentifié -> 200 et liste des propositions
+        api_client.force_authenticate(user=self.operator)
+        res_get = api_client.get(url)
+        self.assertEqual(res_get.status_code, status.HTTP_200_OK)
+        data = res_get.json()
+        self.assertGreaterEqual(data['count'], 1)
+        found = any(p['id'] == str(proposal.id) for p in data['proposals'])
+        self.assertTrue(found)
+
+        # 3. POST avec action invalide -> 400
+        res_bad = api_client.post(url, {'proposal_id': str(proposal.id), 'action': 'invalid'})
+        self.assertEqual(res_bad.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # 4. POST approve -> 200
+        res_approve = api_client.post(url, {
+            'proposal_id': str(proposal.id),
+            'action': 'approve',
+            'notes': 'Validé par analyste SOC mobile',
+        })
+        self.assertEqual(res_approve.status_code, status.HTTP_200_OK)
+        self.assertTrue(res_approve.json()['success'])
+
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, AIProposalStatusChoices.APPROVED)
+        self.assertTrue(BlacklistedNumber.objects.filter(phone_hash=p_hash, is_blocked=True).exists())
+
+    def test_bloom_filter_download_both_url_aliases(self):
+        """Vérifie que les deux routes /api/v1/sync/bloom/ et /api/v1/sync/bloom-filter/ fonctionnent."""
+        api_client = APIClient()
+        url_bloom = reverse('sync-bloom')
+        url_bloom_filter = reverse('sync-bloom-filter')
+
+        res1 = api_client.get(url_bloom)
+        self.assertEqual(res1.status_code, status.HTTP_200_OK)
+        self.assertIn('bit_array_base64', res1.json())
+
+        res2 = api_client.get(url_bloom_filter)
+        self.assertEqual(res2.status_code, status.HTTP_200_OK)
+        self.assertIn('bit_array_base64', res2.json())
+
 
 class CryptoAndSnowshoeingHardeningTestCase(TestCase):
     """

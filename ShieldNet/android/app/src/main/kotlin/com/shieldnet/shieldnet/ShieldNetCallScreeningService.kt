@@ -274,7 +274,7 @@ class ShieldNetCallScreeningService : CallScreeningService() {
             if (user10.length == 10 && raw10.length == 10 && user10 != raw10) {
                 // 1. Usurpation directe des 6 premiers chiffres (NPA + NXX)
                 if (user10.substring(0, 6) == raw10.substring(0, 6)) {
-                    Log.w(TAG, "ALERTE NEIGHBOR SPOOFING : Les 6 premiers chiffres usurpent le quartier local ($rawNumber)")
+                    Log.w(TAG, "Indicateur heuristique : Les 6 premiers chiffres correspondent au quartier local")
                     return true
                 }
 
@@ -287,7 +287,7 @@ class ShieldNetCallScreeningService : CallScreeningService() {
                 if (userNpa != rawNpa && userNxx == rawNxx) {
                     for (cluster in REGIONAL_OVERLAY_CLUSTERS) {
                         if (cluster.contains(userNpa) && cluster.contains(rawNpa)) {
-                            Log.w(TAG, "ALERTE CLUSTER SPOOFING : Usurpation via indicatif superposé régional ($rawNumber)")
+                            Log.w(TAG, "Indicateur heuristique : Indicatif superposé régional détecté")
                             return true
                         }
                     }
@@ -344,7 +344,7 @@ class ShieldNetCallScreeningService : CallScreeningService() {
 
         // 1. IMMUNITÉ ABSOLUE : Urgences (911, 811, 988, 211, 311) et lignes d'État (ARC, Revenu Québec)
         if (isInstitutionalNumber(rawNumber)) {
-            Log.i(TAG, "IMMUNITÉ ACCORDÉE (<0.01ms) : Service officiel ou d'urgence ($rawNumber)")
+            Log.i(TAG, "Appel autorisé : Service officiel ou ligne d'urgence prioritaire")
             respondToCall(callDetails, CallResponse.Builder().build())
             return
         }
@@ -352,14 +352,14 @@ class ShieldNetCallScreeningService : CallScreeningService() {
         // 2. CONTACTS FAMILIERS : Si le correspondant est dans le carnet d'adresses personnel
         val inContacts = isContact(rawNumber)
         if (inContacts) {
-            Log.d(TAG, "CONTACT RECONNU (<0.2ms) : Appel autorisé immédiatement ($rawNumber)")
+            Log.d(TAG, "Appel autorisé : Correspondant reconnu dans le carnet d'adresses")
             respondToCall(callDetails, CallResponse.Builder().build())
             return
         }
 
         // 3. BOUCLIER STRICT (Mode Contacts Uniquement) :
         if (isContactsOnlyEnabled()) {
-            Log.w(TAG, "BOUCLIER STRICT (<0.01ms) : Appel inconnu rejeté ($rawNumber)")
+            Log.w(TAG, "Appel inconnu neutralisé par la politique stricte de l'utilisateur")
             val response = CallResponse.Builder()
                 .setDisallowCall(true)
                 .setRejectCall(true)
@@ -372,7 +372,7 @@ class ShieldNetCallScreeningService : CallScreeningService() {
 
         // 4. BOUCLIER NUIT (Night Shield) :
         if (isNightShieldActive()) {
-            Log.w(TAG, "BOUCLIER NUIT (<0.01ms) : Appel inconnu nocturne neutralisé silencieusement ($rawNumber)")
+            Log.w(TAG, "Appel nocturne inconnu neutralisé silencieusement")
             val response = CallResponse.Builder()
                 .setDisallowCall(true)
                 .setRejectCall(true)
@@ -383,11 +383,47 @@ class ShieldNetCallScreeningService : CallScreeningService() {
             return
         }
 
-        // 5. ATTESTATION TÉLÉCOM STIR/SHAKEN (Fournie directement par Android Telecom) :
+        // 5. BASE SQLITE LOCALE : Immunité d'urgence locale
+        val phoneHash = ShieldNetDatabaseHelper.hashPhoneNumber(applicationContext, rawNumber)
+        if (ShieldNetDatabaseHelper.isEmergencyNumber(applicationContext, rawNumber, phoneHash)) {
+            Log.i(TAG, "Appel autorisé : Numéro présent dans la liste blanche locale")
+            respondToCall(callDetails, CallResponse.Builder().build())
+            return
+        }
+
+        // 6. SIGNAUX DE FRAUDE AVÉRÉE (DÉCISION NIVEAU ÉLEVÉ DIRECT)
+        // A) Liste noire locale confirmée
+        if (ShieldNetDatabaseHelper.isNumberBlacklisted(applicationContext, phoneHash) ||
+            ShieldNetDatabaseHelper.isRawNumberBlocked(applicationContext, rawNumber)) {
+            Log.w(TAG, "Appel bloqué par la liste noire locale")
+            val response = CallResponse.Builder()
+                .setDisallowCall(true)
+                .setRejectCall(true)
+                .setSkipCallLog(false)
+                .setSkipNotification(true)
+                .build()
+            respondToCall(callDetails, response)
+            return
+        }
+
+        // B) Piège Wangiri international (surtaxe prouvée)
+        if (isWangiriTrap(rawNumber)) {
+            Log.w(TAG, "Appel bloqué : Indicatif international à surtaxe abusive (Wangiri)")
+            val response = CallResponse.Builder()
+                .setDisallowCall(true)
+                .setRejectCall(true)
+                .setSkipCallLog(false)
+                .setSkipNotification(true)
+                .build()
+            respondToCall(callDetails, response)
+            return
+        }
+
+        // C) Attestation Télécom STIR/SHAKEN échouée (Usurpation confirmée par le transporteur)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val verificationStatus = callDetails.callerNumberVerificationStatus
             if (verificationStatus == android.telecom.Connection.VERIFICATION_STATUS_FAILED) {
-                Log.w(TAG, "REJET SÉCURITÉ STIR/SHAKEN (<0.01ms) : Usurpation d'identité confirmée pour $rawNumber")
+                Log.w(TAG, "Appel bloqué : Échec d'attestation cryptographique réseau STIR/SHAKEN")
                 val response = CallResponse.Builder()
                     .setDisallowCall(true)
                     .setRejectCall(true)
@@ -399,50 +435,43 @@ class ShieldNetCallScreeningService : CallScreeningService() {
             }
         }
 
-        // 6. PIÈGES WANGIRI INTERNATIONAUX :
-        if (isWangiriTrap(rawNumber)) {
-            Log.w(TAG, "REJET WANGIRI (<0.01ms) : Fraude internationale surtaxée interceptée ($rawNumber)")
-            val response = CallResponse.Builder()
-                .setDisallowCall(true)
-                .setRejectCall(true)
-                .setSkipCallLog(false)
-                .setSkipNotification(true)
-                .build()
-            respondToCall(callDetails, response)
-            return
-        }
+        // =========================================================================
+        // PALIER 3 : ÉVALUATION PAR NIVEAUX DES SIGNAUX HEURISTIQUES
+        // Une heuristique isolée ne bloque JAMAIS seule pour prévenir les faux positifs
+        // =========================================================================
+        var heuristicSignalsCount = 0
+        var heuristicScore = 0
 
-        // 7. FORMAT NANP SYNTAXIQUEMENT IMPOSSIBLE :
+        // Heuristique 1 : Format NANP impossible (commence par 0/1 ou 555-01xx)
         if (isInvalidNanpFormat(rawNumber)) {
-            Log.w(TAG, "REJET NANP (<0.01ms) : Format synthétique ou frauduleux ($rawNumber)")
-            val response = CallResponse.Builder()
-                .setDisallowCall(true)
-                .setRejectCall(true)
-                .setSkipCallLog(false)
-                .setSkipNotification(true)
-                .build()
-            respondToCall(callDetails, response)
-            return
+            heuristicSignalsCount++
+            heuristicScore += 40
         }
 
-        // 8. NEIGHBOR SPOOFING & GRAVES RÉGIONALES SUPERPOSÉES :
+        // Heuristique 2 : Usurpation locale présumée (Neighbor / Cluster Spoofing)
         if (isNeighborSpoofing(applicationContext, rawNumber)) {
-            Log.w(TAG, "REJET SPOOFING VOISIN (<0.01ms) : Usurpation locale interceptée ($rawNumber)")
-            val response = CallResponse.Builder()
-                .setDisallowCall(true)
-                .setRejectCall(true)
-                .setSkipCallLog(false)
-                .setSkipNotification(true)
-                .build()
-            respondToCall(callDetails, response)
-            return
+            heuristicSignalsCount++
+            heuristicScore += 30
         }
 
-        // 9. ANALYSE IA ON-DEVICE : ENTROPIE DE SHANNON & SUITES ARITHMÉTIQUES :
+        // Heuristique 3 : Entropie artificielle ou motif arithmétique VoIP
         val entropy = calculateDigitEntropy(rawNumber)
         val hasArithmetic = hasArithmeticPattern(rawNumber)
-        if (entropy < 2.2 || hasArithmetic) {
-            Log.w(TAG, "REJET IA STATISTIQUE (<0.01ms) : Entropie basse (${"%.2f".format(entropy)} bits) ou suite ($rawNumber)")
+        if (entropy < 2.0) {
+            heuristicSignalsCount++
+            heuristicScore += 25
+        }
+        if (hasArithmetic) {
+            heuristicSignalsCount++
+            heuristicScore += 25
+        }
+
+        // RÈGLE ANTI-FAUX POSITIFS :
+        // Pour bloquer automatiquement (RISQUE ÉLEVÉ), il faut AU MOINS 2 signaux indépendants et un score >= 60.
+        // Si un seul signal est présent (score entre 25 et 55), il s'agit d'un RISQUE INTERMÉDIAIRE :
+        // On NE bloque PAS l'appel, on le laisse sonner pour ne pas priver l'utilisateur d'un appel légitime (livraison, médecin, voisin).
+        if (heuristicSignalsCount >= 2 && heuristicScore >= 60) {
+            Log.w(TAG, "Appel bloqué : Multiples signaux heuristiques concordants ($heuristicSignalsCount signaux)")
             val response = CallResponse.Builder()
                 .setDisallowCall(true)
                 .setRejectCall(true)
@@ -453,34 +482,13 @@ class ShieldNetCallScreeningService : CallScreeningService() {
             return
         }
 
-        // =========================================================================
-        // PALIER 2 : BASE DE DONNÉES SQLITE EN CACHE RAM (< 0.8 ms)
-        // Exécuté uniquement pour les correspondants inconnus non suspects
-        // =========================================================================
-        val phoneHash = ShieldNetDatabaseHelper.hashPhoneNumber(applicationContext, rawNumber)
-
-        // Immunité SQLite personnalisée (Liste blanche d'urgence)
-        if (ShieldNetDatabaseHelper.isEmergencyNumber(applicationContext, rawNumber, phoneHash)) {
-            Log.i(TAG, "IMMUNITÉ ACCORDÉE (<0.8ms) : Numéro en liste blanche SQLite ($rawNumber)")
+        if (heuristicSignalsCount == 1) {
+            Log.d(TAG, "Risque intermédiaire détecté : appel autorisé sans blocage pour prévenir un faux positif")
             respondToCall(callDetails, CallResponse.Builder().build())
             return
         }
 
-        // Base SQLite partagée et cache synchronisé (Liste noire confirmée)
-        if (ShieldNetDatabaseHelper.isNumberBlacklisted(applicationContext, phoneHash) ||
-            ShieldNetDatabaseHelper.isRawNumberBlocked(applicationContext, rawNumber)) {
-            Log.w(TAG, "REJET LISTE NOIRE SQLITE / SYNC (<0.8ms) : Spam avéré bloqué ($rawNumber)")
-            val response = CallResponse.Builder()
-                .setDisallowCall(true)
-                .setRejectCall(true)
-                .setSkipCallLog(false)
-                .setSkipNotification(true)
-                .build()
-            respondToCall(callDetails, response)
-            return
-        }
-
-        Log.d(TAG, "Appel autorisé en temps record (<1ms) : $rawNumber")
+        Log.d(TAG, "Appel autorisé par l'analyse locale")
         respondToCall(callDetails, CallResponse.Builder().build())
     }
 }

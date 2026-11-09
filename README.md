@@ -9,8 +9,8 @@ Conçu selon le principe de **protection de la vie privée dès la conception** 
 ## 1. Principes Fondamentaux et Innovations Techniques
 
 1. **Aucune collecte de carnet d'adresses** : Les contacts personnels restent confinés dans la mémoire locale du téléphone. Aucun contact n'est extrait, transmis ou indexé sur un serveur distant.
-2. **Données anonymisées par empreinte (HMAC-SHA256)** : Les numéros signalés ne transitent jamais en clair. Ils sont convertis en empreintes cryptographiques avec un sel d'infrastructure avant tout échange réseau.
-3. **Interception locale instantanée (< 2 ms)** : Sur Android, le filtrage s'appuie sur le service système `CallScreeningService` et une base SQLite locale en mode WAL (*Write-Ahead Logging*). La décision est prise avant la première sonnerie.
+2. **Pseudonymisation cryptographique (HMAC-SHA256)** : Les numéros signalés ne transitent pas en clair dans les échanges applicatifs standards. Ils sont convertis localement en identifiants pseudonymisés (HMAC-SHA256) avant transmission. Conformément au modèle de menace, cette protection constitue une **pseudonymisation robuste** contre l'écoute passive et l'indexation non autorisée (et non une anonymisation garantie absolue, tout secret embarqué sur terminal mobile restant extractible en cas d'accès physique ou d'analyse dynamique). La feuille de route prévoit l'évaluation d'un protocole d'intersection privée d'ensembles (*Private Set Intersection — PSI*) ou OPRF.
+3. **Interception locale instantanée (< 2 ms) & Filtrage par niveaux** : Sur Android, le filtrage s'appuie sur le service système `CallScreeningService` et une base SQLite locale en mode WAL (*Write-Ahead Logging*). Une politique d'évaluation par niveaux (Risque Faible, Risque Intermédiaire, Risque Élevé) prévient les faux positifs en interdisant le blocage automatique sur une seule heuristique isolée.
 4. **Démarrage instantané (0 ms de latence perçue)** : Pré-chargement asynchrone parallélisé au démarrage (< 15 ms), élimination des écrans de chargement clignotants et accès direct à l'interface dès l'ouverture.
 5. **Radar des arnaques territorialisé (Québec & Régions)** : Surveillance ciblée des vagues d'usurpation d'indicatifs. Pour un utilisateur au Québec, seules les alertes de ses indicatifs (514, 438, 450, 418, 819...) et de ses municipalités sont affichées, à l'exclusion stricte des juridictions extérieures.
 6. **Espace « Mes numéros bloqués » strictement personnel** : L'onglet des numéros bloqués affiche exclusivement les numéros ajoutés personnellement par l'utilisateur, sans mélange avec la liste globale du serveur.
@@ -54,11 +54,11 @@ ShieldNet/
 │   ├── OPERATIONS_PRODUCTION_ET_MAINTENANCE.md # Guide des opérations SOC, PRA, alertes et checklists
 │   └── SECURITY_AND_THREAT_MODEL.md            # Modèle de menace STRIDE, entropie NANP et Loi 25 QC
 │
-├── .github/workflows/ci.yml  # Pipeline GitHub Actions CI/CD (376 tests automatisés, linter, pip-audit)
+├── .github/workflows/ci.yml  # Pipeline GitHub Actions CI/CD (378 tests automatisés, linter, pip-audit)
 ├── Jenkinsfile               # Pipeline Jenkins CI/CD alternatif pour environnement sur site
 ├── docker-compose.jenkins.yml# Déploiement local du serveur Jenkins LTS conteneurisé
 ├── start-dev.ps1             # Script de démarrage automatisé de l'environnement de développement
-└── test-all.ps1              # Script PowerShell d'exécution des 376 tests automatisés
+└── test-all.ps1              # Script PowerShell d'exécution des 378 tests automatisés
 ```
 
 ---
@@ -128,12 +128,12 @@ flutter run
 
 ## 4. Tests Automatisés et Qualité du Code
 
-Le projet intègre une suite de **376 tests automatisés validés à 100%** garantissant la non-régression, la résilience aux pannes et la conformité stricte de l'interface :
+Le projet intègre une suite de **378 tests automatisés validés à 100%** garantissant la non-régression, la résilience aux pannes et la conformité stricte de l'interface :
 
-- **175 tests côté backend (Django)** : couvrent l'API REST, l'authentification JWT avec rotation, les codes OTP avec protection anti-bombardement (CWE-307), la vérification cryptographique Google et Apple OAuth, la mitigation des attaques temporelles (CWE-208), le pare-feu applicatif embarqué (Embedded WAF, détection User-Agents suspects, pièges honeypot et mise en quarantaine IP), le masquage Loi 25, le moteur d'arbitrage par consensus et IA, le filtre de Bloom avec protection DoS (CWE-400 / CWE-369), le filtrage territorialisé, le clustering de bases de données (routeur primaire/réplique), l'intégration fail-secure de Sentry et les tests de pénétration d'URL d'administration.
+- **177 tests côté backend (Django)** : couvrent l'API REST, l'authentification JWT avec rotation, les codes OTP avec protection anti-bombardement (CWE-307), la vérification cryptographique Google et Apple OAuth, la mitigation des attaques temporelles (CWE-208), le pare-feu applicatif embarqué (Embedded WAF, détection User-Agents suspects, pièges honeypot et mise en quarantaine IP), le masquage Loi 25, le moteur d'arbitrage par consensus et IA avec API bidirectionnelle, le filtre de Bloom avec protection DoS (CWE-400 / CWE-369) et alias d'URL, le filtrage territorialisé, le clustering de bases de données (routeur primaire/réplique), l'intégration fail-secure de Sentry et les tests de pénétration d'URL d'administration.
 - **201 tests côté mobile (Flutter)** : valident le filtrage d'appels natif, l'IA heuristique prédictive (*Neighbor Spoofing*, *Burst Dialing*), le hachage HMAC-SHA256, la gestion de session (timeout 5 min avec verrouillage biométrique), la résilience Sentry, le cloisonnement RBAC et la **matrice complète Zero-Overflow sur 72 scénarios** (résolutions 360x640, 375x667, 390x844 combinées aux facteurs d'échelle de texte 1.0x, 1.22x Mode Aînés, et 1.40x Accessibilité).
 
-Pour exécuter l'ensemble des 376 tests et l'analyse statique Flutter en une seule commande :
+Pour exécuter l'ensemble des 378 tests et l'analyse statique Flutter en une seule commande :
 ```powershell
 .\test-all.ps1
 ```
@@ -155,12 +155,12 @@ Exécuté automatiquement à chaque `push` ou `pull request` sur la branche prin
 - Audit de vulnérabilités bloquant sur la supply chain (`pip-audit` — **0 CVE tolérée**).
 - Vérification stricte des migrations Django (`makemigrations --check --dry-run`).
 - Analyse statique du code Flutter (`flutter analyze` — **0 problème toléré**).
-- Exécution de l'intégralité des **376 tests automatisés** (175 backend + 201 mobile).
+- Exécution de l'intégralité des **378 tests automatisés** (177 backend + 201 mobile).
 
 ### B. Pipeline Local / On-Premise Jenkins ([`Jenkinsfile`](file:///C:/Projet/ShieldNet/Jenkinsfile))
 Pour les infrastructures sur site ou démonstrations locales :
 1. **Environnement & Outils** : Détection des exécutables et versions (`python`, `flutter`, `git`).
-2. **Backend — Validation & Tests (Django)** : Installation des dépendances, vérification stricte des migrations et exécution des 175 tests backend.
+2. **Backend — Validation & Tests (Django)** : Installation des dépendances, vérification stricte des migrations et exécution des 177 tests backend.
 3. **Mobile — Analyse Statique (Flutter Linter)** : Analyse rigoureuse du code Dart avec `flutter analyze` (**0 avertissement**).
 4. **Mobile — Tests Unitaires & Widgets (Flutter)** : Exécution de l'ensemble des 201 tests mobiles.
 5. **Mobile — Compilation de l'APK Android** : Génération automatisée du binaire APK avec `flutter build apk --debug`.

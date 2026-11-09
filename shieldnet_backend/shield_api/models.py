@@ -115,6 +115,13 @@ class SpamReport(models.Model):
             models.Index(fields=['phone_hash', 'created_at'], name='idx_spam_hash_created'),
             models.Index(fields=['category', 'created_at'], name='idx_spam_cat_created'),
         ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['reporter', 'phone_hash'],
+                condition=models.Q(reporter__isnull=False),
+                name='unique_reporter_spam_report_per_hash',
+            )
+        ]
 
     def __str__(self):
         return f"Signalement {self.category} -> {self.phone_hash[:10]}"
@@ -162,6 +169,13 @@ class SafeReport(models.Model):
         indexes = [
             models.Index(fields=['phone_hash', 'created_at'], name='idx_safe_hash_created'),
             models.Index(fields=['reason', 'created_at'], name='idx_safe_reason_created'),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['reporter', 'phone_hash'],
+                condition=models.Q(reporter__isnull=False),
+                name='unique_reporter_safe_report_per_hash',
+            )
         ]
 
     def __str__(self):

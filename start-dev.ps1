@@ -13,10 +13,11 @@ $backendPath = Join-Path $rootPath "shieldnet_backend"
 Write-Host "1. Application des migrations Django..." -ForegroundColor Yellow
 Start-Process python -ArgumentList "manage.py migrate" -WorkingDirectory $backendPath -NoNewWindow -Wait
 
-# 2. Initialisation du compte administrateur unifie (Web & Mobile)
+# 2. Initialisation des comptes administrateur et gestionnaire (Web & Mobile)
 Write-Host ""
-Write-Host "2. Verification et initialisation du compte administrateur..." -ForegroundColor Yellow
+Write-Host "2. Verification et initialisation des comptes administrateur et gestionnaire..." -ForegroundColor Yellow
 Start-Process python -ArgumentList "manage.py ensure_admin" -WorkingDirectory $backendPath -NoNewWindow -Wait
+Start-Process python -ArgumentList "manage.py ensure_manager" -WorkingDirectory $backendPath -NoNewWindow -Wait
 
 # 3. Configuration automatique du tunnel USB Android (adb reverse)
 Write-Host ""

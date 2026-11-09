@@ -49,24 +49,24 @@ class SmsScreeningReceiver : BroadcastReceiver() {
                 val body = sms.messageBody
                 if (!rawNumber.isNullOrEmpty()) {
                     val phoneHash = ShieldNetDatabaseHelper.hashPhoneNumber(context, rawNumber)
-                    Log.d(TAG, "SMS reçu depuis $rawNumber -> Hash: $phoneHash")
+                    Log.d(TAG, "SMS entrant analysé localement par le filtre de sécurité")
 
                     // 1. Immunité d'urgence absolue
                     if (ShieldNetDatabaseHelper.isEmergencyNumber(context, rawNumber, phoneHash)) {
-                        Log.i(TAG, "SMS légitime autorisé sans délai ($rawNumber)")
+                        Log.i(TAG, "SMS autorisé : Service prioritaire certifié")
                         continue
                     }
                     
                     // 2. Blocage si numéro sur liste noire
                     if (ShieldNetDatabaseHelper.isNumberBlacklisted(context, phoneHash)) {
-                        Log.w(TAG, "SMS SPAM bloqué depuis liste noire: $rawNumber")
+                        Log.w(TAG, "SMS indésirable bloqué par la liste de filtrage locale")
                         abortBroadcast()
                         return
                     }
 
                     // 3. Détection de Smishing heuristique sur inconnu
                     if (!isContact(context, rawNumber) && isSmishingSuspicious(body)) {
-                        Log.w(TAG, "SMS SMISHING/PHISHING bloqué en temps réel depuis $rawNumber : $body")
+                        Log.w(TAG, "SMS suspect de type hameçonnage/smishing intercepté localement")
                         abortBroadcast()
                         return
                     }

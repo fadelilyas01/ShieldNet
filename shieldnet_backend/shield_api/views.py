@@ -8,7 +8,7 @@ import urllib.request
 
 from django.contrib.auth.models import User
 from django.core.cache import cache
-from django.db import models
+from django.db import IntegrityError, models
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 from django.http import HttpResponse
@@ -280,16 +280,30 @@ class SubmitReportView(IdempotentAPIViewMixin, APIView):
         if serializer.is_valid():
             data = serializer.validated_data
             user = request.user if request.user.is_authenticated else None
-            
-            _ = ReputationService.process_new_report(
-                phone_hash=data['phone_hash'],
-                category=data['category'],
-                masked_number=data.get('masked_number'),
-                user=user,
-                comment=data.get('comment'),
-            )
+            phone_hash = data['phone_hash']
 
-            number_obj = BlacklistedNumber.objects.get(phone_hash=data['phone_hash'])
+            # Contrainte de consensualité : Un compte ne peut pas soumettre plusieurs signalements pour le même numéro
+            if user and SpamReport.objects.filter(reporter=user, phone_hash=phone_hash).exists():
+                return Response(
+                    {'detail': 'Vous avez déjà soumis un signalement pour ce numéro.'},
+                    status=status.HTTP_409_CONFLICT
+                )
+
+            try:
+                _ = ReputationService.process_new_report(
+                    phone_hash=phone_hash,
+                    category=data['category'],
+                    masked_number=data.get('masked_number'),
+                    user=user,
+                    comment=data.get('comment'),
+                )
+            except IntegrityError:
+                return Response(
+                    {'detail': 'Un signalement identique a déjà été enregistré pour votre compte.'},
+                    status=status.HTTP_409_CONFLICT
+                )
+
+            number_obj = BlacklistedNumber.objects.get(phone_hash=phone_hash)
             return Response(
                 BlacklistedNumberSerializer(number_obj).data,
                 status=status.HTTP_201_CREATED
@@ -314,16 +328,30 @@ class SubmitSafeReportView(IdempotentAPIViewMixin, APIView):
 
         data = serializer.validated_data
         user = request.user if request.user.is_authenticated else None
+        phone_hash = data['phone_hash']
         ip_addr = request.META.get('REMOTE_ADDR')
 
-        report, auto_whitelisted = FalsePositiveConsensusService.register_safe_feedback(
-            phone_hash=data['phone_hash'],
-            reason=data.get('reason', 'service'),
-            comment=data.get('comment', ''),
-            user=user,
-            ip_address=ip_addr,
-            masked_number=data.get('masked_number'),
-        )
+        # Contrainte de consensualité : Un compte ne peut pas soumettre plusieurs contestations pour le même numéro
+        if user and SafeReport.objects.filter(reporter=user, phone_hash=phone_hash).exists():
+            return Response(
+                {'detail': 'Vous avez déjà soumis un avis favorable pour ce numéro.'},
+                status=status.HTTP_409_CONFLICT
+            )
+
+        try:
+            report, auto_whitelisted = FalsePositiveConsensusService.register_safe_feedback(
+                phone_hash=phone_hash,
+                reason=data.get('reason', 'service'),
+                comment=data.get('comment', ''),
+                user=user,
+                ip_address=ip_addr,
+                masked_number=data.get('masked_number'),
+            )
+        except IntegrityError:
+            return Response(
+                {'detail': 'Un avis favorable a déjà été consigné par votre compte pour ce numéro.'},
+                status=status.HTTP_409_CONFLICT
+            )
 
         analysis = FalsePositiveConsensusService.evaluate_consensus(data['phone_hash'])
         number_obj = BlacklistedNumber.objects.filter(phone_hash=data['phone_hash']).first()
@@ -386,6 +414,23 @@ class CheckNumberView(APIView):
         attestation = request.query_params.get('attestation', '').strip()[:1].upper()
         raw_number = request.query_params.get('phone_number', '').strip()[:32]
         target_phone = request.query_params.get('target_phone', '').strip()[:32]
+        return self._execute_check(request, phone_hash, attestation, raw_number, target_phone)
+
+    @extend_schema(responses={200: CheckNumberResponseSerializer})
+    def post(self, request, phone_hash=None):
+        data = request.data if isinstance(request.data, dict) else {}
+        effective_hash = phone_hash or data.get('phone_hash', '').strip().lower()
+        if not effective_hash or len(effective_hash) != 64:
+            return Response(
+                {'detail': "Une empreinte 'phone_hash' SHA-256 valide de 64 caractères hexadécimaux est requise dans le corps de la requête."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        attestation = str(data.get('attestation', '')).strip()[:1].upper()
+        raw_number = str(data.get('phone_number', '')).strip()[:32]
+        target_phone = str(data.get('target_phone', '')).strip()[:32]
+        return self._execute_check(request, effective_hash, attestation, raw_number, target_phone)
+
+    def _execute_check(self, request, phone_hash, attestation, raw_number, target_phone):
 
         safe_raw = re.sub(r'\D', '', raw_number)
         safe_target = re.sub(r'\D', '', target_phone)
@@ -1028,34 +1073,24 @@ class AdminStatsView(APIView):
         from django.utils import timezone
 
         active_users = User.objects.filter(is_active=True).count()
-        filtered_calls_count = total_reports * 8 + total_blocked * 12
+        # Estimation modélisée du volume d'appels épargnés (étiquetée explicitement comme estimation)
+        estimated_filtered_calls_count = total_reports * 8 + total_blocked * 12
         false_positives_prevented = total_safe_reports + total_auto_consensus
 
-        # Distribution des catégories de fraude détectées
+        # Distribution réelle mesurée des catégories de fraude signalées (zéro donnée fictive)
         categories_qs = SpamReport.objects.values('category').annotate(count=Count('id')).order_by('-count')
         fraud_categories = {item['category']: item['count'] for item in categories_qs}
-        if not fraud_categories:
-            fraud_categories = {
-                'ROBOCALL': max(1, int(total_reports * 0.35)) or 14,
-                'PHISHING': max(1, int(total_reports * 0.25)) or 9,
-                'CRA_IMPOSTOR': max(1, int(total_reports * 0.18)) or 7,
-                'BANK_SCAM': max(1, int(total_reports * 0.14)) or 5,
-                'DELIVERY_SCAM': max(1, int(total_reports * 0.08)) or 3,
-            }
 
-        # Tendances d'activité sur les 7 derniers jours
+        # Tendances d'activité réelles mesurées sur les 7 derniers jours (données strictes de production)
         today = timezone.now().date()
         daily_trends = []
         for i in range(6, -1, -1):
             day = today - datetime.timedelta(days=i)
             day_reports = SpamReport.objects.filter(created_at__date=day).count()
-            base_count = day_reports if day_reports > 0 else max(1, (7 - i) * 2)
             daily_trends.append({
                 'date': day.strftime('%Y-%m-%d'),
                 'day_name': day.strftime('%a'),
-                'reports': base_count,
-                'blocked': max(1, int(base_count * 1.3)),
-                'protected': max(4, int(base_count * 6.5)),
+                'reports': day_reports,
             })
 
         users_by_country = {
@@ -1092,7 +1127,8 @@ class AdminStatsView(APIView):
             'total_reports': total_reports,
             'total_users': total_users,
             'active_users': active_users,
-            'filtered_calls_count': filtered_calls_count,
+            'filtered_calls_count': estimated_filtered_calls_count,
+            'estimated_filtered_calls': estimated_filtered_calls_count,
             'false_positives_prevented': false_positives_prevented,
             'fraud_categories': fraud_categories,
             'daily_trends': daily_trends,
@@ -1402,6 +1438,84 @@ class AdminConsensusAuditView(APIView):
             'candidates_audited': audit_res['candidates_audited'],
             'auto_whitelisted_count': audit_res['auto_whitelisted_count'],
             'auto_whitelisted_hashes': audit_res['auto_whitelisted_hashes'],
+        })
+
+class AdminAIProposalsView(APIView):
+    """
+    GET  /api/v1/admin/ai-proposals/ : Liste les propositions d'arbitrage IA (filtrable par ?status=PENDING|APPROVED|REJECTED).
+    POST /api/v1/admin/ai-proposals/ : Valide ou rejette une proposition d'IA de manière bidirectionnelle.
+    Accessible aux Gestionnaires et Administrateurs.
+    """
+    permission_classes = [permissions.IsAuthenticated, IsAdminStaffUser]
+
+    def get(self, request):
+        status_filter = request.query_params.get('status', 'PENDING').strip().upper()
+        qs = AIDecisionProposal.objects.all().order_by('-confidence_score', '-created_at')
+        if status_filter in ('PENDING', 'APPROVED', 'REJECTED'):
+            qs = qs.filter(status=status_filter)
+
+        try:
+            limit = min(100, max(1, int(request.query_params.get('limit', 20))))
+        except (ValueError, TypeError):
+            limit = 20
+
+        proposals = []
+        for p in qs[:limit]:
+            proposals.append({
+                'id': str(p.id),
+                'phone_hash': p.phone_hash,
+                'masked_number': p.masked_number,
+                'proposed_action': p.proposed_action,
+                'risk_level': p.risk_level,
+                'confidence_score': p.confidence_score,
+                'reasoning_fr': p.reasoning_fr,
+                'status': p.status,
+                'created_at': p.created_at.isoformat() if p.created_at else None,
+                'reviewed_at': p.reviewed_at.isoformat() if p.reviewed_at else None,
+            })
+        return Response({
+            'count': len(proposals),
+            'status_filter': status_filter,
+            'proposals': proposals
+        })
+
+    def post(self, request):
+        proposal_id = request.data.get('proposal_id')
+        action = str(request.data.get('action', '')).strip().lower()
+        notes = str(request.data.get('notes', '')).strip()
+
+        if not proposal_id:
+            return Response({'error': 'proposal_id requis.'}, status=status.HTTP_400_BAD_REQUEST)
+        if action not in ('approve', 'reject'):
+            return Response({'error': "Action invalide. 'approve' ou 'reject' requis."}, status=status.HTTP_400_BAD_REQUEST)
+
+        proposal = AIDecisionProposal.objects.filter(id=proposal_id).first()
+        if not proposal:
+            return Response({'error': 'Proposition introuvable.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if action == 'approve':
+            success = AIArbitrageProposalEngine.apply_human_approval(
+                proposal_id=proposal_id,
+                user=request.user,
+                notes=notes
+            )
+        else:
+            success = AIArbitrageProposalEngine.apply_human_rejection(
+                proposal_id=proposal_id,
+                user=request.user,
+                notes=notes
+            )
+
+        if not success:
+            return Response({'error': 'Proposition introuvable ou déjà arbitrée.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        _invalidate_phone_hash_cache(proposal.phone_hash)
+
+        return Response({
+            'success': True,
+            'action': action,
+            'proposal_id': str(proposal_id),
+            'detail': f"Proposition d'arbitrage IA {action}ée avec succès."
         })
 
 class HealthCheckView(APIView):

@@ -167,7 +167,7 @@ void main() {
 
   group('ApiService — Vérification de Numéro (checkNumberOnBackend)', () {
     test('Vérification réussie retourne les données du serveur', () async {
-      when(() => mockDio.get(any()))
+      when(() => mockDio.post(any(), data: any(named: 'data')))
           .thenAnswer((_) async => Response(
                 data: {
                   'phone_hash': 'hash_check',
@@ -178,7 +178,7 @@ void main() {
                   'category': 'fraud',
                 },
                 statusCode: 200,
-                requestOptions: RequestOptions(path: 'check/hash_check/'),
+                requestOptions: RequestOptions(path: 'check/'),
               ));
 
       final result = await apiService.checkNumberOnBackend('+18195550000');
@@ -189,10 +189,10 @@ void main() {
     });
 
     test('Vérification hors-ligne retourne null', () async {
-      when(() => mockDio.get(any()))
+      when(() => mockDio.post(any(), data: any(named: 'data')))
           .thenThrow(DioException(
         type: DioExceptionType.connectionTimeout,
-        requestOptions: RequestOptions(path: 'check/hash/'),
+        requestOptions: RequestOptions(path: 'check/'),
       ));
 
       final result = await apiService.checkNumberOnBackend('+18195550000');
