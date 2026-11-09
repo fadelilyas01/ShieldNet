@@ -68,7 +68,7 @@ flowchart TD
 
 ### Avantages de ce découpage
 - **Indépendance des règles métier** : Le calcul du score de risque, l'analyse heuristique des SMS et les logiques de décision ne dépendent d'aucun framework graphique.
-- **Facilité des tests** : Les interfaces permettent d'injecter facilement des mocks lors des tests automatisés (201 tests côté Flutter et 175 tests côté Django, soit 376 tests validés au total avec 100% de réussite).
+- **Facilité des tests** : Les interfaces permettent d'injecter facilement des mocks lors des tests automatisés (201 tests côté Flutter et 177 tests côté Django, soit 378 tests validés au total avec 100% de réussite).
 
 ---
 

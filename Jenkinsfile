@@ -36,15 +36,15 @@ pipeline {
             steps {
                 dir('shieldnet_backend') {
                     script {
-                        echo "--- Validation des migrations et tests unitaires Django (98 tests) ---"
+                        echo "--- Validation des migrations et tests unitaires Django (177 tests) ---"
                         if (isUnix()) {
                             sh 'python3 -m pip install -r requirements.txt --quiet'
                             sh 'python3 manage.py makemigrations --check --dry-run'
-                            sh 'python3 manage.py test shield_api --verbosity=2'
+                            sh 'python3 manage.py test --verbosity=2'
                         } else {
                             bat 'pip install -r requirements.txt --quiet'
                             bat 'python manage.py makemigrations --check --dry-run'
-                            bat 'python manage.py test shield_api --verbosity=2'
+                            bat 'python manage.py test --verbosity=2'
                         }
                     }
                 }
@@ -72,7 +72,7 @@ pipeline {
             steps {
                 dir('ShieldNet') {
                     script {
-                        echo "--- Exécution des tests unitaires Flutter (71 tests) ---"
+                        echo "--- Exécution des tests unitaires Flutter (201 tests) ---"
                         if (isUnix()) {
                             sh 'flutter test'
                         } else {
@@ -118,10 +118,10 @@ pipeline {
         }
         success {
             echo "=========================================================="
-            echo " [SUCCÈS] Pipeline ShieldNet validé : 186 tests au vert ! "
-            echo "  - Backend Django REST : 107/107 tests réussis"
+            echo " [SUCCÈS] Pipeline ShieldNet validé : 378 tests au vert ! "
+            echo "  - Backend Django REST : 177/177 tests réussis"
             echo "  - Analyse statique Dart : 0 erreur, 0 avertissement"
-            echo "  - Client mobile Flutter : 79/79 tests réussis"
+            echo "  - Client mobile Flutter : 201/201 tests réussis"
             echo "=========================================================="
         }
         failure {

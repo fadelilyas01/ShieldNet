@@ -12,9 +12,12 @@ La majorité des applications d'identification d'appels existantes fonctionnent 
 - **LPRPDE (Canada)** : Impose le consentement éclairé de la personne concernée. L'envoi automatique de contacts tiers qui n'ont jamais consenti à ce traitement est directement contraire à ce principe.
 
 ### Les choix de conception de ShieldNet :
-1. **Zéro accès au carnet d'adresses côté serveur** : Aucun contact n'est jamais lu, aspiré ou envoyé à un serveur.
-2. **Aucun numéro stocké en clair** : Toutes les requêtes et les enregistrements en base s'effectuent sur des empreintes cryptographiques **HMAC-SHA256**.
-3. **Filtrage local autonome** : L'interception et le contrôle des appels sont exécutés directement sur le téléphone via SQLite WAL et le filtre de Bloom en mémoire vive, sans requête réseau obligatoire lors de l'appel.
+1. **Zéro accès au carnet d'adresses côté serveur** : Aucun contact n'est jamais lu, aspiré ou envoyé à un serveur. Les contacts demeurent strictement confinés à la mémoire volatile de l'appareil.
+2. **Pseudonymisation cryptographique des échanges (HMAC-SHA256)** : Les numéros signalés ne sont pas stockés en clair dans les bases partagées et ne transitent pas en clair dans les requêtes de réputation. Ils sont convertis localement en identifiants pseudonymisés (HMAC-SHA256).
+   > [!IMPORTANT]
+   > **Clarification du modèle de menace (Threat Model Boundary)** : Un secret configuré ou dérivé sur un terminal client ne peut être considéré comme inviolable face à un attaquant disposant d'un accès physique ou d'outils d'analyse dynamique (reverse engineering / Frida). L'empreinte HMAC-SHA256 offre ainsi une **pseudonymisation robuste** contre l'écoute réseau passive, l'agrégation non sollicitée et les fuites d'indexation, mais ne constitue pas une anonymisation mathématique absolue. Les seules données quittant le mobile sont l'empreinte pseudonymisée et la catégorie de fraude associée (sans aucune métadonnée nominative, ni historique d'appels, ni carnet de contacts).
+3. **Filtrage local autonome & Évaluation par niveaux** : L'interception et le contrôle des appels sont exécutés directement sur le téléphone via SQLite WAL et le filtre de Bloom en mémoire vive. Une politique par niveaux (Faible, Intermédiaire, Élevé) interdit le rejet automatique d'un appel sur un indice heuristique unique (entropie ou ressemblance d'indicatif) afin d'éliminer les faux positifs sur des numéros légitimes atypiques.
+4. **Feuille de route cryptographique avancée** : Pour éliminer tout risque lié à la présence d'une clé de dérivation côté client, l'architecture prévoit l'expérimentation d'un protocole d'intersection privée d'ensembles (*Private Set Intersection — PSI*) ou d'un OPRF (*Oblivious Pseudorandom Function*).
 
 ---
 

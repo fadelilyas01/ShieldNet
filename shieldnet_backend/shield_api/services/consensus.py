@@ -11,8 +11,8 @@ class FalsePositiveConsensusService:
     Compare les signalements de spam aux avis légitimes déposés par les utilisateurs
     et réhabilite automatiquement un numéro si le quorum et le ratio pondéré sont atteints.
     """
-    QUORUM_MINIMUM_DEFAULT = 2
-    CONSENSUS_THRESHOLD_DEFAULT = 0.55
+    QUORUM_MINIMUM_DEFAULT = 4
+    CONSENSUS_THRESHOLD_DEFAULT = 0.60
 
     REASON_WEIGHTS = {
         'medical': 2.0,
@@ -34,10 +34,20 @@ class FalsePositiveConsensusService:
 
     @classmethod
     def calculate_reporter_weight(cls, user, ip_address=None) -> float:
+        """
+        Pondère la fiabilité du rapporteur :
+        - Administrateur/Staff : 5.0 (Autorité SOC)
+        - Compte citoyen vérifié (> 24h d'ancienneté) : 1.5
+        - Compte récent en période probatoire (< 24h) : 0.7
+        - Signalement anonyme : 0.5 (Prévention du bourrage automatisé)
+        """
         if not user:
-            return 1.0
+            return 0.5
         if getattr(user, 'is_staff', False) or getattr(user, 'is_superuser', False):
             return 5.0
+        date_joined = getattr(user, 'date_joined', None)
+        if date_joined and (timezone.now() - date_joined) < timedelta(hours=24):
+            return 0.7
         return 1.5
 
     @classmethod
@@ -48,9 +58,17 @@ class FalsePositiveConsensusService:
 
         from ..ai_engine import TemporalDecayService, NLPSemanticAnalyzer
 
+        # Dédoublonnage d'indépendance par IP pour les signalements anonymes
+        seen_spam_ips = set()
         m_spam = 0.0
         spam_comments = []
         for s in spam_reports:
+            ip = getattr(s, 'ip_address', None)
+            if not s.reporter and ip:
+                if ip in seen_spam_ips:
+                    continue
+                seen_spam_ips.add(ip)
+
             w_cat = cls.SPAM_CATEGORY_WEIGHTS.get(s.category, 1.0)
             w_user = cls.calculate_reporter_weight(s.reporter)
             w_decay = TemporalDecayService.calculate_decay_weight(s.created_at)
@@ -58,9 +76,20 @@ class FalsePositiveConsensusService:
             if s.comment:
                 spam_comments.append(s.comment)
 
+        seen_safe_ips = set()
         m_safe = 0.0
         safe_comments = []
+        distinct_safe_reporters = set()
         for r in safe_reports:
+            if r.reporter_id:
+                distinct_safe_reporters.add(r.reporter_id)
+            elif r.ip_address:
+                if r.ip_address in seen_safe_ips:
+                    continue
+                seen_safe_ips.add(r.ip_address)
+            else:
+                seen_safe_ips.add(str(r.id))
+
             w_reason = cls.REASON_WEIGHTS.get(r.reason, 1.0)
             w_user = cls.calculate_reporter_weight(r.reporter, r.ip_address)
             w_decay = TemporalDecayService.calculate_decay_weight(r.created_at)
@@ -85,7 +114,7 @@ class FalsePositiveConsensusService:
         total_mass = weighted_safe + m_spam
 
         consensus_ratio = (weighted_safe / total_mass) if total_mass > 0 else 0.0
-        unique_safe_count = len(safe_reports)
+        unique_safe_count = len(distinct_safe_reporters) + len(seen_safe_ips)
 
         has_admin_safe = any(
             r.reporter and (r.reporter.is_staff or r.reporter.is_superuser)
@@ -131,6 +160,32 @@ class FalsePositiveConsensusService:
             return False
 
         if analysis['is_false_positive']:
+            # Décision à fort impact : Si le numéro a un historique de spam significatif (>= 6 signalements ou score >= 65),
+            # le blanchiment automatique est bloqué et orienté vers une validation humaine SOC obligatoire.
+            if number_obj.reports_count >= 6 or number_obj.risk_score >= 65:
+                from ..models import (
+                    AIDecisionProposal,
+                    AIProposalStatusChoices,
+                    AIProposalActionChoices,
+                    AIRiskLevelChoices,
+                )
+                AIDecisionProposal.objects.get_or_create(
+                    phone_hash=phone_hash,
+                    status=AIProposalStatusChoices.PENDING,
+                    defaults={
+                        'proposed_action': AIProposalActionChoices.WHITELIST_CONFIRMED,
+                        'confidence_score': round(analysis['consensus_ratio'], 2),
+                        'risk_level': AIRiskLevelChoices.GREEN,
+                        'reasoning_fr': (
+                            f"Consensus communautaire validé ({round(analysis['consensus_ratio'] * 100, 1)}% avec {analysis['safe_count']} avis), "
+                            f"mais validation humaine SOC requise en raison d'un passif important ({number_obj.reports_count} signalements, score {number_obj.risk_score})."
+                        ),
+                        'detected_patterns': ["high_impact_prior_spam", "community_safe_consensus"],
+                    }
+                )
+                number_obj.save()
+                return False
+
             number_obj.is_whitelisted = True
             number_obj.is_blocked = False
             number_obj.risk_score = 0

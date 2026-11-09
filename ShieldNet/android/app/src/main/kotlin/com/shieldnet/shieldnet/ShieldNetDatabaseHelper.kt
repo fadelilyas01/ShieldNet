@@ -137,7 +137,7 @@ object ShieldNetDatabaseHelper {
             val prefs = context.getSharedPreferences("shieldnet_prefs", Context.MODE_PRIVATE)
             val synced = prefs.getStringSet("synced_blocked_numbers", null)
             if (synced != null && synced.contains(phoneHash)) {
-                Log.d(TAG, "Numéro bloqué trouvé dans le cache synchronisé: $phoneHash")
+                Log.d(TAG, "Correspondance trouvée dans le cache de filtrage synchronisé")
                 return true
             }
         } catch (e: Exception) {
@@ -165,7 +165,7 @@ object ShieldNetDatabaseHelper {
 
             val count = cursor.count
             cursor.close()
-            Log.d(TAG, "Vérification SQLite pour $phoneHash -> Trouvé: ${count > 0}")
+            Log.d(TAG, "Vérification base locale terminée -> Bloqué: ${count > 0}")
             count > 0
         } catch (e: Exception) {
             Log.e(TAG, "Erreur lors de la lecture SQLite native: ${e.message}")

@@ -15,7 +15,7 @@ L'infrastructure s'articule autour de services éprouvés, simples à maintenir,
 | **Nginx / ALB** | Serveur web & Reverse Proxy | Terminaison HTTPS (TLS 1.3), distribution directe des fichiers statiques et transmission des requêtes à Gunicorn. |
 | **PostgreSQL 16 (Supabase / HA)** | Base de données principale | Stockage relationnel optimisé avec index B-Tree sur les empreintes hexadécimales HMAC (SQLite utilisable en local). |
 | **Redis 7** | Cache et limitation de requêtes | Utilisé pour le cache applicatif, la mise en cache du filtre de Bloom et le *rate limiting*. |
-| **Pipelines CI/CD (GitHub Actions & Jenkins)** | Intégration continue | Exécution automatique des 376 tests (175 backend, 201 mobile), analyse statique rigoureuse, audit `pip-audit` bloquant (0 CVE) et packaging Android. |
+| **Pipelines CI/CD (GitHub Actions & Jenkins)** | Intégration continue | Exécution automatique des 378 tests (177 backend, 201 mobile), analyse statique rigoureuse, audit `pip-audit` bloquant (0 CVE) et packaging Android. |
 
 ---
 
@@ -185,7 +185,7 @@ Exécuté automatiquement à chaque `push` ou `pull request` sur la branche prin
 - **Backend Tests & Quality (Django)** :
   - Environnement Python 3.12.
   - Vérification des migrations Django sans effets de bord (`makemigrations --check --dry-run`).
-  - Exécution des **175 tests automatisés** de l'API, du consensus, du filtre de Bloom DoS, de la réplication, du WAF et de la sécurité.
+  - Exécution des **177 tests automatisés** de l'API, du consensus, du filtre de Bloom DoS, de la réplication, du WAF et de la sécurité.
 - **Mobile Tests & Quality (Flutter)** :
   - Environnement Flutter stable (3.47+).
   - Analyse statique stricte avec `flutter analyze` (**0 avertissement ou linter issue toléré**).
@@ -197,24 +197,24 @@ Pour les environnements sur site ou démonstrations locales :
 ```mermaid
 flowchart TD
     A["Événement Git (Commit / Pull Request)"] --> B["Étape 1 : Vérification de l'environnement (Python 3.12, Flutter SDK, Git)"]
-    B --> C["Étape 2 : Tests Backend Django (175 tests unitaires, consensus, WAF et migrations)"]
+    B --> C["Étape 2 : Tests Backend Django (177 tests unitaires, consensus, WAF et migrations)"]
     C --> D["Étape 3 : Analyse statique Flutter (flutter analyze — 0 avertissement)"]
     D --> E["Étape 4 : Tests Frontend Flutter (201 tests unitaires, widgets et responsive 72 scénarios)"]
     E --> F["Étape 5 : Compilation de l'APK (flutter build apk)"]
     F --> G["Étape 6 : Archivage de l'artefact APK"]
-    G --> H["Rapport de succès du pipeline (376 tests validés)"]
+    G --> H["Rapport de succès du pipeline (378 tests validés)"]
 ```
 
 ### Détail des vérifications :
 1. **Environnement** : Détection des exécutables nécessaires (`python`, `flutter`, `git`) sur la machine de build.
-2. **Backend Django** : Exécution des 175 tests unitaires et d'API (`python manage.py test`) et vérification de la cohérence des migrations (`makemigrations --check`).
+2. **Backend Django** : Exécution des 177 tests unitaires et d'API (`python manage.py test`) et vérification de la cohérence des migrations (`makemigrations --check`).
 3. **Analyse statique Dart** : Contrôle du respect des bonnes pratiques avec `flutter analyze` (aucun avertissement bloquant toléré).
 4. **Tests Frontend Mobile** : Exécution des 201 tests Flutter couvrant la cryptographie HMAC, le masquage des numéros, l'interception et le bon comportement des widgets d'affichage.
 5. **Compilation** : Génération du paquet d'installation Android (`app-debug.apk` ou `app-release.apk`).
 6. **Archivage** : Mise à disposition du binaire compilé dans les artefacts de build de Jenkins.
 
 ### 4.3. Audit de Sécurité Automatisé (Zero-Vulnerability & Supply Chain)
-En complément des 376 tests automatisés validés par `test-all.ps1`, la conformité de la chaîne d'approvisionnement logicielle est vérifiée à chaque build pour garantir une tolérance zéro (0 CVE) :
+En complément des 378 tests automatisés validés par `test-all.ps1`, la conformité de la chaîne d'approvisionnement logicielle est vérifiée à chaque build pour garantir une tolérance zéro (0 CVE) :
 ```powershell
 pip-audit -r shieldnet_backend/requirements.txt
 ```

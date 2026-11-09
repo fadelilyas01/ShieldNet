@@ -37,6 +37,7 @@ from .views import (
     PrometheusMetricsView,
     RegionalComplianceNormsView,
     RegionalComplianceRegionsView,
+    AdminAIProposalsView,
 )
 
 
@@ -59,11 +60,13 @@ urlpatterns = [
     path('compliance/norms/', RegionalComplianceNormsView.as_view(), name='compliance-norms'),
     path('compliance/regions/', RegionalComplianceRegionsView.as_view(), name='compliance-regions'),
     path('sync/bloom/', BloomFilterDownloadView.as_view(), name='sync-bloom'),
+    path('sync/bloom-filter/', BloomFilterDownloadView.as_view(), name='sync-bloom-filter'),
     path('threats/regional/', RegionalThreatsView.as_view(), name='threats-regional'),
     path('sync/status/', SyncStatusView.as_view(), name='sync-status'),
     path('blacklist/', BlacklistDownloadView.as_view(), name='blacklist-download'),
     path('reports/', SubmitReportView.as_view(), name='submit-report'),
     path('reports/safe/', SubmitSafeReportView.as_view(), name='submit-safe-report'),
+    path('check/', CheckNumberView.as_view(), name='check-number-post'),
     path('check/batch/', BatchCheckNumberView.as_view(), name='batch-check-number'),
     path('check/<hex_hash:phone_hash>/', CheckNumberView.as_view(), name='check-number'),
     path('consensus/<hex_hash:phone_hash>/', ConsensusStatusView.as_view(), name='consensus-status'),
@@ -78,6 +81,7 @@ urlpatterns = [
     path('auth/region/', UpdateUserRegionView.as_view(), name='auth-region'),
     path('admin/stats/', AdminStatsView.as_view(), name='admin-stats'),
     path('admin/moderate/', AdminModerateView.as_view(), name='admin-moderate'),
+    path('admin/ai-proposals/', AdminAIProposalsView.as_view(), name='admin-ai-proposals'),
     path('admin/blacklist/', AdminBlacklistManagerView.as_view(), name='admin-blacklist'),
     path('admin/blacklist/<str:phone_hash>/', AdminBlacklistDetailView.as_view(), name='admin-blacklist-detail'),
     path('admin/users/', AdminUsersListView.as_view(), name='admin-users'),

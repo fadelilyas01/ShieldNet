@@ -160,11 +160,15 @@ class ApiService {
     }
   }
 
-  /// Vérifie le score de risque d'un numéro auprès du serveur
+  /// Vérifie le score de risque d'un numéro auprès du serveur via POST sécurisé
+  /// (Évite l'exposition d'identifiants dans les URL et les journaux de proxy)
   Future<Map<String, dynamic>?> checkNumberOnBackend(String rawPhoneNumber) async {
     final phoneHash = await CryptoUtils.hashPhoneNumberAsync(rawPhoneNumber);
     try {
-      final response = await _dio.get('check/$phoneHash/');
+      final response = await _dio.post(
+        'check/',
+        data: {'phone_hash': phoneHash},
+      );
       if (response.statusCode == 200) {
         return response.data as Map<String, dynamic>;
       }

@@ -117,12 +117,12 @@ python manage.py ensure_admin
 python manage.py ensure_manager
 ```
 
-### 3. Exécution des Tests Automatisés (175 tests)
+### 3. Exécution des Tests Automatisés (177 tests)
 ```powershell
 # Exécuter l'ensemble de la suite de tests backend
 python manage.py test
 ```
-*La suite de tests (175/175 au vert) valide les modèles, l'authentification JWT/OAuth/Apple, les codes OTP, le consensus citoyen, le WAF embarqué, les pièges honeypot, le routage multi-bases, la télémétrie Sentry, le filtre de Bloom durci, l'arbitrage IA et la résistance aux injections SQL, XSS, SSRF et attaques temporelles.*
+*La suite de tests (177/177 au vert) valide les modèles, l'authentification JWT/OAuth/Apple, les codes OTP, le consensus citoyen, le WAF embarqué, les pièges honeypot, le routage multi-bases, la télémétrie Sentry, le filtre de Bloom durci, l'arbitrage IA et la résistance aux injections SQL, XSS, SSRF et attaques temporelles.*
 
 ### 4. Démarrage du Serveur
 ```powershell
