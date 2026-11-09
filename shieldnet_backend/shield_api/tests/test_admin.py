@@ -135,6 +135,30 @@ class AdminDashboardTests(TestCase):
         self.assertContains(resp, 'ops-btn-return')
         self.assertContains(resp, 'Retour au Tableau de Bord SOC')
 
+    def test_admin_triage_dashboard_query_count_is_constant(self):
+        """
+        Régression N+1 : le nombre de requêtes SQL du Centre de Triage ne doit pas
+        croître avec le nombre de signalements affichés sur la page.
+        """
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        url = reverse('admin-triage-dashboard')
+
+        def measure():
+            self.client.get(url)  # préchauffage : génère les propositions IA manquantes
+            with CaptureQueriesContext(connection) as ctx:
+                resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 200)
+            return len(ctx.captured_queries)
+
+        SpamReport.objects.create(phone_hash="1" * 64, category='phishing', comment='Hameçonnage')
+        baseline = measure()
+
+        for i in range(2, 7):
+            SpamReport.objects.create(phone_hash=str(i) * 64, category='fraud', comment='Arnaque')
+        self.assertEqual(measure(), baseline)
+
     def test_admin_sandbox_dashboard_view(self):
         url = reverse('admin-sandbox-dashboard')
         resp = self.client.get(url)

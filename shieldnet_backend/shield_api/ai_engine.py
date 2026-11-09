@@ -19,6 +19,9 @@ from django.utils import timezone
 from .models import BlacklistedNumber, SpamReport, SafeReport
 from .services import hash_phone_number, mask_phone_number
 
+# Sentinelle : distingue « non fourni » de None (absence légitime d'enregistrement)
+_NOT_PROVIDED = object()
+
 
 def normalize_text(text: str) -> str:
     """Normalise une chaîne de caractères (minuscules, sans accents ni ponctuation)."""
@@ -844,8 +847,16 @@ class ShieldNetAIEngine:
         phone_number: str = None,
         phone_hash: str = None,
         attestation: str = None,
-        profile: str = 'balanced'
+        profile: str = 'balanced',
+        number_obj=_NOT_PROVIDED,
+        spam_reports=_NOT_PROVIDED,
+        safe_reports=_NOT_PROVIDED,
     ) -> dict:
+        """
+        Les paramètres optionnels `number_obj`, `spam_reports` et `safe_reports`
+        permettent aux appelants traitant des lots (ex: Centre de Triage) de
+        fournir des données préchargées afin d'éviter des requêtes N+1.
+        """
         start_time = time.perf_counter()
 
         if phone_number and not phone_hash:
@@ -853,9 +864,16 @@ class ShieldNetAIEngine:
         elif not phone_hash:
             return {'error': "Aucun numéro ou empreinte fourni."}
 
-        number_obj = BlacklistedNumber.objects.filter(phone_hash=phone_hash).first()
-        spam_reports = list(SpamReport.objects.filter(phone_hash=phone_hash).order_by('-created_at'))
-        safe_reports = list(SafeReport.objects.filter(phone_hash=phone_hash).order_by('-created_at'))
+        if number_obj is _NOT_PROVIDED:
+            number_obj = BlacklistedNumber.objects.filter(phone_hash=phone_hash).first()
+        if spam_reports is _NOT_PROVIDED:
+            spam_reports = list(SpamReport.objects.filter(phone_hash=phone_hash).order_by('-created_at'))
+        else:
+            spam_reports = list(spam_reports)
+        if safe_reports is _NOT_PROVIDED:
+            safe_reports = list(SafeReport.objects.filter(phone_hash=phone_hash).order_by('-created_at'))
+        else:
+            safe_reports = list(safe_reports)
 
         spam_comments = [s.comment for s in spam_reports if s.comment]
         safe_comments = [r.comment for r in safe_reports if r.comment]
