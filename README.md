@@ -57,7 +57,6 @@ ShieldNet/
 ├── .github/workflows/ci.yml  # Pipeline GitHub Actions CI/CD (376 tests automatisés, linter, pip-audit)
 ├── Jenkinsfile               # Pipeline Jenkins CI/CD alternatif pour environnement sur site
 ├── docker-compose.jenkins.yml# Déploiement local du serveur Jenkins LTS conteneurisé
-├── audit-security-master.ps1 # Moteur d'audit statique Zero-Vulnerability (ANSSI, OWASP, CWE Top 25)
 ├── start-dev.ps1             # Script de démarrage automatisé de l'environnement de développement
 └── test-all.ps1              # Script PowerShell d'exécution des 376 tests automatisés
 ```
@@ -134,17 +133,12 @@ Le projet intègre une suite de **376 tests automatisés validés à 100%** gara
 - **175 tests côté backend (Django)** : couvrent l'API REST, l'authentification JWT avec rotation, les codes OTP avec protection anti-bombardement (CWE-307), la vérification cryptographique Google et Apple OAuth, la mitigation des attaques temporelles (CWE-208), le pare-feu applicatif embarqué (Embedded WAF, détection User-Agents suspects, pièges honeypot et mise en quarantaine IP), le masquage Loi 25, le moteur d'arbitrage par consensus et IA, le filtre de Bloom avec protection DoS (CWE-400 / CWE-369), le filtrage territorialisé, le clustering de bases de données (routeur primaire/réplique), l'intégration fail-secure de Sentry et les tests de pénétration d'URL d'administration.
 - **201 tests côté mobile (Flutter)** : valident le filtrage d'appels natif, l'IA heuristique prédictive (*Neighbor Spoofing*, *Burst Dialing*), le hachage HMAC-SHA256, la gestion de session (timeout 5 min avec verrouillage biométrique), la résilience Sentry, le cloisonnement RBAC et la **matrice complète Zero-Overflow sur 72 scénarios** (résolutions 360x640, 375x667, 390x844 combinées aux facteurs d'échelle de texte 1.0x, 1.22x Mode Aînés, et 1.40x Accessibilité).
 
-Pour exécuter l'ensemble des 376 tests en une seule commande :
+Pour exécuter l'ensemble des 376 tests et l'analyse statique Flutter en une seule commande :
 ```powershell
 .\test-all.ps1
 ```
 
-Pour exécuter l'audit de sécurité statique maître (Zero-Vulnerability Standard) :
-```powershell
-powershell -ExecutionPolicy Bypass -File "audit-security-master.ps1"
-```
-
-Pour exécuter l'audit automatisé de vulnérabilités sur les dépendances Python :
+Pour exécuter l'audit automatisé de vulnérabilités sur les dépendances Python (Supply Chain) :
 ```powershell
 pip-audit -r shieldnet_backend/requirements.txt
 ```
