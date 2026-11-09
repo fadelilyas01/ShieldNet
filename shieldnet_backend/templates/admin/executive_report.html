@@ -53,6 +53,7 @@
     .btn {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 8px;
       padding: 10px 20px;
       border-radius: 8px;
@@ -62,6 +63,13 @@
       cursor: pointer;
       border: none;
       transition: all 0.2s ease;
+      line-height: 1.35;
+      box-sizing: border-box;
+      white-space: nowrap;
+    }
+
+    .btn * {
+      line-height: 1.35;
     }
 
     .btn-primary {

@@ -1,3 +1,4 @@
+import json
 from django.test import TestCase, Client
 from django.contrib.auth import get_user_model
 from django.urls import reverse
@@ -11,6 +12,7 @@ from shield_api.models import (
     AIProposalStatusChoices,
     AIRiskLevelChoices,
     BlacklistedNumber,
+    SpamReport,
     AuditLog,
     AuditLogAction,
 )
@@ -19,6 +21,7 @@ from shield_api.services import (
     SnowshoeingClusterDetector,
     AIArbitrageProposalEngine,
     hash_phone_number,
+    mask_phone_number,
 )
 
 User = get_user_model()
@@ -273,3 +276,120 @@ class AIArbitrageProposalEngineTestCase(TestCase):
 
         proposal.refresh_from_db()
         self.assertEqual(proposal.status, AIProposalStatusChoices.APPROVED)
+
+
+class CryptoAndSnowshoeingHardeningTestCase(TestCase):
+    """
+    Validation du durcissement fail-secure (CWE-754 / Loi 25) :
+    - Gestion robuste des valeurs nulles/invalides
+    - Formatage NANP préservant les tranches pour la détection snowshoeing
+    """
+
+    def test_hash_phone_number_null_safety(self):
+        """hash_phone_number ne doit jamais lever d'exception sur None ou types inattendus."""
+        self.assertEqual(hash_phone_number(None), "")
+        self.assertEqual(hash_phone_number(""), "")
+        self.assertEqual(hash_phone_number("   "), "")
+        self.assertEqual(hash_phone_number(12345), "")
+
+    def test_mask_phone_number_null_safety_and_formatting(self):
+        """mask_phone_number doit masquer de manière conforme et fail-secure."""
+        self.assertEqual(mask_phone_number(None), "***")
+        self.assertEqual(mask_phone_number(""), "***")
+        self.assertEqual(mask_phone_number(12345), "***")
+        # Formatage NANP avec préservation de tranche
+        masked = mask_phone_number("+1 514 777 8810")
+        self.assertEqual(masked, "+1 514 777 88**")
+
+    def test_snowshoeing_finds_dynamically_masked_numbers(self):
+        """Vérifie que SnowshoeingClusterDetector détecte les numéros masqués par mask_phone_number."""
+        raw1 = "+1 514 999 1111"
+        raw2 = "+1 514 999 1122"
+        target = "+1 514 999 1133"
+
+        BlacklistedNumber.objects.create(
+            phone_hash=hash_phone_number(raw1),
+            masked_number=mask_phone_number(raw1),
+            category="fraud",
+            risk_score=95,
+            is_blocked=True,
+            is_whitelisted=False,
+        )
+        BlacklistedNumber.objects.create(
+            phone_hash=hash_phone_number(raw2),
+            masked_number=mask_phone_number(raw2),
+            category="robocall",
+            risk_score=90,
+            is_blocked=True,
+            is_whitelisted=False,
+        )
+
+        res = SnowshoeingClusterDetector.evaluate_cluster(target)
+        self.assertTrue(res['is_snowshoeing'])
+        self.assertEqual(res['active_cluster_count'], 2)
+
+
+class TriageAndCacheSynchronizationTestCase(TestCase):
+    """
+    Validation de la synchronisation entre triage opérateur, arbitrage IA et cache mémoire.
+    """
+
+    def setUp(self):
+        self.operator = User.objects.create_superuser(
+            username="triage_lead",
+            email="triage@shieldnet.app",
+            password="SecurePassword2026!",
+        )
+        self.client = Client()
+        self.client.force_login(self.operator)
+
+    def test_triage_escalate_block_syncs_ai_proposal(self):
+        """L'escalade en blocage dans le triage doit automatiquement approuver la proposition IA."""
+        phone = "+1 514 333 4455"
+        p_hash = hash_phone_number(phone)
+        report = SpamReport.objects.create(
+            phone_hash=p_hash,
+            category="fraud",
+            comment="Tentative d'arnaque bancaire",
+        )
+        proposal = AIDecisionProposal.objects.create(
+            phone_hash=p_hash,
+            proposed_action=AIProposalActionChoices.BLOCK_PERMANENT,
+            risk_level=AIRiskLevelChoices.RED,
+            confidence_score=0.92,
+            reasoning_fr="Usurpation d'identité.",
+            status=AIProposalStatusChoices.PENDING,
+        )
+
+        url = reverse('admin-triage-action')
+        res = self.client.post(
+            url,
+            data=json.dumps({'report_id': str(report.id), 'action': 'escalate_block'}),
+            content_type='application/json',
+        )
+        self.assertEqual(res.status_code, 200)
+
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, AIProposalStatusChoices.APPROVED)
+        self.assertEqual(proposal.reviewed_by, self.operator)
+
+    def test_cache_invalidation_signal_clears_multipart_keys(self):
+        """Le signal d'invalidation doit purger les clés fast_check_ multipart."""
+        from django.core.cache import cache
+
+        phone = "+1 514 444 5566"
+        p_hash = hash_phone_number(phone)
+        key = f"fast_check_{p_hash}_A_15144445566_15140000000"
+        cache.set(key, {'cached': True}, 60)
+        self.assertIsNotNone(cache.get(key))
+
+        # Modification déclenchant le signal post_save
+        BlacklistedNumber.objects.create(
+            phone_hash=p_hash,
+            masked_number=mask_phone_number(phone),
+            is_blocked=True,
+            risk_score=90,
+        )
+
+        # La clé multipart doit être invalidée
+        self.assertIsNone(cache.get(key))

@@ -5,6 +5,8 @@ from django.conf import settings
 
 
 def hash_phone_number(phone_number: str) -> str:
+    if not phone_number or not isinstance(phone_number, str):
+        return ""
     cleaned = phone_number.strip()
     digits = re.sub(r'\D', '', cleaned)
     if not digits:
@@ -18,6 +20,17 @@ def hash_phone_number(phone_number: str) -> str:
 
 
 def mask_phone_number(phone_number: str) -> str:
+    if not phone_number or not isinstance(phone_number, str):
+        return '***'
+    digits = re.sub(r'\D', '', phone_number)
+    if len(digits) == 10:
+        digits = f"1{digits}"
+    if len(digits) == 11 and digits.startswith('1'):
+        # Format NANP standard: +1 NPA NXX XX**
+        npa = digits[1:4]
+        nxx = digits[4:7]
+        line = digits[7:11]
+        return f"+1 {npa} {nxx} {line[:2]}**"
     cleaned = phone_number.strip()
     if len(cleaned) < 6:
         return '***'

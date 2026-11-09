@@ -1670,6 +1670,32 @@ class AdminSafeReportsListView(APIView):
 # ==============================================================================
 # SIGNAUX DJANGO : INVALIDATION AUTOMATIQUE DU CACHE MEMOIRE
 # ==============================================================================
+def _invalidate_phone_hash_cache(phone_hash: str):
+    """Purge atomique de toutes les variations de clé de vérification pour un numéro donné."""
+    if not phone_hash:
+        return
+    for att in ('', 'A', 'B', 'C'):
+        cache.delete(f"fast_check_{phone_hash}_{att}")
+    try:
+        if hasattr(cache, 'delete_pattern'):
+            cache.delete_pattern(f"*fast_check_{phone_hash}*")
+        elif hasattr(cache, '_cache'):
+            client = getattr(cache, '_cache', None)
+            if hasattr(client, 'scan_iter'):
+                # RedisCache backend
+                keys = list(client.scan_iter(match=f"*fast_check_{phone_hash}*", count=100))
+                if keys:
+                    client.delete(*keys)
+            elif hasattr(client, 'keys'):
+                # LocMemCache backend
+                for mk in list(client.keys()):
+                    if f"fast_check_{phone_hash}" in mk:
+                        clean_k = mk.split(':', 2)[-1] if mk.startswith(':') else mk
+                        cache.delete(clean_k)
+    except Exception:
+        pass
+
+
 @receiver([post_save, post_delete], sender=BlacklistedNumber)
 def invalidate_blacklist_cache(sender, instance=None, **kwargs):
     """
@@ -1677,9 +1703,7 @@ def invalidate_blacklist_cache(sender, instance=None, **kwargs):
     Résout la faille CWE-400 / CWE-307 de purge globale du cache.
     """
     if instance and getattr(instance, 'phone_hash', None):
-        h = instance.phone_hash
-        for att in ('', 'A', 'B', 'C'):
-            cache.delete(f"fast_check_{h}_{att}")
+        _invalidate_phone_hash_cache(instance.phone_hash)
     cache.delete('shieldnet_prometheus_metrics_cache')
     cache.delete('sync_status_cache')
 
@@ -1687,9 +1711,7 @@ def invalidate_blacklist_cache(sender, instance=None, **kwargs):
 @receiver([post_save, post_delete], sender=SafeReport)
 def invalidate_report_cache(sender, instance=None, **kwargs):
     if instance and getattr(instance, 'phone_hash', None):
-        h = instance.phone_hash
-        for att in ('', 'A', 'B', 'C'):
-            cache.delete(f"fast_check_{h}_{att}")
+        _invalidate_phone_hash_cache(instance.phone_hash)
     cache.delete('shieldnet_prometheus_metrics_cache')
     cache.delete('sync_status_cache')
 

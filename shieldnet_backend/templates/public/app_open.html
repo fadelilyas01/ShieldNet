@@ -67,7 +67,9 @@
       margin: 0 0 26px 0;
     }
     .btn-launch {
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       width: 100%;
       background: linear-gradient(135deg, #0284C7 0%, #2563EB 100%);
       color: #FFFFFF;
@@ -78,6 +80,9 @@
       border-radius: 14px;
       box-shadow: 0 4px 16px rgba(2, 132, 199, 0.4);
       transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s ease;
+      line-height: 1.35;
+      box-sizing: border-box;
+      text-align: center;
     }
     .btn-launch:hover {
       box-shadow: 0 6px 20px rgba(2, 132, 199, 0.55);

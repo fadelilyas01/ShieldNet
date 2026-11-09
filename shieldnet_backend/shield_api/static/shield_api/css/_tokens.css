@@ -120,6 +120,53 @@ p, span, div, td, th, li, label, input, select, textarea {
   line-height: 1.6 !important;
 }
 
+/* Standard universel de typographie des boutons anti-débordement */
+button,
+input[type="button"],
+input[type="submit"],
+input[type="reset"],
+.btn,
+.btn-senior,
+.ops-btn,
+.triage-action-btn,
+.topbar-action-btn,
+.soc-tab-btn,
+.btn-table-action,
+.btn-submit,
+.btn-primary,
+.btn-secondary,
+.btn-link,
+.btn-launch,
+.theme-toggle,
+.soc-theme-btn {
+  box-sizing: border-box !important;
+  line-height: 1.35 !important;
+  vertical-align: middle;
+  min-width: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Force les éléments imbriqués (spans, icônes) dans les boutons à respecter la hauteur de ligne compacte */
+button *,
+input[type="button"] *,
+input[type="submit"] *,
+.btn *,
+.btn-senior *,
+.ops-btn *,
+.triage-action-btn *,
+.topbar-action-btn *,
+.soc-tab-btn *,
+.btn-table-action *,
+.btn-submit *,
+.btn-primary *,
+.btn-secondary *,
+.btn-link *,
+.btn-launch *,
+.theme-toggle *,
+.soc-theme-btn * {
+  line-height: 1.35 !important;
+}
+
 a:link, a:visited {
   color: var(--accent-blue);
   text-decoration: none;
