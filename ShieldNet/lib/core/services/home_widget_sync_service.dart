@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Données formatées pour le widget d'écran d'accueil Android (AppWidget)
@@ -29,13 +30,16 @@ class HomeWidgetData {
 
 /// Service de synchronisation et de publication des données du Widget d'accueil Android
 class HomeWidgetSyncService {
+  static const MethodChannel _channel = MethodChannel('com.shieldnet.shieldnet/call_screening');
+
   static const String keyWidgetProtectionActive = 'widget_protection_active';
+  static const String keyWidgetShieldActive = 'widget_shield_active';
   static const String keyWidgetBlockedCount = 'widget_blocked_count';
   static const String keyWidgetTotalBlocked = 'widget_total_blocked';
   static const String keyWidgetLastSync = 'widget_last_sync';
   static const String keyWidgetStatusText = 'widget_status_text';
 
-  /// Met à jour les valeurs partagées pour le widget Android natif
+  /// Met à jour les valeurs partagées pour le widget Android natif et force son rafraîchissement
   static Future<void> updateWidgetData({
     required bool isProtectionActive,
     required int blockedCountToday,
@@ -48,10 +52,16 @@ class HomeWidgetSyncService {
       final status = isProtectionActive ? 'BOUCLIER ACTIF' : 'PROTECTION SUSPENDUE';
 
       await prefs.setBool(keyWidgetProtectionActive, isProtectionActive);
+      await prefs.setBool(keyWidgetShieldActive, isProtectionActive);
       await prefs.setInt(keyWidgetBlockedCount, blockedCountToday);
       await prefs.setInt(keyWidgetTotalBlocked, totalBlockedInCache);
-      await prefs.setString(keyWidgetLastSync, formattedTime);
+      await prefs.setString(keyWidgetLastSync, 'Mis à jour à $formattedTime');
       await prefs.setString(keyWidgetStatusText, status);
+
+      // Déclenche l'actualisation native du widget sur l'écran d'accueil One UI
+      try {
+        await _channel.invokeMethod('updateAppWidget');
+      } catch (_) {}
     } catch (_) {
       // Ignorer les erreurs non critiques de mise à jour du widget
     }
@@ -61,7 +71,7 @@ class HomeWidgetSyncService {
   static Future<HomeWidgetData> getWidgetData() async {
     final prefs = await SharedPreferences.getInstance();
     return HomeWidgetData(
-      isProtectionActive: prefs.getBool(keyWidgetProtectionActive) ?? true,
+      isProtectionActive: prefs.getBool(keyWidgetShieldActive) ?? prefs.getBool(keyWidgetProtectionActive) ?? true,
       blockedCountToday: prefs.getInt(keyWidgetBlockedCount) ?? 0,
       totalBlockedInCache: prefs.getInt(keyWidgetTotalBlocked) ?? 0,
       lastSyncTimeFormatted: prefs.getString(keyWidgetLastSync) ?? '--:--',

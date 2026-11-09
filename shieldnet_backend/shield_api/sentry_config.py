@@ -27,8 +27,16 @@ def scrub_sentry_event(event: Dict[str, Any], hint: Dict[str, Any]) -> Optional[
     """
     Filtre d'assainissement Loi 25 & Zero-Vulnerability (before_send).
     Garantit qu'aucun secret, jeton d'accès ou numéro de téléphone en clair ne soit transmis à Sentry.
+    Filtre également les événements de défense WAF et mitigation de sécurité pour éviter les faux positifs.
     """
     try:
+        # 0. Filtrer les événements de défense WAF et limitation de débit (mitigation nominale != bug applicatif)
+        logentry = event.get('logentry', {})
+        if isinstance(logentry, dict):
+            msg = logentry.get('message', '') or ''
+            if any(marker in msg for marker in ('[WAF_JAIL]', '[WAF_BLOCKED]', '[WAF_STRIKE]', '[WAF_UNJAIL]', '[RateLimit]')):
+                return None
+
         # 1. Nettoyage de la requête HTTP
         if 'request' in event:
             req = event['request']

@@ -651,6 +651,37 @@ class BatchCheckNumberView(APIView):
         })
 
 
+class KAnonymityLookupView(APIView):
+    """
+    GET /api/v1/reputation/k-anonymous/?prefix=<prefix>
+    Interrogation de réputation par K-Anonymat (Zero-Knowledge Privacy).
+    Le client mobile envoie uniquement un préfixe de 8 hex (32 bits d'entropie).
+    Le serveur renvoie la liste des entrées correspondantes sans jamais savoir
+    quel numéro de téléphone spécifique intéresse le client.
+    """
+    permission_classes = [HasAPIKeyOrAuthenticated]
+    throttle_classes = [PhoneCheckThrottle]
+
+    def get(self, request):
+        prefix = request.query_params.get('prefix', '').strip().lower()
+        if not prefix or not re.match(r'^[0-9a-fA-F]{4,16}$', prefix):
+            return Response(
+                {'detail': "Le paramètre 'prefix' doit être une chaîne hexadécimale valide de 4 à 16 caractères."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        matches = BlacklistedNumber.objects.filter(
+            phone_hash__startswith=prefix
+        ).values('phone_hash', 'risk_score', 'category', 'is_blocked', 'is_whitelisted')[:50]
+
+        bucket = list(matches)
+        return Response({
+            'prefix': prefix,
+            'count': len(bucket),
+            'bucket': bucket,
+        })
+
+
 def send_welcome_confirmation_email(user, request=None):
     """
     Envoie un courriel de bienvenue officiel via ShieldNetEmailDispatcher,

@@ -141,6 +141,93 @@ class EnterpriseMiddlewareTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.content, b"OK")
 
+    def test_waf_unjail_mechanism(self):
+        middleware = EmbeddedWAFMiddleware(lambda req: HttpResponse(b"OK"))
+        ip = '198.51.100.42'
+
+        # Trigger jail via probe
+        req_probe = self.factory.get('/.git/config', REMOTE_ADDR=ip)
+        req_probe._test_waf = True
+        middleware(req_probe)
+
+        self.assertTrue(EmbeddedWAFMiddleware.is_ip_jailed(ip))
+        self.assertGreater(EmbeddedWAFMiddleware.get_ip_strikes(ip), 0)
+
+        # Unjail the IP
+        was_jailed = EmbeddedWAFMiddleware.unjail_ip(ip)
+        self.assertTrue(was_jailed)
+        self.assertFalse(EmbeddedWAFMiddleware.is_ip_jailed(ip))
+        self.assertEqual(EmbeddedWAFMiddleware.get_ip_strikes(ip), 0)
+
+        # Subsequent legitimate request succeeds
+        req_legit = self.factory.get('/api/v1/health/', REMOTE_ADDR=ip)
+        req_legit._test_waf = True
+        resp = middleware(req_legit)
+        self.assertEqual(resp.status_code, 200)
+
+    def test_waf_jails_logs_as_warning_not_error(self):
+        middleware = EmbeddedWAFMiddleware(lambda req: HttpResponse(b"OK"))
+        ip = '198.51.100.99'
+
+        with self.assertLogs('shieldnet.security', level='INFO') as log_ctx:
+            req_probe = self.factory.get('/.git/config', REMOTE_ADDR=ip)
+            req_probe._test_waf = True
+            middleware(req_probe)
+
+            # Ensure none of the WAF mitigation logs were emitted as ERROR
+            for record in log_ctx.records:
+                self.assertNotEqual(
+                    record.levelname,
+                    'ERROR',
+                    f"WAF event logged as ERROR instead of WARNING/INFO: {record.getMessage()}"
+                )
+
+    def test_sentry_scrub_drops_waf_events(self):
+        from shield_api.sentry_config import scrub_sentry_event
+
+        waf_event = {
+            'logentry': {
+                'message': '[WAF_JAIL] IP 142.120.119.241 mise en quarantaine pour 30 minutes.'
+            }
+        }
+        self.assertIsNone(scrub_sentry_event(waf_event, {}))
+
+        strike_event = {
+            'logentry': {
+                'message': '[WAF_STRIKE] IP 142.120.119.241 a reçu un avertissement'
+            }
+        }
+        self.assertIsNone(scrub_sentry_event(strike_event, {}))
+
+        normal_event = {
+            'logentry': {
+                'message': 'Database connection error'
+            }
+        }
+        scrubbed = scrub_sentry_event(normal_event, {})
+        self.assertIsNotNone(scrubbed)
+        self.assertEqual(scrubbed['logentry']['message'], 'Database connection error')
+
+    def test_unjail_management_command(self):
+        from io import StringIO
+        from django.core.management import call_command
+
+        ip = '142.120.119.241'
+        # Jail IP manually via WAF prefix
+        cache.set(f"{EmbeddedWAFMiddleware.JAIL_PREFIX}{ip}", True, timeout=60)
+        cache.set(f"{EmbeddedWAFMiddleware.STRIKE_PREFIX}{ip}", 3, timeout=60)
+
+        # Status check
+        out_status = StringIO()
+        call_command('unjail_ip', ip, status_only=True, stdout=out_status)
+        self.assertIn('En quarantaine: True', out_status.getvalue())
+
+        # Unjail command execution
+        out_unjail = StringIO()
+        call_command('unjail_ip', ip, stdout=out_unjail)
+        self.assertIn('retiree avec succes', out_unjail.getvalue())
+        self.assertFalse(EmbeddedWAFMiddleware.is_ip_jailed(ip))
+
 
 class Custom404ViewTests(TestCase):
     def setUp(self):

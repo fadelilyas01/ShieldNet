@@ -5,6 +5,7 @@ import '../providers/app_providers.dart';
 import '../services/auth_service.dart';
 import '../services/biometric_service.dart';
 import '../services/session_timeout_service.dart';
+import '../services/app_haptics.dart';
 import '../theme/app_theme.dart';
 import 'app_logo.dart';
 import 'face_scan_visualizer.dart';
@@ -160,12 +161,14 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
     try {
       await ref.read(authNotifierProvider.notifier).login(widget.user.email, password);
       await SessionTimeoutService.instance.unlockSession();
+      AppHaptics.success();
 
       if (mounted) {
         widget.onUnlocked();
       }
     } catch (e) {
       if (mounted) {
+        AppHaptics.error();
         setState(() {
           _isLoadingPassword = false;
           _errorMessage = e.toString().replaceAll('Exception: ', '');

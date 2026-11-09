@@ -1,6 +1,8 @@
 package com.shieldnet.shieldnet
 
 import android.app.role.RoleManager
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -90,6 +92,23 @@ class MainActivity : FlutterFragmentActivity() {
                 }
                 "reloadCallDirectoryExtension" -> {
                     result.success(true)
+                }
+                "updateAppWidget" -> {
+                    try {
+                        val appWidgetManager = AppWidgetManager.getInstance(applicationContext)
+                        val widgetComponent = ComponentName(applicationContext, ShieldNetAppWidgetProvider::class.java)
+                        val widgetIds = appWidgetManager.getAppWidgetIds(widgetComponent)
+                        if (widgetIds != null && widgetIds.isNotEmpty()) {
+                            val updateIntent = Intent(applicationContext, ShieldNetAppWidgetProvider::class.java).apply {
+                                action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                                putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, widgetIds)
+                            }
+                            applicationContext.sendBroadcast(updateIntent)
+                        }
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.success(false)
+                    }
                 }
                 else -> result.notImplemented()
             }

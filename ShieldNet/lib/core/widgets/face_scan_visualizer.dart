@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
+import '../services/app_haptics.dart';
 import '../theme/app_theme.dart';
 import 'shield_button.dart';
 
@@ -71,6 +72,15 @@ class _FaceScanVisualizerState extends State<FaceScanVisualizer> with SingleTick
   @override
   void didUpdateWidget(covariant FaceScanVisualizer oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.status != oldWidget.status) {
+      if (widget.status == FaceScanStatus.success) {
+        AppHaptics.success();
+      } else if (widget.status == FaceScanStatus.failed) {
+        AppHaptics.error();
+      } else if (widget.status == FaceScanStatus.scanning) {
+        AppHaptics.light();
+      }
+    }
     if (widget.status == FaceScanStatus.scanning) {
       if (!_animController.isAnimating) {
         _animController.repeat(reverse: true);

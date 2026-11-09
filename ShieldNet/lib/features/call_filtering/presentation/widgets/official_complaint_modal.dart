@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../../core/services/app_haptics.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/logger.dart';
 
@@ -122,7 +123,7 @@ ${isEn ? 'Please register this complaint within the official national repository
 
   Future<void> _copyDossier(BuildContext context, String text, bool isEn) async {
     await Clipboard.setData(ClipboardData(text: text));
-    HapticFeedback.mediumImpact();
+    AppHaptics.success();
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

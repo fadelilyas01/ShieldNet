@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../../core/services/app_haptics.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 
@@ -78,10 +79,13 @@ class _ZenShieldHeroState extends State<ZenShieldHero> with SingleTickerProvider
 
     return RepaintBoundary(
       child: GestureDetector(
-        onTapDown: (_) => setState(() => _isPressed = true),
+        onTapDown: (_) {
+          AppHaptics.light();
+          setState(() => _isPressed = true);
+        },
         onTapUp: (_) {
           setState(() => _isPressed = false);
-          HapticFeedback.heavyImpact();
+          AppHaptics.medium();
           if (!widget.isActive) {
             widget.onActivateProtection();
           } else {

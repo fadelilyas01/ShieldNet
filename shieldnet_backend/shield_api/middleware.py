@@ -141,9 +141,35 @@ class EmbeddedWAFMiddleware(MiddlewareMixin):
         if immediate_jail or strikes >= self.MAX_STRIKES_BEFORE_JAIL:
             jail_key = f"{self.JAIL_PREFIX}{client_ip}"
             cache.set(jail_key, True, timeout=self.JAIL_DURATION_SECONDS)
-            security_logger.error(
-                f"[WAF_JAIL] IP {client_ip} mise en quarantaine pour {self.JAIL_DURATION_SECONDS // 60} minutes."
+            security_logger.warning(
+                f"[WAF_JAIL] IP {client_ip} mise en quarantaine pour {self.JAIL_DURATION_SECONDS // 60} minutes. Raison: {reason}"
             )
+
+    @classmethod
+    def is_ip_jailed(cls, client_ip: str) -> bool:
+        """Verifie si une adresse IP est actuellement sous quarantaine WAF."""
+        return bool(cache.get(f"{cls.JAIL_PREFIX}{client_ip}"))
+
+    @classmethod
+    def get_ip_strikes(cls, client_ip: str) -> int:
+        """Retourne le nombre d'avertissements (strikes) actifs pour une IP."""
+        return int(cache.get(f"{cls.STRIKE_PREFIX}{client_ip}", 0))
+
+    @classmethod
+    def unjail_ip(cls, client_ip: str) -> bool:
+        """
+        Retire manuellement ou programmatiquement une IP de la quarantaine WAF.
+        Efface le verrou de quarantaine et le compteur de strikes associe.
+        Retourne True si l'IP etait effectivement en quarantaine, False sinon.
+        """
+        jail_key = f"{cls.JAIL_PREFIX}{client_ip}"
+        strike_key = f"{cls.STRIKE_PREFIX}{client_ip}"
+        was_jailed = bool(cache.get(jail_key))
+        cache.delete(jail_key)
+        cache.delete(strike_key)
+        if was_jailed:
+            security_logger.info(f"[WAF_UNJAIL] IP {client_ip} liberee de quarantaine WAF.")
+        return was_jailed
 
 
 class CorrelationIdMiddleware(MiddlewareMixin):

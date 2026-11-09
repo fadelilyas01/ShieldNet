@@ -109,4 +109,14 @@ class CryptoUtils {
     final end = cleaned.substring(cleaned.length - 2);
     return '$start *** **$end';
   }
+
+  /// Comparaison cryptographique en temps constant pour prévenir les attaques par canal auxiliaire (CWE-208)
+  static bool constantTimeCompare(String a, String b) {
+    if (a.length != b.length) return false;
+    int result = 0;
+    for (int i = 0; i < a.length; i++) {
+      result |= a.codeUnitAt(i) ^ b.codeUnitAt(i);
+    }
+    return result == 0;
+  }
 }
