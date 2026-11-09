@@ -6,25 +6,16 @@ Ce document détaille l'architecture de clustering et de haute disponibilité de
 
 ## 1. Schéma d'Architecture Haute Disponibilité
 
-```
-                           [ Trafic Citoyens & Modération ]
-                                         │
-                                         ▼
-                            [ Nginx Reverse Proxy / ALB ]
-                                         │
-                                         ▼
-                             [ API Django REST Framework ]
-                                (PrimaryReplicaRouter)
-                                   /                \
-                       (Écritures / DDL)         (Lectures / Lookups)
-                                 /                    \
-                                ▼                      ▼
-                       [ PgBouncer Pooler ]   [ PostgreSQL Réplique ]
-                       (Transaction Mode)       (Standby Read-Only)
-                                │                      ▲
-                                ▼                      │ (Streaming WAL
-                     [ PostgreSQL Primaire ] ──────────┘   SCRAM-SHA-256)
-                       (Master Read/Write)
+```mermaid
+flowchart TD
+    Client["Trafic Citoyens, Application Mobile & Modération SOC"] --> Proxy["Nginx Reverse Proxy / ALB / Railway Edge"]
+    Proxy --> Django["API Django REST Framework\n(PrimaryReplicaDatabaseRouter)"]
+    
+    Django -->|"Écritures / DDL (5%)"| PgBouncer["PgBouncer Pooler\n(Transaction Mode)"]
+    Django -->|"Lectures / Lookups (95%)"| Replica["PostgreSQL Réplique\n(Standby Read-Only)"]
+    
+    PgBouncer --> Primary["PostgreSQL Primaire\n(Master Read/Write)"]
+    Primary -.->|"Streaming WAL SCRAM-SHA-256\n(< 10 ms lag)"| Replica
 ```
 
 ---
@@ -32,8 +23,8 @@ Ce document détaille l'architecture de clustering et de haute disponibilité de
 ## 2. Principes Fondamentaux de la Solution
 
 1. **Séparation Lecture / Écriture (Read/Write Splitting) :**
-   - 95 % des requêtes ShieldNet sont des opérations de lecture (vérification de numéros, radar des arnaques, avis communautaires). Ces requêtes sont dirigées vers le nœud **PostgreSQL Réplique** via le routeur applicatif `PrimaryReplicaDatabaseRouter`.
-   - Les 5 % restants (signalements de spam, création de comptes, modifications de listes personnelles) sont dirigés vers le nœud **PostgreSQL Primaire**.
+   - 95 % des requêtes ShieldNet sont des opérations de lecture (vérification de numéros, radar des arnaques, avis communautaires, téléchargement du filtre de Bloom). Ces requêtes sont dirigées vers le nœud **PostgreSQL Réplique** via le routeur applicatif [`PrimaryReplicaDatabaseRouter`](file:///C:/Projet/ShieldNet/shieldnet_backend/shield_api/routers.py).
+   - Les 5 % restants (signalements de spam, création de comptes, modifications de listes personnelles, arbitrages IA) sont dirigés vers le nœud **PostgreSQL Primaire**.
 2. **Streaming Replication Asynchrone Sécurisée :**
    - Les modifications sont répliquées en temps réel par flux de WAL (*Write-Ahead Logging*) chiffré avec authentification **SCRAM-SHA-256**.
    - Le délai de réplication moyen (*replication lag*) est inférieur à 10 millisecondes en réseau local.
@@ -41,13 +32,13 @@ Ce document détaille l'architecture de clustering et de haute disponibilité de
    - Maintient jusqu'à **10 000 connexions clientes actives** avec un coût mémoire minimal (< 2 Ko par connexion).
    - Mode `transaction pooling` : libère la connexion serveur dès que la transaction SQL est achevée.
 4. **Confinement des Migrations :**
-   - Le routeur `PrimaryReplicaDatabaseRouter` garantit formellement que la commande `python manage.py migrate` s'exécute **uniquement** sur le nœud primaire (`default`), protégeant la réplique en lecture seule de toute corruption de schéma.
+   - Le routeur [`PrimaryReplicaDatabaseRouter`](file:///C:/Projet/ShieldNet/shieldnet_backend/shield_api/routers.py) garantit formellement que la commande `python manage.py migrate` s'exécute **uniquement** sur le nœud primaire (`default`), protégeant la réplique en lecture seule de toute corruption de schéma.
 
 ---
 
 ## 3. Configuration Applicative Django
 
-### 3.1. Routeur de Base de Données (`shield_api/routers.py`)
+### 3.1. Routeur de Base de Données ([`shield_api/routers.py`](file:///C:/Projet/ShieldNet/shieldnet_backend/shield_api/routers.py))
 
 Le routeur dynamique `PrimaryReplicaDatabaseRouter` sépare les flux automatiquement :
 
@@ -103,6 +94,6 @@ FROM pg_stat_replication;
 
 ## 5. Stratégie de Failover & Haute Disponibilité Cloud
 
-En production sur le Cloud (AWS / GCP / Azure ou OpenShift) :
-* **AWS RDS Multi-AZ / Aurora Serverless v2 :** Basculement automatique en moins de 35 secondes en cas de défaillance du nœud primaire avec bascule transparente de l'adresse DNS du cluster.
-* **On-Premise (Bare Metal / VM) :** Utilisation de **Patroni** adossé à un cluster **etcd** à 3 nœuds pour l'élection de leader par consensus Raft et la promotion instantanée du standby en primaire.
+En production sur le Cloud (Supabase HA, AWS RDS, GCP Cloud SQL ou Azure Database) :
+- **Supabase HA Cluster / AWS Aurora Multi-AZ :** Basculement automatique en moins de 30 secondes en cas de défaillance du nœud primaire avec réassignation transparente de l'adresse DNS du pooler.
+- **On-Premise (Bare Metal / VM) :** Utilisation de **Patroni** adossé à un cluster **etcd** à 3 nœuds pour l'élection de leader par consensus Raft et la promotion instantanée du standby en primaire.

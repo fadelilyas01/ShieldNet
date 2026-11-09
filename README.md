@@ -11,21 +11,23 @@ Conçu selon le principe de **protection de la vie privée dès la conception** 
 1. **Aucune collecte de carnet d'adresses** : Les contacts personnels restent confinés dans la mémoire locale du téléphone. Aucun contact n'est extrait, transmis ou indexé sur un serveur distant.
 2. **Données anonymisées par empreinte (HMAC-SHA256)** : Les numéros signalés ne transitent jamais en clair. Ils sont convertis en empreintes cryptographiques avec un sel d'infrastructure avant tout échange réseau.
 3. **Interception locale instantanée (< 2 ms)** : Sur Android, le filtrage s'appuie sur le service système `CallScreeningService` et une base SQLite locale en mode WAL (*Write-Ahead Logging*). La décision est prise avant la première sonnerie.
-4. **Démarrage instantané (0 ms de latence perçue)** : Pré-chargement asynchrone parallélisé au boot (< 15 ms), élimination des écrans de chargement clignotants et accès direct à l'interface dès l'ouverture.
+4. **Démarrage instantané (0 ms de latence perçue)** : Pré-chargement asynchrone parallélisé au démarrage (< 15 ms), élimination des écrans de chargement clignotants et accès direct à l'interface dès l'ouverture.
 5. **Radar des arnaques territorialisé (Québec & Régions)** : Surveillance ciblée des vagues d'usurpation d'indicatifs. Pour un utilisateur au Québec, seules les alertes de ses indicatifs (514, 438, 450, 418, 819...) et de ses municipalités sont affichées, à l'exclusion stricte des juridictions extérieures.
 6. **Espace « Mes numéros bloqués » strictement personnel** : L'onglet des numéros bloqués affiche exclusivement les numéros ajoutés personnellement par l'utilisateur, sans mélange avec la liste globale du serveur.
-7. **Contrôle d'accès basé sur les rôles (RBAC)** : Cloisonnement strict entre les profils **Citoyen** (interface épurée, historique privé, paramètres essentiels), **Gestionnaire** (modération régionale, détection de faux positifs) et **Administrateur** (métriques SOC, purges globales, audit).
+7. **Contrôle d'accès basé sur les rôles (RBAC)** : Cloisonnement strict entre les profils **Citoyen** (interface épurée, historique privé, paramètres essentiels), **Gestionnaire** (modération régionale, arbitrage IA, détection de faux positifs) et **Administrateur** (métriques SOC, purges globales, audit inaltérable).
 8. **Sécurité de session et déverrouillage biométrique** : Verrouillage automatique de session après 5 minutes d'inactivité ou de mise en arrière-plan, déverrouillage biométrique prioritaire (Face ID / Empreinte digitale) et récupération de mot de passe par code OTP à 6 chiffres par courriel.
-9. **Supervision Sentry & Confidentialité Totale (Zero-PII)** : Intégration de Sentry sur le mobile et le backend en mode *fail-secure* avec assainissement préventif systématique (masquage des numéros, suppression des jetons d'autorisation, purge des données nominatives selon la Loi 25).
-10. **Standard Ergonomique Zero-Overflow & Mode Aînés** : Interface adaptative testée sur 72 scénarios d'affichage (smartphones compacts à grands écrans) avec support complet du Mode Aînés (grossissement 1.22x) et de l'accessibilité avancée (1.40x) sans aucun débordement textuel.
+9. **Supervision Sentry & Confidentialité Totale (Zero-PII)** : Intégration de Sentry sur le mobile et le backend en mode *fail-secure* avec assainissement préventif systématique (masquage des numéros de téléphone, suppression des jetons d'autorisation, purge des données nominatives selon la Loi 25).
+10. **Standard Ergonomique Zero-Overflow & Mode Aînés** : Interface adaptative testée sur 72 scénarios d'affichage (smartphones compacts à grands écrans) avec support complet du Mode Aînés (grossissement 1.22x) et de l'accessibilité avancée (1.40x) sans aucun débordement textuel. Typographie web standardisée (`line-height: 1.35 !important;`) éliminant tout rognage de caractères sur les boutons.
 11. **URL d'administration SOC dynamiquement obscurcie** : Protection contre la reconnaissance automatisée par paramétrage d'une route secrète (`DJANGO_ADMIN_URL`), renvoyant un statut 404 et des pièges honeypots sur les chemins conventionnels (`/admin/`, `/wp-login.php`).
 12. **Immunité absolue des services d'urgence** : Les numéros d'urgence (911, 811, 988, etc.) ainsi que les contacts favoris de l'utilisateur sont protégés et ne peuvent en aucun cas être filtrés.
+13. **Filtre de Bloom Compact & Protection Anti-DoS (CWE-400 / CWE-369)** : Téléchargement optimisé d'une empreinte probabiliste en mémoire vive avec bornage strict de taille (8 192 à 524 288 bits) et mise en cache serveur (TTL 120s) pour immuniser le backend contre les saturations mémoire.
+14. **Infrastructure Fail-Secure & Sondes Dissociées** : Démarrage conteneurisé bloquant en cas d'erreur de schéma en production, et séparation stricte de la sonde de vivacité (`/health/live/`) et de la sonde d'état applicatif (`/api/v1/healthz/`).
 
 ---
 
 ## 2. Structure du Projet
 
-Le projet est divisé en deux composantes logicielles complémentaires avec une infrastructure de tests et de déploiement continu :
+Le projet est divisé en deux composantes logicielles complémentaires avec une infrastructure de tests, de sécurité et de déploiement continu :
 
 ```text
 ShieldNet/
@@ -37,11 +39,13 @@ ShieldNet/
 │   ├── l10n/                 # Fichiers de localisation bilingues (français / anglais)
 │   └── test/                 # 201 tests automatisés (services, widgets, responsive 72 scénarios, Sentry)
 │
-├── shieldnet_backend/        # Serveur d'API REST et console de modération (Django)
+├── shieldnet_backend/        # Serveur d'API REST et console de modération SOC (Django)
 │   ├── shield_api/           # API REST, modèles, consensus citoyen, routage multi-bases, OTP, Sentry
-│   │   └── tests/            # 136 tests automatisés (API, consensus, RBAC, OAuth, clustering, pentest)
+│   │   └── tests/            # 175 tests automatisés (API, consensus, RBAC, OAuth, clustering, pentest)
 │   ├── shieldnet_backend/    # Configuration générale, sécurité durcie et routage Django
-│   └── templates/            # Gabarits HTML de la console d'administration SOC
+│   ├── templates/            # Gabarits HTML durcis de la console d'administration SOC
+│   ├── Dockerfile            # Image de production multi-stage durcie
+│   └── docker-entrypoint.sh  # Script de démarrage Fail-Secure
 │
 ├── docs/                     # Documentation technique et d'ingénierie
 │   ├── ARCHITECTURE_ET_CONCEPTION.md           # Architecture Clean, SOLID, UML et flux séquentiels
@@ -50,11 +54,12 @@ ShieldNet/
 │   ├── OPERATIONS_PRODUCTION_ET_MAINTENANCE.md # Guide des opérations SOC, PRA, alertes et checklists
 │   └── SECURITY_AND_THREAT_MODEL.md            # Modèle de menace STRIDE, entropie NANP et Loi 25 QC
 │
-├── .github/workflows/ci.yml  # Pipeline GitHub Actions CI/CD (337 tests automatisés, linter, audit)
+├── .github/workflows/ci.yml  # Pipeline GitHub Actions CI/CD (376 tests automatisés, linter, pip-audit)
 ├── Jenkinsfile               # Pipeline Jenkins CI/CD alternatif pour environnement sur site
 ├── docker-compose.jenkins.yml# Déploiement local du serveur Jenkins LTS conteneurisé
+├── audit-security-master.ps1 # Moteur d'audit statique Zero-Vulnerability (ANSSI, OWASP, CWE Top 25)
 ├── start-dev.ps1             # Script de démarrage automatisé de l'environnement de développement
-└── test-all.ps1              # Script PowerShell d'exécution des 337 tests automatisés
+└── test-all.ps1              # Script PowerShell d'exécution des 376 tests automatisés
 ```
 
 ---
@@ -96,9 +101,10 @@ python manage.py runserver 0.0.0.0:8000
 ```
 
 Une fois le serveur en ligne :
-- **Console d'administration SOC** : accessible via l'URL secrète configurée dans `DJANGO_ADMIN_URL` (ex. `http://127.0.0.1:8000/admin-portal-soc-3981a4/`). L'accès aux URL conventionnelles `/admin/` renvoie un statut 404.
+- **Console d'administration SOC** : accessible via l'URL secrète configurée dans `DJANGO_ADMIN_URL` (ex. `http://127.0.0.1:8000/admin-portal-soc-3981a4/`). L'accès aux URL conventionnelles `/admin/` renvoie un statut 404 et déclenche un enregistrement honeypot.
 - **Documentation Swagger / OpenAPI** : [http://127.0.0.1:8000/api/v1/docs/](http://127.0.0.1:8000/api/v1/docs/)
-- **Sonde de santé de l'API** : [http://127.0.0.1:8000/api/v1/health/](http://127.0.0.1:8000/api/v1/health/)
+- **Sonde de vivacité (Liveness)** : [http://127.0.0.1:8000/health/live/](http://127.0.0.1:8000/health/live/)
+- **Sonde d'état complet (Readiness)** : [http://127.0.0.1:8000/api/v1/healthz/](http://127.0.0.1:8000/api/v1/healthz/)
 
 ---
 
@@ -123,19 +129,24 @@ flutter run
 
 ## 4. Tests Automatisés et Qualité du Code
 
-Le projet intègre une suite de **342 tests automatisés validés à 100%** garantissant la non-régression, la résilience aux pannes et la conformité stricte de l'interface :
+Le projet intègre une suite de **376 tests automatisés validés à 100%** garantissant la non-régression, la résilience aux pannes et la conformité stricte de l'interface :
 
-- **141 tests côté backend (Django)** : couvrent l'API REST, l'authentification JWT avec rotation, les codes OTP avec protection anti-bombardement (CWE-307), la vérification cryptographique Google et Apple OAuth, la mitigation des attaques temporelles (CWE-208), le pare-feu applicatif embarqué (Embedded WAF, détection User-Agents suspects, pièges honeypot et mise en quarantaine IP), le masquage Loi 25, le moteur d'arbitrage par consensus, le filtrage territorialisé, le clustering de bases de données (routeur primaire/réplique), l'intégration fail-secure de Sentry et les tests de pénétration d'URL d'administration.
+- **175 tests côté backend (Django)** : couvrent l'API REST, l'authentification JWT avec rotation, les codes OTP avec protection anti-bombardement (CWE-307), la vérification cryptographique Google et Apple OAuth, la mitigation des attaques temporelles (CWE-208), le pare-feu applicatif embarqué (Embedded WAF, détection User-Agents suspects, pièges honeypot et mise en quarantaine IP), le masquage Loi 25, le moteur d'arbitrage par consensus et IA, le filtre de Bloom avec protection DoS (CWE-400 / CWE-369), le filtrage territorialisé, le clustering de bases de données (routeur primaire/réplique), l'intégration fail-secure de Sentry et les tests de pénétration d'URL d'administration.
 - **201 tests côté mobile (Flutter)** : valident le filtrage d'appels natif, l'IA heuristique prédictive (*Neighbor Spoofing*, *Burst Dialing*), le hachage HMAC-SHA256, la gestion de session (timeout 5 min avec verrouillage biométrique), la résilience Sentry, le cloisonnement RBAC et la **matrice complète Zero-Overflow sur 72 scénarios** (résolutions 360x640, 375x667, 390x844 combinées aux facteurs d'échelle de texte 1.0x, 1.22x Mode Aînés, et 1.40x Accessibilité).
 
-Pour exécuter l'ensemble des 342 tests en une seule commande :
+Pour exécuter l'ensemble des 376 tests en une seule commande :
 ```powershell
 .\test-all.ps1
 ```
 
-Pour exécuter l'audit de sécurité automatisé maître (Zero-Vulnerability Standard) :
+Pour exécuter l'audit de sécurité statique maître (Zero-Vulnerability Standard) :
 ```powershell
-powershell -ExecutionPolicy Bypass -File "C:\Projet\Skill Cyber-security\.agents\skills\defensive-security\scripts\audit-security-master.ps1" -ProjectDir "C:\Projet\ShieldNet"
+powershell -ExecutionPolicy Bypass -File "audit-security-master.ps1"
+```
+
+Pour exécuter l'audit automatisé de vulnérabilités sur les dépendances Python :
+```powershell
+pip-audit -r shieldnet_backend/requirements.txt
 ```
 
 ---
@@ -147,14 +158,15 @@ La qualité et l'intégrité du code sont automatisées à chaque validation via
 ### A. Pipeline Cloud GitHub Actions ([`.github/workflows/ci.yml`](file:///C:/Projet/ShieldNet/.github/workflows/ci.yml))
 Exécuté automatiquement à chaque `push` ou `pull request` sur la branche principale :
 - Configuration des environnements Python 3.12 et Flutter stable.
+- Audit de vulnérabilités bloquant sur la supply chain (`pip-audit` — **0 CVE tolérée**).
 - Vérification stricte des migrations Django (`makemigrations --check --dry-run`).
 - Analyse statique du code Flutter (`flutter analyze` — **0 problème toléré**).
-- Exécution de l'intégralité des **342 tests automatisés** (141 backend + 201 mobile).
+- Exécution de l'intégralité des **376 tests automatisés** (175 backend + 201 mobile).
 
 ### B. Pipeline Local / On-Premise Jenkins ([`Jenkinsfile`](file:///C:/Projet/ShieldNet/Jenkinsfile))
 Pour les infrastructures sur site ou démonstrations locales :
 1. **Environnement & Outils** : Détection des exécutables et versions (`python`, `flutter`, `git`).
-2. **Backend — Validation & Tests (Django)** : Installation des dépendances, vérification stricte des migrations et exécution des 141 tests backend.
+2. **Backend — Validation & Tests (Django)** : Installation des dépendances, vérification stricte des migrations et exécution des 175 tests backend.
 3. **Mobile — Analyse Statique (Flutter Linter)** : Analyse rigoureuse du code Dart avec `flutter analyze` (**0 avertissement**).
 4. **Mobile — Tests Unitaires & Widgets (Flutter)** : Exécution de l'ensemble des 201 tests mobiles.
 5. **Mobile — Compilation de l'APK Android** : Génération automatisée du binaire APK avec `flutter build apk --debug`.
@@ -164,7 +176,7 @@ Pour les infrastructures sur site ou démonstrations locales :
 
 ## 6. Références Documentaires
 
-Pour approfondir les détails d'implémentation et d'exploitation :
+Pour approfondir les détails d'implémentation, de sécurité et d'exploitation :
 - [Architecture logicielle et conception](file:///C:/Projet/ShieldNet/docs/ARCHITECTURE_ET_CONCEPTION.md)
 - [Guide de déploiement et intégration continue](file:///C:/Projet/ShieldNet/docs/DEPLOIEMENT_ET_CI_CD.md)
 - [Architecture Haute Disponibilité et clustering de données](file:///C:/Projet/ShieldNet/docs/HA_DATABASE_CLUSTERING.md)

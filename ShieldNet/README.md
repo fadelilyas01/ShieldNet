@@ -22,7 +22,8 @@ L'interception s'appuie sur le service système Android `CallScreeningService` i
        ├── 1. Vérification prioritaire d'immunité (911, 811, 988, contacts favoris)
        ├── 2. Normalisation du numéro au format international E.164 (+1)
        ├── 3. Calcul de l'empreinte cryptographique HMAC-SHA256 (< 0.2 ms)
-       ├── 4. Consultation indexée B-Tree de la base SQLite locale (< 1.5 ms)
+       ├── 4. Consultation du filtre de Bloom probabiliste en mémoire vive (< 0.1 ms)
+       ├── 5. Consultation indexée B-Tree de la base SQLite locale (< 1.5 ms)
        │
        ▼
 [ Décision en moins de 2 ms ]
@@ -31,7 +32,7 @@ L'interception s'appuie sur le service système Android `CallScreeningService` i
 ```
 
 ### Pourquoi une décision locale ?
-Le sous-système de téléphonie d'Android impose une réponse quasi-instantanée (moins de quelques dizaines de millisecondes). Une requête réseau à chaque appel entrant provoquerait des retards inacceptables et exposerait la vie privée de l'utilisateur. En conservant la liste des empreintes de blocage localement dans SQLite WAL, ShieldNet garantit une décision en **moins de 2 millisecondes**, sans aucune dépendance envers la connectivité réseau.
+Le sous-système de téléphonie d'Android impose une réponse quasi-instantanée (moins de quelques dizaines de millisecondes). Une requête réseau à chaque appel entrant provoquerait des retards inacceptables et exposerait la vie privée de l'utilisateur. En conservant la liste des empreintes de blocage localement dans SQLite WAL et en mémoire via le filtre de Bloom, ShieldNet garantit une décision en **moins de 2 millisecondes**, sans aucune dépendance envers la connectivité réseau.
 
 ---
 
@@ -59,15 +60,15 @@ Le sous-système de téléphonie d'Android impose une réponse quasi-instantané
 ### Cloisonnement RBAC (Citoyen, Gestionnaire, Administrateur)
 L'application adapte dynamiquement l'interface selon le rôle de l'utilisateur :
 - **Citoyen / Utilisateur** : Interface épurée focalisée sur la protection personnelle, l'historique privé, les paramètres de notifications et la transparence Loi 25.
-- **Gestionnaire** : Accès aux métriques de modération, gestion des listes de confiance régionales et outils de vérification.
+- **Gestionnaire** : Accès aux métriques de modération, consultation et arbitrage des propositions d'IA synchronisées de façon bidirectionnelle avec le backend, gestion des listes de confiance régionales.
 - **Administrateur** : Vue SOC globale, console d'administration, synchronisation delta forcée, audit de sécurité et métriques système.
 
 ---
 
 ## 3. Télémétrie & Supervision Sentry (Zero-PII)
 
-L'application intègre le SDK [`SentryService`](file:///C:/Projet/ShieldNet/ShieldNet/lib/core/services/sentry_service.dart) pour la capture et le diagnostic des anomalies en production :
-- **Mode Fail-Secure** : Si aucun DSN n'est configuré ou si le service distant est inaccessible, l'application démarre et fonctionne normalement en mode local.
+L'application intègre le service [`SentryService`](file:///C:/Projet/ShieldNet/ShieldNet/lib/core/services/sentry_service.dart) pour la capture et le diagnostic des anomalies en production :
+- **Mode Fail-Secure** : Si aucun DSN n'est configuré ou si le service distant est inaccessible, l'application démarre et fonctionne normalement en mode local sans dégradation de service.
 - **Assainissement préventif systématique (PII Scrubbing)** :
   - Masquage automatique des numéros de téléphone (`+1 514 *** **99`).
   - Remplacement des jetons d'authentification (`Bearer [REDACTED]`, tokens JWT).
@@ -121,7 +122,7 @@ ShieldNet/
 │   ├── l10n/                                  # Traductions bilingues ARB (français et anglais)
 │   └── main.dart                              # Point d'entrée avec initialisation Sentry et Riverpod
 │
-└── test/                                      # 201 tests automatisés (100% au vert)
+└── test/                                      # 201 tests automatisés (100% validés)
     ├── services/                              # Tests auth, API, synchronisation delta et Sentry
     ├── unit/                                  # Tests radar Québec, IA heuristique, cryptographie HMAC
     └── widgets/                               # Tests d'interface et matrice responsive 72 scénarios

@@ -1,21 +1,21 @@
 # Guide de déploiement et intégration continue (CI/CD) — ShieldNet
 
-Ce guide explique comment installer, configurer et déployer les différents services de **ShieldNet**, aussi bien pour un environnement de développement local qu'en production, ainsi que le fonctionnement du pipeline d'intégration continue sous Jenkins.
+Ce guide explique comment installer, configurer et déployer les différents services de **ShieldNet**, aussi bien pour un environnement de développement local qu'en production (Docker, Railway, Cloud), ainsi que le fonctionnement du pipeline d'intégration continue sous GitHub Actions et Jenkins.
 
 ---
 
 ## 1. Vue d'ensemble des composants
 
-L'infrastructure s'articule autour de services éprouvés, simples à maintenir et à conteneuriser :
+L'infrastructure s'articule autour de services éprouvés, simples à maintenir, à conteneuriser et à surveiller :
 
 | Composant | Rôle | Notes techniques |
 |---|---|---|
-| **Django 5 & DRF** | API REST & Administration web | Gestion des utilisateurs, modération des signalements, calcul de réputation et journal d'audit. |
-| **Gunicorn** | Serveur d'application WSGI | Exécute les processus applicatifs Django en production derrière le proxy. |
-| **Nginx** | Serveur web & Reverse Proxy | Terminaison HTTPS (TLS 1.3), distribution directe des fichiers statiques et transmission des requêtes à Gunicorn. |
-| **PostgreSQL 16** | Base de données principale | Stockage relationnel optimisé avec index B-Tree sur les empreintes hexadécimales HMAC (SQLite utilisable en local). |
-| **Redis 7** | Cache et limitation de requêtes | Utilisé pour le cache applicatif et la limitation du débit de requêtes (*rate limiting*). |
-| **Pipelines CI/CD (GitHub Actions & Jenkins)** | Intégration continue | Exécution automatique des 342 tests (141 backend, 201 mobile), analyse statique rigoureuse, audit de sécurité ANSSI/OWASP et packaging Android. |
+| **Django 5 & DRF** | API REST & Administration web | Gestion des utilisateurs, modération des signalements, calcul de réputation, arbitrage IA et journal d'audit. |
+| **Gunicorn** | Serveur d'application WSGI | Exécute les processus applicatifs Django en production derrière le proxy avec gestion Fail-Secure. |
+| **Nginx / ALB** | Serveur web & Reverse Proxy | Terminaison HTTPS (TLS 1.3), distribution directe des fichiers statiques et transmission des requêtes à Gunicorn. |
+| **PostgreSQL 16 (Supabase / HA)** | Base de données principale | Stockage relationnel optimisé avec index B-Tree sur les empreintes hexadécimales HMAC (SQLite utilisable en local). |
+| **Redis 7** | Cache et limitation de requêtes | Utilisé pour le cache applicatif, la mise en cache du filtre de Bloom et le *rate limiting*. |
+| **Pipelines CI/CD (GitHub Actions & Jenkins)** | Intégration continue | Exécution automatique des 376 tests (175 backend, 201 mobile), analyse statique rigoureuse, audit `pip-audit` bloquant (0 CVE) et packaging Android. |
 
 ---
 
@@ -26,6 +26,7 @@ Avant de lancer le serveur, créez ou ajustez le fichier `shieldnet_backend/.env
 ```ini
 # Paramètres généraux
 DEBUG=False
+DJANGO_ENV=production
 SECRET_KEY=votre_cle_secrete_django_a_remplacer_ici
 ALLOWED_HOSTS=api.shieldnet.app,127.0.0.1,localhost
 
@@ -67,9 +68,18 @@ CORS_ALLOWED_ORIGINS=https://admin.shieldnet.app
 
 ## 3. Déploiement du serveur
 
-### Option A : Déploiement avec Docker Compose (Recommandé)
+### Option A : Déploiement Cloud PaaS / Railway.app (Production Recommandée)
 
-Cette méthode permet de démarrer l'ensemble des briques en quelques commandes :
+ShieldNet intègre des configurations natives pour le déploiement conteneurisé sur Railway :
+- **[`Dockerfile`](file:///C:/Projet/ShieldNet/shieldnet_backend/Dockerfile)** : Image multi-stage épurée basée sur Python 3.12 slim, compilant les dépendances de façon isolée et exécutant le serveur avec un utilisateur non privilégié.
+- **[`docker-entrypoint.sh`](file:///C:/Projet/ShieldNet/shieldnet_backend/docker-entrypoint.sh)** : Script d'amorçage Fail-Secure qui applique les migrations de base de données. En environnement de production ou Railway, tout échec de migration interrompt immédiatement le conteneur (`exit 1`) pour empêcher l'exécution sur un schéma incohérent.
+- **Sondes de vivacité et préparation ([`railway.json`](file:///C:/Projet/ShieldNet/shieldnet_backend/railway.json))** :
+  - `healthcheckPath`: `/health/live/` (Sonde de vivacité ultra-légère).
+  - `healthcheckTimeout`: 120 secondes, évitant tout arrêt intempestif du conteneur lors des démarrages à froid ou des pics de latence réseau.
+
+---
+
+### Option B : Déploiement avec Docker Compose (Serveur dédié / VM)
 
 1. **Construire et lancer les conteneurs :**
    ```bash
@@ -90,7 +100,7 @@ Cette méthode permet de démarrer l'ensemble des briques en quelques commandes 
 
 ---
 
-### Option B : Installation manuelle sur serveur Linux (Ubuntu / Debian)
+### Option C : Installation manuelle sur serveur Linux (Ubuntu / Debian)
 
 1. **Installer les paquets système :**
    ```bash
@@ -167,43 +177,46 @@ Cette méthode permet de démarrer l'ensemble des briques en quelques commandes 
 
 La validation de la qualité et de la sécurité du code repose sur une suite automatisée complète :
 
-### 4.1. Pipeline Cloud GitHub Actions (`.github/workflows/ci.yml`)
+### 4.1. Pipeline Cloud GitHub Actions ([`.github/workflows/ci.yml`](file:///C:/Projet/ShieldNet/.github/workflows/ci.yml))
 Exécuté automatiquement à chaque `push` ou `pull request` sur la branche principale :
+- **Audit de Sécurité des Dépendances (Supply Chain)** :
+  - Exécution systématique de `pip-audit -r shieldnet_backend/requirements.txt`.
+  - Échec immédiat et bloquant du pipeline en cas de détection de CVE.
 - **Backend Tests & Quality (Django)** :
   - Environnement Python 3.12.
   - Vérification des migrations Django sans effets de bord (`makemigrations --check --dry-run`).
-  - Exécution des **141 tests automatisés** de l'API, du consensus, de la réplication, du WAF et de la sécurité.
+  - Exécution des **175 tests automatisés** de l'API, du consensus, du filtre de Bloom DoS, de la réplication, du WAF et de la sécurité.
 - **Mobile Tests & Quality (Flutter)** :
   - Environnement Flutter stable (3.47+).
   - Analyse statique stricte avec `flutter analyze` (**0 avertissement ou linter issue toléré**).
   - Exécution des **201 tests automatisés** (unitaires, services, résilience Sentry et matrice Zero-Overflow responsive sur 72 scénarios).
 
-### 4.2. Pipeline Local / On-Premise Jenkins (`Jenkinsfile`)
+### 4.2. Pipeline Local / On-Premise Jenkins ([`Jenkinsfile`](file:///C:/Projet/ShieldNet/Jenkinsfile))
 Pour les environnements sur site ou démonstrations locales :
 
 ```mermaid
 flowchart TD
     A["Événement Git (Commit / Pull Request)"] --> B["Étape 1 : Vérification de l'environnement (Python 3.12, Flutter SDK, Git)"]
-    B --> C["Étape 2 : Tests Backend Django (141 tests unitaires, consensus, WAF et migrations)"]
+    B --> C["Étape 2 : Tests Backend Django (175 tests unitaires, consensus, WAF et migrations)"]
     C --> D["Étape 3 : Analyse statique Flutter (flutter analyze — 0 avertissement)"]
     D --> E["Étape 4 : Tests Frontend Flutter (201 tests unitaires, widgets et responsive 72 scénarios)"]
     E --> F["Étape 5 : Compilation de l'APK (flutter build apk)"]
     F --> G["Étape 6 : Archivage de l'artefact APK"]
-    G --> H["Rapport de succès du pipeline (342 tests passés)"]
+    G --> H["Rapport de succès du pipeline (376 tests validés)"]
 ```
 
 ### Détail des vérifications :
 1. **Environnement** : Détection des exécutables nécessaires (`python`, `flutter`, `git`) sur la machine de build.
-2. **Backend Django** : Exécution des 141 tests unitaires et d'API (`python manage.py test shield_api`) et vérification de la cohérence des migrations (`makemigrations --check`).
+2. **Backend Django** : Exécution des 175 tests unitaires et d'API (`python manage.py test`) et vérification de la cohérence des migrations (`makemigrations --check`).
 3. **Analyse statique Dart** : Contrôle du respect des bonnes pratiques avec `flutter analyze` (aucun avertissement bloquant toléré).
 4. **Tests Frontend Mobile** : Exécution des 201 tests Flutter couvrant la cryptographie HMAC, le masquage des numéros, l'interception et le bon comportement des widgets d'affichage.
 5. **Compilation** : Génération du paquet d'installation Android (`app-debug.apk` ou `app-release.apk`).
 6. **Archivage** : Mise à disposition du binaire compilé dans les artefacts de build de Jenkins.
 
 ### 4.3. Audit de Sécurité Automatisé Maître (Zero-Vulnerability Standard)
-En complément des tests unitaires, le script PowerShell d'audit de sécurité maître analyse l'intégralité du code source (232 fichiers) selon les standards ANSSI, OWASP Top 10 et CWE Top 25 :
+En complément des tests unitaires, le script PowerShell d'audit de sécurité maître analyse l'intégralité du code source (245 fichiers) selon les standards ANSSI, OWASP Top 10 et CWE Top 25 :
 ```powershell
-powershell -ExecutionPolicy Bypass -File "C:\Projet\Skill Cyber-security\.agents\skills\defensive-security\scripts\audit-security-master.ps1" -ProjectDir "C:\Projet\ShieldNet"
+powershell -ExecutionPolicy Bypass -File "audit-security-master.ps1"
 ```
 Ce script garantit une tolérance zéro (0 vulnérabilité Critique, Élevée, Moyenne ou Faible).
 
@@ -220,8 +233,11 @@ Interface accessible à l'adresse : `http://localhost:8080`
 
 ### Vérification de l'état du serveur
 ```bash
-# Vérification du point de santé de l'API
-curl -I http://127.0.0.1:8000/api/v1/health/
+# Vérification de la sonde de vivacité
+curl -I http://127.0.0.1:8000/health/live/
+
+# Vérification de la sonde de santé complète
+curl -I http://127.0.0.1:8000/api/v1/healthz/
 
 # Consultation des métriques de base
 curl http://127.0.0.1:8000/api/v1/metrics/
@@ -229,7 +245,7 @@ curl http://127.0.0.1:8000/api/v1/metrics/
 
 ### Tâches d'entretien régulier
 ```bash
-# Nettoyage des signalements inactifs de plus de 90 jours
+# Nettoyage des signalements inactifs de plus de 90 jours (Loi 25)
 python manage.py purge_stale_reports --days=90
 
 # Réévaluation manuelle du consensus communautaire
@@ -240,7 +256,7 @@ python manage.py run_consensus_audit
 
 ## 6. Stratégie de résilience et sauvegarde
 
-- **Fonctionnement hors-ligne autonome** : L'application mobile n'a pas besoin d'une connexion permanente pour filtrer les appels. Sa base SQLite locale synchronisée lui permet de continuer à protéger l'utilisateur même en zone blanche ou en mode avion.
+- **Fonctionnement hors-ligne autonome** : L'application mobile n'a pas besoin d'une connexion permanente pour filtrer les appels. Sa base SQLite locale synchronisée et son filtre de Bloom en mémoire vive lui permettent de continuer à protéger l'utilisateur même en zone blanche ou en mode avion.
 - **Synchronisation automatique** : Dès que l'accès Internet est rétabli, l'application récupère les dernières modifications par incréments sans perturber l'expérience utilisateur.
 - **Sauvegarde de la base de données PostgreSQL** :
   ```bash

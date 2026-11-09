@@ -27,27 +27,36 @@ Avant toute bascule en production réelle, valider l'ensemble des points de cont
 ### A. Sécurité, Environnement & Variables de Production
 - [ ] Créer le fichier `.env.production` à partir du template modèle `shieldnet_backend/.env.production.example` (permissions `chmod 600`).
 - [ ] `DJANGO_ENV=production` et `DJANGO_DEBUG=False` impérativement configurés.
-- [ ] `ALLOWED_HOSTS` configuré avec les domaines réels sans caractère générique (`*` est formellement interdit en prod et lève une exception `ImproperlyConfigured`).
+- [ ] `ALLOWED_HOSTS` configuré avec les domaines réels sans caractère générique (`*` est formellement interdit en production et lève une exception `ImproperlyConfigured`).
 - [ ] `CORS_ALLOW_ALL_ORIGINS=False` et `CORS_ALLOWED_ORIGINS` restreint aux domaines d'administration autorisés (`https://admin.shieldnet.app`).
 - [ ] `CSRF_TRUSTED_ORIGINS` configuré avec le protocole HTTPS pour tous les hôtes autorisés.
-- [ ] Secrets de production validés (aucun préfixe de dev tel que `dev-`, `test-`, `change-me`, `django-insecure` ; minimum 50 caractères pour `SECRET_KEY`, 32 pour `API_KEY` et `HASH_SALT`).
+- [ ] Secrets de production validés (aucun préfixe de dev tel que `dev-`, `test-`, `change-me`, `django-insecure` ; minimum 50 caractères pour `SECRET_KEY`, 32 pour `API_KEY` et `HMAC_SECRET_SALT`).
 - [ ] TLS / HTTPS durci :
   - `SECURE_SSL_REDIRECT=True`
-  - `SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO', 'https')` (derrière reverse-proxy Nginx / Traefik / ALB)
+  - `SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO', 'https')` (derrière reverse-proxy Nginx / ALB / Railway Edge)
   - `SECURE_HSTS_SECONDS=31536000` (1 an) avec `SECURE_HSTS_INCLUDE_SUBDOMAINS=True` et `SECURE_HSTS_PRELOAD=True`
   - `SESSION_COOKIE_SECURE=True`, `CSRF_COOKIE_SECURE=True`, `SESSION_COOKIE_HTTPONLY=True`
   - `SECURE_REFERRER_POLICY=strict-origin-when-cross-origin`
 - [ ] `DJANGO_ADMIN_URL` configuré sur un chemin secret non conventionnel (ex. `admin-portal-soc-3981a4/`) et tests d'étanchéité honeypot validés (404 sur `/admin/`).
 - [ ] `SENTRY_DSN` configuré pour le suivi des erreurs avec assainissement PII vérifié (`send_default_pii = False`).
+- [ ] Protection DoS du filtre de Bloom validée (taille bornée entre 8 192 et 524 288 bits, cache 120s actif).
 - [ ] En-tête `X-API-Version: 1.0.0` présent sur chaque réponse API.
 
-### B. Base de Données et Cache
+### B. Conteneurisation & Infrastructure Fail-Secure
+- [ ] Script [`docker-entrypoint.sh`](file:///C:/Projet/ShieldNet/shieldnet_backend/docker-entrypoint.sh) vérifié : arrêt bloquant (`exit 1`) en cas d'échec de migration en production.
+- [ ] Configuration des sondes Railway / Kubernetes vérifiée :
+  - Sonde de vivacité (Liveness) pointant sur `/health/live/` (timeout 120s).
+  - Sonde d'état (Readiness) pointant sur `/health/ready/` et `/api/v1/healthz/`.
+- [ ] Audit des dépendances validé : `pip-audit -r requirements.txt` ne détecte aucune vulnérabilité.
+- [ ] Audit statique de sécurité maître validé : [`audit-security-master.ps1`](file:///C:/Projet/ShieldNet/audit-security-master.ps1) ne rapporte aucune vulnérabilité (0 critique, 0 élevée, 0 moyenne, 0 faible).
+
+### C. Base de Données et Cache
 - [ ] PostgreSQL 16 configuré avec collation UTF-8 et extension `pg_trgm` (si requise).
 - [ ] Index B-Tree validés sur les colonnes de filtrage critique (`phone_hash`, `is_blocked`, `updated_at`).
 - [ ] Redis 7 provisionné avec mot de passe fort et persistance RDB/AOF activée.
 - [ ] Connection Pooling configuré (ex. PgBouncer : pool de 50 connexions pour 500 clients concurrents).
 
-### C. Application Mobile Flutter
+### D. Application Mobile Flutter
 - [ ] Fichier `.env` mobile initialisé selon le gabarit `ShieldNet/.env.production.example`.
 - [ ] `API_BASE_URL` configuré sur l'URL HTTPS finale de production (ex. `https://api.shieldnet.app/api/v1`).
 - [ ] `CERTIFICATE_PINNING_ENABLED=true` avec empreinte SHA-256 du certificat de production valide.
@@ -115,7 +124,7 @@ find "${BACKUP_DIR}" -type f -name "*.dump.enc" -mtime +14 -delete
 4. **Vérifier l'intégrité :**
    ```bash
    docker compose exec web python manage.py check
-   docker compose exec web python manage.py test shield_api.tests.test_api
+   docker compose exec web python manage.py test
    ```
 
 ---
@@ -128,7 +137,7 @@ find "${BACKUP_DIR}" -type f -name "*.dump.enc" -mtime +14 -delete
    - Étape 2 : Déployer le nouveau code backend qui écrit dans les deux colonnes.
    - Étape 3 : Script de remplissage des anciennes lignes.
    - Étape 4 (Version suivante) : Supprimer l'ancienne colonne.
-2. **Bascule de conteneurs :** Utiliser des vérifications d'état de santé (*healthchecks*) avant de rediriger le trafic Nginx.
+2. **Bascule de conteneurs :** Utiliser les sondes de santé (`/health/live/` et `/health/ready/`) avant de rediriger le trafic Nginx ou le load balancer.
 
 ### Procédure de Rollback Immédiat
 Si une anomalie critique ou une régression est constatée post-déploiement :
@@ -145,107 +154,21 @@ docker compose exec web python manage.py migrate shield_api 000X_previous_migrat
 docker compose exec redis redis-cli FLUSHDB
 
 # 4. Vérifier la reprise du service
-curl -I https://api.shieldnet.app/api/v1/blacklist/
+curl -I https://api.shieldnet.app/health/live/
+curl -I https://api.shieldnet.app/api/v1/healthz/
 ```
 
 ---
 
-## 5. Stratégie de Scalabilité & Gestion de Charge
+## 5. Maintenance Préventive et Tâches Récurrentes
 
-### A. Cache Distribué Redis
-- **Endpoints à forte lecture :**
-  - `/api/v1/blacklist/` (téléchargement delta ou liste globale) : mis en cache Redis avec TTL de 300 secondes (5 min).
-  - Invalidation proactive lors de tout ajout par consensus ou action de modération admin (`ReputationService` ou `AdminModerateView`).
-- **Limitation de débit (Rate Limiting) :**
-  - Gérée dans Redis via DRF Throttling :
-    - Utilisateurs anonymes : `120 requêtes/minute`.
-    - Utilisateurs authentifiés : `600 requêtes/minute`.
-    - Authentification / OTP : `5 à 15 requêtes/minute` pour neutraliser le brute-force.
+```bash
+# Nettoyage des signalements inactifs (Conformité Loi 25)
+python manage.py purge_stale_reports --days=90
 
-### B. Optimisation des Requêtes Fréquentes
-- **Indexation B-Tree :** Le champ `phone_hash` (64 caractères hexadécimaux HMAC-SHA256) bénéficie d'un index unique B-Tree :
-  ```sql
-  CREATE UNIQUE INDEX idx_blacklisted_hash ON shield_api_blacklistednumber (phone_hash);
-  CREATE INDEX idx_blacklisted_updated ON shield_api_blacklistednumber (updated_at);
-  ```
-- **Requêtes différentielles (*Delta Sync*) :** Les applications mobiles transmettent le paramètre `?since=ISO_TIMESTAMP`, réduisant la bande passante de 98% en ne transférant que les nouveautés depuis la dernière synchronisation.
-- **Vérification groupée (*Batch Check*) :** L'endpoint `/api/v1/check-batch/` permet d'inspecter jusqu'à 50 numéros en une seule requête HTTP plutôt que 50 requêtes individuelles.
+# Réévaluation manuelle des seuils de consensus citoyen
+python manage.py run_consensus_audit
 
----
-
-## 6. Politique de Versioning de l'API REST
-
-Pour préserver l'interopérabilité sans interrompre les installations mobiles sur le terrain :
-
-1. **Préfixe d'URL explicite :** Tout endpoint est versionné selon le préfixe `/api/v1/`.
-2. **En-tête de version :** Chaque réponse serveur injecte automatiquement `X-API-Version: 1.0.0`.
-3. **Règle de compatibilité ascendante :**
-   - L'ajout de champs dans les réponses JSON ne doit jamais constituer un changement cassant (*breaking change*).
-   - Les clients mobiles ignorent automatiquement les champs non reconnus.
-4. **Politique de dépréciation :**
-   - Lorsqu'une version v2 est introduite, `/api/v1/` est maintenue en service pendant **au moins 12 mois**.
-   - Injection des en-têtes RFC 8594 : `Sunset: <date>` et `Deprecation: @<timestamp>`.
-
----
-
-## 7. Guide de Résolution d'Incidents (Playbook SOC & Ops)
-
-### Incident 1 : Détection d'un Faux-Positif Bloquant un Numéro Essentiel
-- **Symptôme :** Un numéro d'hôpital, d'école ou d'institution est bloqué par erreur.
-- **Action de Remédiation (< 2 minutes) :**
-  1. Ouvrir l'application mobile en compte Administrateur ou accéder au portail web `/admin/`.
-  2. Aller dans l'onglet **Modération** et rechercher le numéro ou son empreinte.
-  3. Cliquer sur **Réhabiliter (Liste Blanche)** :
-     - Le numéro est instantanément débloqué en base centrale.
-     - L'invalidation de cache Redis est déclenchée.
-     - Le prochain Delta Sync mobile purgera automatiquement l'entrée de la base SQLite locale de tous les utilisateurs.
-  4. En ligne de commande serveur (alternative d'urgence) :
-     ```bash
-     docker compose exec web python manage.py shell -c "
-     from shield_api.models import BlacklistedNumber
-     num = BlacklistedNumber.objects.get(phone_hash='HASH_DU_NUMERO')
-     num.is_whitelisted = True
-     num.is_blocked = False
-     num.save()
-     print('Numéro réhabilité avec succès')
-     "
-     ```
-
-### Incident 2 : Pic de Latence ou Épuisement des Connexions Base de Données
-- **Symptôme :** Code HTTP 504 Gateway Timeout ou erreurs de pool PostgreSQL.
-- **Action de Remédiation :**
-  1. Vérifier le nombre de processus actifs :
-     ```bash
-     docker compose exec db psql -U postgres -c "SELECT count(*), state FROM pg_stat_activity GROUP BY state;"
-     ```
-  2. Ajuster le nombre de workers Gunicorn et la limite de connexions PgBouncer :
-     ```bash
-     docker compose exec web gunicorn shieldnet_backend.wsgi:application --workers 8 --threads 4
-     ```
-
-### Incident 3 : Tentative d'Attaque par Déni de Service ou Brute-Force
-- **Symptôme :** Multiplication de codes HTTP 429 et logs `[RateLimit]` dans la journalisation.
-- **Action de Remédiation :**
-  1. Inspecter les adresses IP sources via les logs Nginx :
-     ```bash
-     tail -n 1000 /var/log/nginx/access.log | awk '{print $1}' | sort | uniq -c | sort -nr | head -n 10
-     ```
-  2. Bloquer l'adresse IP hostile au niveau du pare-feu serveur :
-     ```bash
-     sudo ufw insert 1 deny from IP_SUSPECTE to any
-     ```
-
----
-
-## 8. Procédures de Maintenance Hebdomadaire et Mensuelle
-
-### Tâches Hebdomadaires
-- [ ] Examen du tableau de bord SOC (ratio faux-positifs, volume de signalements récents).
-- [ ] Purge des signalements obsolètes ou expirés (`python manage.py purge_expired_threats`).
-- [ ] Revue des logs de sécurité critiques (`shieldnet.security` niveau `WARNING` et `ERROR`).
-
-### Tâches Mensuelles
-- [ ] Test à blanc de restauration d'un dump de base de données dans un conteneur isolé.
-- [ ] Exécution de `VACUUM ANALYZE` sur la base PostgreSQL pour réindexer les tables volumineuses.
-- [ ] Vérification du renouvellement automatique des certificats SSL Let's Encrypt (`certbot renew --dry-run`).
-- [ ] Mise à jour des dépendances de sécurité Python et Dart (`safety check`, `flutter pub outdated`).
+# Vérification des métriques de santé
+curl -s http://127.0.0.1:8000/api/v1/metrics/
+```
