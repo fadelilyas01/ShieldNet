@@ -1,6 +1,7 @@
 import csv
 import json
 import logging
+from collections import defaultdict
 from django.http import JsonResponse, HttpResponse, Http404
 from django.shortcuts import render
 from django.contrib.admin.views.decorators import staff_member_required
@@ -480,15 +481,34 @@ def admin_triage_dashboard_view(request):
     page_number = request.GET.get('page', 1)
     page_obj = paginator.get_page(page_number)
 
-    phone_hashes = [r.phone_hash for r in page_obj]
-    existing_records = {
-        b.phone_hash: b for b in BlacklistedNumber.objects.filter(phone_hash__in=phone_hashes)
-    }
+    phone_hashes = list({r.phone_hash for r in page_obj})
+    # Préchargement groupé (évite les requêtes N+1 par signalement)
+    existing_records = {}
+    for b in BlacklistedNumber.objects.filter(phone_hash__in=phone_hashes).order_by('-risk_score', '-reports_count'):
+        existing_records.setdefault(b.phone_hash, b)
+
+    spam_by_hash = defaultdict(list)
+    for s in SpamReport.objects.filter(phone_hash__in=phone_hashes).order_by('-created_at'):
+        spam_by_hash[s.phone_hash].append(s)
+
+    safe_by_hash = defaultdict(list)
+    for s in SafeReport.objects.filter(phone_hash__in=phone_hashes).order_by('-created_at'):
+        safe_by_hash[s.phone_hash].append(s)
+
+    hashes_with_proposal = set(
+        AIDecisionProposal.objects.filter(phone_hash__in=phone_hashes).values_list('phone_hash', flat=True)
+    )
 
     triage_items = []
     for r in page_obj:
         rec = existing_records.get(r.phone_hash)
-        ai_diag = ShieldNetAIEngine.diagnose(phone_number=rec.masked_number if rec and rec.masked_number else '', phone_hash=r.phone_hash)
+        ai_diag = ShieldNetAIEngine.diagnose(
+            phone_number=rec.masked_number if rec and rec.masked_number else '',
+            phone_hash=r.phone_hash,
+            number_obj=rec,
+            spam_reports=spam_by_hash.get(r.phone_hash, []),
+            safe_reports=safe_by_hash.get(r.phone_hash, []),
+        )
         triage_items.append({
             'report': r,
             'record': rec,
@@ -498,11 +518,12 @@ def admin_triage_dashboard_view(request):
             'ai': ai_diag,
         })
         # Auto-génération de proposition décisionnelle IA uniquement si aucune proposition n'existe déjà (ni en attente, ni déjà arbitrée)
-        if not AIDecisionProposal.objects.filter(phone_hash=r.phone_hash).exists():
+        if r.phone_hash not in hashes_with_proposal:
             AIArbitrageProposalEngine.analyze_and_propose(
                 phone_hash=r.phone_hash,
                 raw_number=rec.masked_number if rec and rec.masked_number else None,
             )
+            hashes_with_proposal.add(r.phone_hash)
 
     pending_ai_proposals = AIDecisionProposal.objects.filter(status='PENDING').order_by('-confidence_score')[:10]
     total_pending = SpamReport.objects.count()

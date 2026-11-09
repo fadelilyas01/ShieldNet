@@ -1,4 +1,5 @@
 import datetime
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.test import TestCase
 from django.utils import timezone
@@ -24,7 +25,8 @@ class AuditHardeningTestCase(TestCase):
 
     def setUp(self):
         self.client = APIClient()
-        self.api_key = "a577cc33743076231b57b60e522f28711ddbdbd89124433e"
+        # Utilise la clé réellement configurée (env/CI) au lieu d'une valeur locale codée en dur
+        self.api_key = settings.API_KEY
         self.client.credentials(HTTP_X_API_KEY=self.api_key)
 
         self.user = User.objects.create_user(
