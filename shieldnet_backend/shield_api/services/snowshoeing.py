@@ -25,10 +25,14 @@ class SnowshoeingClusterDetector:
         c_two = digits[7:9]
         search_pattern = f"+1 {npa} {nxx} {c_two}"
 
+        from django.db.models import Q
         from shield_api.models import BlacklistedNumber
         twenty_four_hours_ago = timezone.now() - timedelta(hours=24)
         active_in_cluster = BlacklistedNumber.objects.filter(
-            masked_number__startswith=search_pattern,
+            Q(masked_number__startswith=search_pattern) |
+            Q(masked_number__startswith=f"+1{npa}{nxx}{c_two}") |
+            Q(masked_number__startswith=f"+1 ({npa}) {nxx}-{c_two}") |
+            Q(masked_number__startswith=f"+1 ({npa}) {nxx} {c_two}"),
             is_blocked=True,
             updated_at__gte=twenty_four_hours_ago,
         ).count()

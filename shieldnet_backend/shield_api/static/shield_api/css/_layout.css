@@ -332,7 +332,7 @@
   padding: 0 !important;
   margin: 0 !important;
   border: none !important;
-  line-height: 1 !important;
+  line-height: 1.35 !important;
 }
 
 .soc-breadcrumbs a, .breadcrumbs a {
@@ -360,7 +360,8 @@
   border-radius: 20px;
   font-size: 12px;
   color: var(--accent-cyan);
-  line-height: 1;
+  line-height: 1.35;
+  box-sizing: border-box;
 }
 
 .soc-theme-toggle {
@@ -409,6 +410,7 @@
 .object-tools a {
   display: inline-flex !important;
   align-items: center !important;
+  justify-content: center !important;
   gap: 8px !important;
   padding: 9px 18px !important;
   border-radius: 8px !important;
@@ -419,6 +421,9 @@
   color: var(--text-main) !important;
   transition: all 0.2s ease !important;
   text-decoration: none !important;
+  line-height: 1.35 !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
 }
 
 .object-tools a:hover {
@@ -639,8 +644,9 @@ fieldset.module,
 .topbar-action-btn {
   display: inline-flex !important;
   align-items: center !important;
+  justify-content: center !important;
   gap: 8px !important;
-  padding: 6px 16px !important;
+  padding: 7px 16px !important;
   background: rgba(30, 41, 59, 0.6) !important;
   border: 1px solid var(--border-color) !important;
   border-radius: 9999px !important;
@@ -653,7 +659,9 @@ fieldset.module,
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15) !important;
   user-select: none !important;
-  line-height: 1 !important;
+  line-height: 1.35 !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
 }
 
 .topbar-action-btn:hover {
@@ -1232,14 +1240,18 @@ html.light-mode .soc-footer,
 .btn-senior {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   font-size: 13px;
   font-weight: 500;
-  padding: 8px 14px;
+  padding: 8px 16px;
   border-radius: 6px;
   text-decoration: none;
   transition: all 0.15s ease;
   cursor: pointer;
+  line-height: 1.35;
+  box-sizing: border-box;
+  white-space: nowrap;
 }
 
 .btn-senior-primary {
@@ -1282,6 +1294,12 @@ html.light-mode .soc-footer,
   border-radius: 6px;
   cursor: pointer;
   transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.35;
+  box-sizing: border-box;
+  white-space: nowrap;
 }
 
 .soc-tab-btn:hover {
@@ -1447,11 +1465,17 @@ html.light-mode .soc-footer,
   font-weight: 500;
   color: var(--primary) !important;
   background: transparent;
-  padding: 4px 8px;
+  padding: 5px 10px;
   border-radius: 4px;
   text-decoration: none;
   border: 1px solid var(--border-color);
   transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.35;
+  box-sizing: border-box;
+  white-space: nowrap;
 }
 
 .btn-table-action:hover {

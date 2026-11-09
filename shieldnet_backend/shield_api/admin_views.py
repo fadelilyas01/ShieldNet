@@ -14,6 +14,7 @@ from .models import (
     AuditLog,
     AuditLogAction,
     AIDecisionProposal,
+    AIProposalStatusChoices,
     ImmuneNumberRegistry,
 )
 from .services import (
@@ -318,6 +319,15 @@ def triage_action_view(request):
         record.whitelist_reason = ''
         record.risk_score = max(record.risk_score, 95)
         record.save()
+        AIDecisionProposal.objects.filter(
+            phone_hash=record.phone_hash,
+            status=AIProposalStatusChoices.PENDING,
+        ).update(
+            status=AIProposalStatusChoices.APPROVED,
+            reviewed_by=request.user,
+            reviewed_at=timezone.now(),
+            review_notes="Bloqué manuellement via l'interface de triage SOC.",
+        )
         AuditLog.objects.create(
             user=request.user,
             action=AuditLogAction.APPROVE_BLOCK,
@@ -332,6 +342,15 @@ def triage_action_view(request):
         record.whitelist_reason = 'manual_admin'
         record.risk_score = 0
         record.save()
+        AIDecisionProposal.objects.filter(
+            phone_hash=record.phone_hash,
+            status=AIProposalStatusChoices.PENDING,
+        ).update(
+            status=AIProposalStatusChoices.REJECTED,
+            reviewed_by=request.user,
+            reviewed_at=timezone.now(),
+            review_notes="Blanchi et autorisé manuellement via l'interface de triage SOC.",
+        )
         AuditLog.objects.create(
             user=request.user,
             action=AuditLogAction.WHITELIST_UNBLOCK,

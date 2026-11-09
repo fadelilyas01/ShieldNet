@@ -126,6 +126,7 @@
 .ops-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
@@ -137,6 +138,9 @@
   cursor: pointer;
   transition: all 0.2s ease;
   text-decoration: none !important;
+  line-height: 1.35 !important;
+  box-sizing: border-box !important;
+  min-width: 0 !important;
 }
 .ops-btn svg { stroke: currentColor; }
 .ops-btn:hover {
@@ -159,11 +163,15 @@
   font-weight: 700 !important;
   display: inline-flex !important;
   align-items: center !important;
+  justify-content: center !important;
   gap: 8px !important;
   padding: 8px 16px !important;
   border-radius: 8px !important;
   font-size: 12px !important;
   transition: all 0.2s ease !important;
+  line-height: 1.35 !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
 }
 .ops-btn-return svg {
   stroke: currentColor !important;
@@ -340,6 +348,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 .triage-action-btn {
   padding: 6px 12px;
@@ -350,8 +359,13 @@
   border: none;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   transition: all 0.15s ease;
+  line-height: 1.35 !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
+  min-width: 0 !important;
 }
 .triage-action-btn svg { stroke: currentColor; }
 
