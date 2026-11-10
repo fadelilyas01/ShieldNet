@@ -158,8 +158,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             const SizedBox(height: 8),
             Text(
               isEn
-                  ? 'Version 1.0.0 (Production Build)\nEngine: On-Device Bloom Filter (< 2ms)\nStrict Zero-Knowledge Contact Privacy\nCompliant with Quebec Law 25 & PIPEDA.'
-                  : 'Version 1.0.0 (Version Production)\nMoteur : Filtre de Bloom local (< 2ms)\nConfidentialité stricte Zéro-Contact\nConforme Loi 25 (Québec) et LPRPDE.',
+                  ? 'Version 1.0.1\nInstant on-device call & SMS protection.\n100% private: your contacts never leave your phone.'
+                  : 'Version 1.0.1\nProtection instantanée des appels et SMS sur votre téléphone.\n100% privé : vos contacts ne quittent jamais votre appareil.',
               style: TextStyle(
                 fontSize: 12,
                 color: AppTheme.textSecondary(isDark),

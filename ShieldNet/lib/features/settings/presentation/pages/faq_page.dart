@@ -137,8 +137,8 @@ class _HelpFaqPageState extends State<HelpFaqPage> {
         ),
         FaqCategoryInfo(
           id: 'autorisations',
-          title: 'Autorisations système Android',
-          description: 'Pourquoi certaines permissions sont nécessaires pour agir à temps.',
+          title: 'Réglages sur Android & iPhone',
+          description: 'Comment activer la protection et les raccourcis pratiques sur votre téléphone.',
           icon: Icons.phonelink_setup_rounded,
         ),
       ];
@@ -164,8 +164,8 @@ class _HelpFaqPageState extends State<HelpFaqPage> {
         ),
         FaqCategoryInfo(
           id: 'autorisations',
-          title: 'Android System Permissions',
-          description: 'Why specific system permissions are required to act before ring.',
+          title: 'Android & iPhone Setup',
+          description: 'How to enable call protection and helpful shortcuts on your phone.',
           icon: Icons.phonelink_setup_rounded,
         ),
       ];
@@ -230,20 +230,27 @@ class _HelpFaqPageState extends State<HelpFaqPage> {
               'Dans l\'application, ouvrez votre onglet « Activité » (Journal d\'appels), sélectionnez le numéro bloqué et touchez « Débloquer pour moi » ou « Signaler comme sûr ».\n\nVotre avis est immédiatement pris en compte. Dès que plusieurs personnes confirment qu\'un numéro est sain, celui-ci est retiré de la liste des indésirables en quelques minutes.',
         ),
 
-        // ── Catégorie 4 : Autorisations système Android
+        // ── Catégorie 4 : Réglages sur Android & iPhone
         FaqItemData(
           categoryId: 'autorisations',
-          category: 'Autorisations système Android',
-          question: 'Pourquoi définir ShieldNet comme application de filtrage par défaut ?',
+          category: 'Réglages sur Android & iPhone',
+          question: 'Comment activer le blocage des appels sur Android et sur iPhone ?',
           answer:
-              'Depuis Android 10, le système exige que toute application capable de couper la sonnerie d\'un appel malveillant possède le rôle officiel de filtrage d\'appels (CallScreeningService).\n\nSans ce rôle, ShieldNet pourrait vous avertir après coup, mais ne pourrait pas empêcher votre téléphone de sonner lors d\'un appel de télémarketing ou d\'escroquerie. Cette autorisation n\'accorde aucun accès à votre microphone ni à vos conversations.',
+              'Sur Android : Au premier lancement, touchez simplement le bouclier central et acceptez que ShieldNet filtre vos appels. Sans cela, l\'application ne pourrait pas couper la sonnerie d\'un appel indésirable. Rassurez-vous : cela ne donne aucun accès à votre microphone ni à vos conversations.\n\nSur iPhone : Ouvrez l\'application Réglages de votre iPhone, touchez « Téléphone », puis « Blocage d\'appels et identification », et activez l\'interrupteur à côté de ShieldNet.',
         ),
         FaqItemData(
           categoryId: 'autorisations',
-          category: 'Autorisations système Android',
-          question: 'La permission de lecture des SMS est-elle obligatoire ?',
+          category: 'Réglages sur Android & iPhone',
+          question: 'Comment ajouter le bouton rapide ou le raccourci sur mon écran d\'accueil ?',
           answer:
-              'Non, cette permission est totalement optionnelle. Elle est demandée uniquement si vous activez le Vérificateur de SMS & Liens — un outil qui vous avertit lorsqu\'un SMS contient un lien frauduleux suspect (fausse livraison, faux remboursement fiscal, etc.).\n\nMême activée, cette analyse est réalisée exclusivement en local sur votre appareil. Aucun contenu de message n\'est transmis sur internet.',
+              'Bouton rapide (Android) : Glissez le haut de votre écran vers le bas pour ouvrir vos notifications, appuyez sur le petit crayon de modification et glissez le bouton « Bouclier Strict ». Vous pourrez ainsi autoriser uniquement vos contacts en un seul geste.\n\nRaccourci sur l\'écran d\'accueil : Maintenez votre doigt appuyé sur un espace vide de votre écran d\'accueil, choisissez « Widgets » et ajoutez ShieldNet pour voir d\'un coup d\'œil que vous êtes protégé.',
+        ),
+        FaqItemData(
+          categoryId: 'autorisations',
+          category: 'Réglages sur Android & iPhone',
+          question: 'La vérification des SMS est-elle obligatoire ?',
+          answer:
+              'Non, elle est totalement facultative. Vous pouvez l\'utiliser uniquement lorsque vous recevez un message douteux (faux colis, fausse banque) en le collant dans le Vérificateur de SMS.\n\nToute la vérification se fait directement sur votre téléphone : vos messages privés ne sont jamais envoyés sur Internet.',
         ),
       ];
     } else {
@@ -303,20 +310,27 @@ class _HelpFaqPageState extends State<HelpFaqPage> {
               'In the ShieldNet app, navigate to your "Activity" tab (Call Log), select the blocked number, and tap "Unblock for me" or "Mark Safe for Community".\n\nYour feedback is processed immediately. As soon as multiple users confirm the number is legitimate, it is automatically unblocked for everyone in just a few minutes.',
         ),
 
-        // ── Category 4: Android System Permissions
+        // ── Category 4: Android & iPhone Setup
         FaqItemData(
           categoryId: 'autorisations',
-          category: 'Android System Permissions',
-          question: 'Why set ShieldNet as the default call screening app?',
+          category: 'Android & iPhone Setup',
+          question: 'How do I enable call blocking on Android and iPhone?',
           answer:
-              'Starting with Android 10, the Android operating system requires apps that silence malicious calls to hold the official CallScreeningService system role.\n\nWithout this role, ShieldNet could only notify you after the call finished, but could not prevent the ringtone from interrupting your day. This permission does not grant any access to your microphone or private conversations.',
+              'On Android: When opening ShieldNet, simply tap the main shield and allow ShieldNet to filter unwanted calls. This lets your phone mute scam calls before they ring, without ever accessing your microphone or private conversations.\n\nOn iPhone: Open your iPhone Settings app, tap "Phone", then "Call Blocking & Identification", and turn on the switch next to ShieldNet.',
         ),
         FaqItemData(
           categoryId: 'autorisations',
-          category: 'Android System Permissions',
-          question: 'Is the SMS read permission mandatory?',
+          category: 'Android & iPhone Setup',
+          question: 'How do I add the quick notification button or home screen shortcut?',
           answer:
-              'No, this permission is completely optional. It is requested only if you decide to activate SMS Phishing Protection — a safety tool that alerts you when a message contains suspicious phishing links (fake parcels, fake tax refunds, etc.).\n\nEven when turned on, this analysis is performed 100% locally on your device. Zero message content is ever sent over the internet.',
+              'Quick Notification Button (Android): Swipe down from the top of your screen, tap the edit pencil icon, and drag the "Strict Shield" tile to turn on Contacts-Only mode in a single tap.\n\nHome Screen Shortcut: Press and hold an empty space on your home screen, tap "Widgets", and add ShieldNet to see your protection status at a glance.',
+        ),
+        FaqItemData(
+          categoryId: 'autorisations',
+          category: 'Android & iPhone Setup',
+          question: 'Is SMS checking mandatory?',
+          answer:
+              'No, it is completely optional. You can use the SMS Inspector whenever you receive a suspicious text message (fake delivery, fake bank alert) by pasting it into the tool.\n\nAll checks happen right on your phone: your private messages are never sent over the internet.',
         ),
       ];
     }

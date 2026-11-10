@@ -244,19 +244,6 @@ elif os.environ.get('POSTGRES_DB') and not IS_TESTING:
             'CONN_HEALTH_CHECKS': True,
         }
     }
-    # Configuration du nœud réplique en lecture si présent dans le cluster (Read Replica)
-    replica_host = os.environ.get('POSTGRES_REPLICA_HOST', '').strip()
-    if replica_host:
-        DATABASES['replica'] = {
-            'ENGINE': 'django.db.backends.postgresql',
-            'NAME': os.environ.get('POSTGRES_DB', 'shieldnet_db'),
-            'USER': os.environ.get('POSTGRES_USER', 'shieldnet_user'),
-            'PASSWORD': os.environ.get('POSTGRES_PASSWORD', ''),
-            'HOST': replica_host,
-            'PORT': os.environ.get('POSTGRES_REPLICA_PORT', os.environ.get('POSTGRES_PORT', '5432')),
-            'CONN_MAX_AGE': db_conn_max_age,
-            'CONN_HEALTH_CHECKS': True,
-        }
 else:
     DATABASES = {
         'default': {
@@ -264,9 +251,6 @@ else:
             'NAME': BASE_DIR / 'db.sqlite3',
         }
     }
-
-# Routeur de base de données Haute Disponibilité (Primary / Replica)
-DATABASE_ROUTERS = ['shield_api.routers.PrimaryReplicaDatabaseRouter']
 
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},

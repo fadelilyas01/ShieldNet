@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
-/// Painter vectoriel pur du logo ShieldNet.
-/// Rendu GPU natif, netteté vectorielle 100% à n'importe quelle résolution.
+/// Painter vectoriel haute précision du logo officiel ShieldNet.
+/// Architecture multicouche (Anneau Cobalt/Titane, Coeur Ardoise Facetté,
+/// Dôme Acoustique Télécom & Sceau Émeraude) avec rendu GPU natif.
 class ShieldLogoPainter extends CustomPainter {
   final bool isDark;
 
@@ -10,78 +11,158 @@ class ShieldLogoPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final scale = size.width / 128.0;
+    final scaleX = size.width / 128.0;
+    final scaleY = size.height / 128.0;
     canvas.save();
-    canvas.scale(scale, scale);
+    canvas.scale(scaleX, scaleY);
 
-    // 1. Corps du bouclier externe (Dégradé Bleu Sécurité)
+    // 1. Corps du bouclier externe (Armure Cobalt & Biseau Spéculaire)
     final outerPath = Path()
-      ..moveTo(64, 8)
-      ..lineTo(108, 24)
-      ..cubicTo(108, 68, 88, 102, 64, 120)
-      ..cubicTo(40, 102, 20, 68, 20, 24)
+      ..moveTo(64, 6)
+      ..lineTo(110, 22)
+      ..cubicTo(110, 70, 89, 104, 64, 122)
+      ..cubicTo(39, 104, 18, 70, 18, 22)
       ..close();
 
     final outerPaint = Paint()
+      ..isAntiAlias = true
       ..shader = const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xFF1D4ED8), Color(0xFF1E3A8A)],
-      ).createShader(const Rect.fromLTWH(20, 8, 88, 112));
+        colors: [
+          Color(0xFF3B82F6),
+          Color(0xFF2563EB),
+          Color(0xFF1D4ED8),
+          Color(0xFF1E3A8A),
+        ],
+        stops: [0.0, 0.35, 0.75, 1.0],
+      ).createShader(const Rect.fromLTWH(18, 6, 92, 116));
     canvas.drawPath(outerPath, outerPaint);
 
-    // 2. Bouclier intérieur (Contraste sombre & bordure fine)
+    // Bordure spéculaire externe haute définition
+    final outerRimPaint = Paint()
+      ..isAntiAlias = true
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          Colors.white.withValues(alpha: 0.42),
+          Colors.white.withValues(alpha: 0.08),
+        ],
+      ).createShader(const Rect.fromLTWH(18, 6, 92, 116));
+    canvas.drawPath(outerPath, outerRimPaint);
+
+    // 2. Coeur intérieur du bouclier (Voûte Ardoise Profonde & Facette Centrale)
     final innerPath = Path()
-      ..moveTo(64, 16)
-      ..lineTo(100, 29)
-      ..cubicTo(100, 66, 83, 95, 64, 110)
-      ..cubicTo(45, 95, 28, 66, 28, 29)
+      ..moveTo(64, 14)
+      ..lineTo(101, 27)
+      ..cubicTo(101, 67, 84, 96, 64, 112)
+      ..cubicTo(44, 96, 27, 67, 27, 27)
       ..close();
 
     final innerPaint = Paint()
-      ..color = const Color(0xFF0F172A)
-      ..style = PaintingStyle.fill;
+      ..isAntiAlias = true
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          Color(0xFF131F36),
+          Color(0xFF0B1120),
+          Color(0xFF070B14),
+        ],
+      ).createShader(const Rect.fromLTWH(27, 14, 74, 98));
     canvas.drawPath(innerPath, innerPaint);
 
+    // Demi-facette gauche subtile pour donner un relief horloger 3D au bouclier
+    final leftFacetPath = Path()
+      ..moveTo(64, 14)
+      ..lineTo(64, 112)
+      ..cubicTo(44, 96, 27, 67, 27, 27)
+      ..close();
+    final facetPaint = Paint()
+      ..isAntiAlias = true
+      ..color = Colors.white.withValues(alpha: 0.035)
+      ..style = PaintingStyle.fill;
+    canvas.drawPath(leftFacetPath, facetPaint);
+
+    // Liseré lumineux interne Cyan/Titane
     final innerBorder = Paint()
-      ..color = Colors.white.withValues(alpha: 0.15)
+      ..isAntiAlias = true
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          const Color(0xFF38BDF8).withValues(alpha: 0.35),
+          Colors.white.withValues(alpha: 0.08),
+        ],
+      ).createShader(const Rect.fromLTWH(27, 14, 74, 98))
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
+      ..strokeWidth = 1.5;
     canvas.drawPath(innerPath, innerBorder);
 
-    // 3. Ondes radio télécom
-    final wavePaint1 = Paint()
-      ..color = const Color(0xFF38BDF8)
+    // 3. Dôme d'ondes télécom (Filtrage Acoustique & Réseau)
+    final wavePaintOuter = Paint()
+      ..isAntiAlias = true
+      ..shader = const LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        colors: [Color(0xFF38BDF8), Color(0xFF60A5FA), Color(0xFF38BDF8)],
+      ).createShader(const Rect.fromLTWH(44, 30, 40, 40))
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 4.5
+      ..strokeWidth = 4.4
       ..strokeCap = StrokeCap.round;
 
-    final waveRect1 = Rect.fromCircle(center: const Offset(64, 52), radius: 16);
-    canvas.drawArc(waveRect1, 3.14159, 3.14159, false, wavePaint1);
+    final waveRectOuter = Rect.fromCircle(center: const Offset(64, 52), radius: 17.5);
+    canvas.drawArc(waveRectOuter, 3.40, 2.62, false, wavePaintOuter);
 
-    final wavePaint2 = Paint()
-      ..color = const Color(0xFF38BDF8).withValues(alpha: 0.7)
+    final wavePaintInner = Paint()
+      ..isAntiAlias = true
+      ..color = const Color(0xFF38BDF8).withValues(alpha: 0.80)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 4.0
+      ..strokeWidth = 3.8
       ..strokeCap = StrokeCap.round;
 
-    final waveRect2 = Rect.fromCircle(center: const Offset(64, 62), radius: 10);
-    canvas.drawArc(waveRect2, 3.14159, 3.14159, false, wavePaint2);
+    final waveRectInner = Rect.fromCircle(center: const Offset(64, 54), radius: 10.5);
+    canvas.drawArc(waveRectInner, 3.45, 2.52, false, wavePaintInner);
 
-    // 4. Crochet de validation vert sécurité
+    // Point focal de télémétrie au centre du dôme
+    final nodePaint = Paint()
+      ..isAntiAlias = true
+      ..color = const Color(0xFF7DD3FC)
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(const Offset(64, 55.5), 2.4, nodePaint);
+
+    // 4. Sceau de validation cryptographique Émeraude (Avec halo doux)
     final checkPath = Path()
-      ..moveTo(48, 76)
-      ..lineTo(59, 87)
-      ..lineTo(82, 60);
+      ..moveTo(46.5, 74.5)
+      ..lineTo(58.0, 86.0)
+      ..lineTo(83.5, 58.5);
+
+    final checkGlowPaint = Paint()
+      ..isAntiAlias = true
+      ..color = const Color(0xFF10B981).withValues(alpha: 0.28)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 10.0
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.5);
+    canvas.drawPath(checkPath, checkGlowPaint);
 
     final checkPaint = Paint()
+      ..isAntiAlias = true
       ..shader = const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xFF10B981), Color(0xFF059669)],
-      ).createShader(const Rect.fromLTWH(48, 60, 34, 27))
+        colors: [
+          Color(0xFF34D399),
+          Color(0xFF10B981),
+          Color(0xFF059669),
+        ],
+      ).createShader(const Rect.fromLTWH(46, 58, 38, 30))
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 7.0
+      ..strokeWidth = 7.2
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     canvas.drawPath(checkPath, checkPaint);
@@ -90,7 +171,7 @@ class ShieldLogoPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant ShieldLogoPainter oldDelegate) => oldDelegate.isDark != isDark;
 }
 
 /// Widget officiel ShieldNetLogo réutilisable dans toute l'application.

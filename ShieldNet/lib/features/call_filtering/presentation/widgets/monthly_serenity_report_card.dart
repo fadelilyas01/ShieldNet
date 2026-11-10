@@ -203,7 +203,7 @@ class _MonthlySerenityReportCardState extends ConsumerState<MonthlySerenityRepor
                 _buildStatPill(
                   icon: Icons.location_off_rounded,
                   color: AppTheme.accentCyan,
-                  label: isEn ? 'Area spoof' : 'Usurp. locales',
+                  label: isEn ? 'Fake local' : 'Faux voisins',
                   count: widget.neighborSpoofBlocked.toString(),
                   isDark: isDark,
                   textPrimary: textPrimary,

@@ -366,8 +366,8 @@ class HelpCenterPublicViewTests(TestCase):
         resp = self.client.get('/help/')
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "Centre d'Assistance & FAQ")
-        self.assertContains(resp, "CallScreeningService")
-        self.assertContains(resp, "Zéro-Connaissance")
+        self.assertContains(resp, "empreinte anonyme")
+        self.assertContains(resp, "Bouclier Strict")
 
     def test_faq_alias_rendering(self):
         resp = self.client.get('/faq/')

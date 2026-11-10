@@ -1172,7 +1172,7 @@
       <button class="tab-btn active" data-cat="all" role="tab" aria-selected="true" onclick="switchTab('all', this)">
         <i data-lucide="layout-grid" style="width:15px; height:15px;"></i>
         Toutes les rubriques
-        <span class="tab-count">9</span>
+        <span class="tab-count">10</span>
       </button>
       <button class="tab-btn" data-cat="protection" role="tab" aria-selected="false" onclick="switchTab('protection', this)">
         <i data-lucide="shield-check" style="width:15px; height:15px;"></i>
@@ -1186,13 +1186,13 @@
       </button>
       <button class="tab-btn" data-cat="urgences" role="tab" aria-selected="false" onclick="switchTab('urgences', this)">
         <i data-lucide="phone-call" style="width:15px; height:15px;"></i>
-        Urgences &amp; contestations
+        Urgences &amp; déblocage
         <span class="tab-count">2</span>
       </button>
       <button class="tab-btn" data-cat="autorisations" role="tab" aria-selected="false" onclick="switchTab('autorisations', this)">
         <i data-lucide="smartphone" style="width:15px; height:15px;"></i>
-        Autorisations
-        <span class="tab-count">2</span>
+        Réglages téléphone
+        <span class="tab-count">3</span>
       </button>
     </div>
   </div>
@@ -1321,8 +1321,8 @@
               qu'une fraction de seconde lorsqu'un appel arrive sur votre appareil.
             </p>
             <p>
-              Grâce à son moteur de vérification locale ultra-optimisé et à sa structure compacte (filtre de Bloom),
-              l'impact sur votre autonomie est <strong>inférieur à 0,5% par jour</strong>. C'est l'équivalent d'un détecteur de fumée :
+              Grâce à sa conception très légère sur votre téléphone, l'utilisation de la batterie est
+              <strong>inférieure à 0,5% par jour</strong>. C'est l'équivalent d'un détecteur de fumée :
               il veille en permanence sans dépenser d'énergie inutile.
             </p>
           </div>
@@ -1353,30 +1353,28 @@
           </button>
           <div class="faq-answer" role="region">
             <p>
-              <strong>Non, jamais.</strong> ShieldNet ne téléverse pas vos contacts, ne lit pas le contenu de vos messages
-              et ne conserve aucun historique nominatif sur des serveurs externes.
+              <strong>Non, jamais.</strong> ShieldNet ne copie pas vos contacts, ne lit pas vos messages personnels
+              et ne garde aucun historique de vos appels privés.
             </p>
             <p>
-              Pour vérifier un numéro suspect, l'application génère une <span class="inline-tag">empreinte anonyme</span>
-              — un code mathématique cryptographique irréversible (SHA-256). Seul ce code est confronté à la base de données.
-              Personne, pas même les ingénieurs de ShieldNet, ne peut retrouver votre numéro ou l'identité de vos correspondants.
+              Pour vérifier un numéro suspect, l'application utilise une <span class="inline-tag">empreinte anonyme</span>
+              impossible à inverser. Personne, pas même l'équipe de ShieldNet, ne peut connaître votre numéro ou l'identité de vos proches.
             </p>
           </div>
         </article>
 
         <article class="faq-item" data-category="confidentialite">
           <button class="faq-question" onclick="toggleFaq(this)" aria-expanded="false">
-            <span class="faq-question-text">Mes signalements de spam sont-ils vraiment anonymes ?</span>
+            <span class="faq-question-text">Mes signalements de numéros indésirables sont-ils anonymes ?</span>
             <i data-lucide="chevron-down" class="faq-chevron" style="width:18px; height:18px;"></i>
           </button>
           <div class="faq-answer" role="region">
             <p>
-              Oui, à 100%. Avant d'envoyer un signalement, votre téléphone convertit automatiquement le numéro en
-              <strong>empreinte mathématique à sens unique</strong>. C'est cette empreinte, associée à la catégorie de fraude,
-              qui alimente notre consensus communautaire.
+              Oui, à 100%. Lorsque vous signalez un numéro dérangeant, seul ce numéro est transmis sous forme anonyme
+              pour protéger les autres utilisateurs.
             </p>
             <p>
-              Aucun identifiant personnel, nom, adresse ou donnée de géolocalisation n'est associé au signalement.
+              Aucun nom, aucune adresse et aucune information personnelle ne sont attachés à votre signalement.
             </p>
           </div>
         </article>
@@ -1394,8 +1392,8 @@
             <i data-lucide="phone-call" style="width:20px; height:20px;"></i>
           </div>
           <div class="category-meta">
-            <h2 class="category-title" id="cat-urgences-title">Numéros importants &amp; contestations</h2>
-            <p class="category-desc">Numéros d'urgence, faux positifs et comment débloquer un appel légitime.</p>
+            <h2 class="category-title" id="cat-urgences-title">Numéros importants &amp; déblocage</h2>
+            <p class="category-desc">Numéros d'urgence et comment autoriser un appel légitime.</p>
           </div>
         </header>
 
@@ -1406,12 +1404,10 @@
           </button>
           <div class="faq-answer" role="region">
             <p>
-              <strong>C'est strictement impossible.</strong> Les services d'urgence (911, 112, 988, 811, etc.)
-              sont inscrits dans une liste de contournement prioritaire codée en dur dans l'application mobile.
+              <strong>C'est impossible.</strong> Les services d'urgence (911, 112, 988, 811, etc.) sont toujours autorisés en priorité absolue.
             </p>
             <p>
-              Cette liste est vérifiée <strong>en priorité absolue</strong> au niveau du système, avant toute évaluation
-              du filtre anti-spam. De plus, vos contacts enregistrés bénéficient par défaut d'une immunité totale.
+              De plus, toutes les personnes enregistrées dans votre carnet de contacts peuvent toujours vous joindre normalement.
             </p>
           </div>
         </article>
@@ -1423,18 +1419,17 @@
           </button>
           <div class="faq-answer" role="region">
             <p>
-              Dans l'application, ouvrez votre <strong>Journal d'appels</strong>, sélectionnez le numéro bloqué et cliquez
-              sur <strong>« Contester ce blocage »</strong> (Avis Sûr).
+              Dans l'application, ouvrez l'onglet <strong>Activité</strong>, touchez le numéro concerné et choisissez
+              <strong>« Débloquer »</strong> ou <strong>« Indiquer comme sûr »</strong>.
             </p>
             <p>
-              Notre algorithme de consensus prend immédiatement en compte votre avis. Dès que plusieurs utilisateurs confirment
-              la légitimité d'un numéro, celui-ci est retiré de la liste noire générale en moins de 10 minutes.
+              Le numéro pourra immédiatement vous appeler sans aucun blocage.
             </p>
           </div>
         </article>
       </section>
 
-      <!-- ─── CATÉGORIE 4 : Autorisations ─── -->
+      <!-- ─── CATÉGORIE 4 : Réglages sur Android & iPhone ─── -->
       <section
         id="autorisations"
         class="category-block"
@@ -1446,43 +1441,57 @@
             <i data-lucide="smartphone" style="width:20px; height:20px;"></i>
           </div>
           <div class="category-meta">
-            <h2 class="category-title" id="cat-autorisations-title">Autorisations système Android</h2>
-            <p class="category-desc">Pourquoi certaines permissions sont nécessaires pour agir à temps.</p>
+            <h2 class="category-title" id="cat-autorisations-title">Réglages sur Android &amp; iPhone</h2>
+            <p class="category-desc">Comment activer la protection et les raccourcis pratiques sur votre téléphone.</p>
           </div>
         </header>
 
         <article class="faq-item" data-category="autorisations">
           <button class="faq-question" onclick="toggleFaq(this)" aria-expanded="false">
-            <span class="faq-question-text">Pourquoi définir ShieldNet comme application de filtrage par défaut ?</span>
+            <span class="faq-question-text">Comment activer le blocage des appels sur Android et sur iPhone ?</span>
             <i data-lucide="chevron-down" class="faq-chevron" style="width:18px; height:18px;"></i>
           </button>
           <div class="faq-answer" role="region">
             <p>
-              Depuis Android 10, Google exige que toute application capable de couper la sonnerie d'un appel malveillant
-              possède le rôle officiel de filtrage d'appels (<span class="inline-tag">CallScreeningService</span>).
+              <strong>Sur Android :</strong> Au premier lancement, touchez simplement le bouclier central et acceptez que ShieldNet filtre vos appels.
+              Cela permet à votre téléphone de couper la sonnerie des appels indésirables sans jamais accéder à votre microphone ni à vos conversations.
             </p>
             <p>
-              Sans ce rôle, ShieldNet pourrait vous avertir après coup, mais ne pourrait pas empêcher votre téléphone de sonner
-              lors d'un appel de télémarketing ou d'escroquerie. Cette autorisation n'accorde aucun accès à votre microphone
-              ni à vos conversations.
+              <strong>Sur iPhone :</strong> Ouvrez les <strong>Réglages</strong> de votre iPhone, touchez <strong>Téléphone</strong>,
+              puis <strong>Blocage d'appels et identification</strong>, et activez l'interrupteur à côté de <strong>ShieldNet</strong>.
             </p>
           </div>
         </article>
 
         <article class="faq-item" data-category="autorisations">
           <button class="faq-question" onclick="toggleFaq(this)" aria-expanded="false">
-            <span class="faq-question-text">La permission de lecture des SMS est-elle obligatoire ?</span>
+            <span class="faq-question-text">Comment utiliser le bouton rapide dans mes notifications ou le raccourci d'écran d'accueil ?</span>
             <i data-lucide="chevron-down" class="faq-chevron" style="width:18px; height:18px;"></i>
           </button>
           <div class="faq-answer" role="region">
             <p>
-              Non, cette permission est <strong>totalement optionnelle</strong>. Elle est demandée uniquement si vous activez
-              l'<span class="inline-tag">Inspecteur de liens SMS</span> — un outil qui vous avertit lorsqu'un SMS contient
-              un lien de phishing suspect (fausse livraison, faux remboursement fiscal, etc.).
+              <strong>Bouton rapide (Android) :</strong> Glissez le haut de votre écran vers le bas pour ouvrir vos notifications,
+              appuyez sur le crayon de modification et ajoutez le bouton <strong>« Bouclier Strict »</strong>. Vous pourrez ainsi laisser sonner uniquement vos contacts en un seul geste.
             </p>
             <p>
-              Même activée, cette analyse est réalisée <strong>exclusivement en local sur votre appareil</strong>. Aucun contenu
-              de message n'est transmis sur internet.
+              <strong>Raccourci sur l'écran d'accueil :</strong> Maintenez votre doigt appuyé sur un espace vide de votre écran d'accueil,
+              choisissez <strong>Widgets</strong> et ajoutez ShieldNet pour voir d'un coup d'œil que vous êtes protégé.
+            </p>
+          </div>
+        </article>
+
+        <article class="faq-item" data-category="autorisations">
+          <button class="faq-question" onclick="toggleFaq(this)" aria-expanded="false">
+            <span class="faq-question-text">La vérification des SMS est-elle obligatoire ?</span>
+            <i data-lucide="chevron-down" class="faq-chevron" style="width:18px; height:18px;"></i>
+          </button>
+          <div class="faq-answer" role="region">
+            <p>
+              Non, elle est <strong>totalement facultative</strong>. Vous pouvez utiliser le Vérificateur de SMS uniquement lorsque vous recevez
+              un message douteux (fausse livraison de colis, fausse alerte bancaire) en le collant dans l'outil.
+            </p>
+            <p>
+              Toute la vérification se fait directement sur votre téléphone : vos messages privés ne sont jamais envoyés sur Internet.
             </p>
           </div>
         </article>
@@ -1620,11 +1629,11 @@
           à nos serveurs ni partagée avec des tiers publicitaires.
         </p>
 
-        <h3>2. Hachage cryptographique sur votre appareil</h3>
+        <h3>2. Protection anonyme sur votre appareil</h3>
         <p>
-          Lorsqu'un numéro entrant est vérifié ou signalé comme frauduleux, votre appareil calcule un condensé
-          cryptographique SHA-256 local. Seul ce code anonymisé et irréversible transite pour la mise à jour
-          des listes de consensus.
+          Lorsqu'un numéro entrant est vérifié ou signalé comme indésirable, votre appareil crée une empreinte
+          anonyme directement en local. Seule cette empreinte impossible à inverser est utilisée pour mettre à jour
+          la liste de protection.
         </p>
 
         <h3>3. Contacts téléphoniques protégés</h3>
@@ -1680,8 +1689,8 @@
 
         <h3>4. Disponibilité du service</h3>
         <p>
-          La base de données locale assure un fonctionnement continu hors-ligne. Les mises à jour du filtre de Bloom
-          sont distribuées périodiquement dès qu'une connectivité réseau sécurisée est disponible.
+          La base de données locale assure un fonctionnement continu hors-ligne. Les mises à jour de la liste de protection
+          sont distribuées périodiquement dès qu'une connexion Internet sécurisée est disponible.
         </p>
       </div>
     </div>

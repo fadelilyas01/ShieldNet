@@ -116,6 +116,38 @@ class PhoneNumberValidator {
     return false;
   }
 
+  /// Détecte l'usurpation de voisinage ("Neighbor Spoofing" / "Cluster Spoofing").
+  /// Retourne `true` si le numéro entrant partage le même préfixe local à 6 chiffres (NPA-NXX)
+  /// ou le même préfixe central (NXX) au sein d'un cluster d'indicatifs superposés avec le numéro de l'utilisateur.
+  static bool isNeighborSpoofing(String incomingNumber, String userNumber) {
+    final incDigits = incomingNumber.replaceAll(RegExp(r'\D'), '');
+    final usrDigits = userNumber.replaceAll(RegExp(r'\D'), '');
+
+    final inc10 = (incDigits.length == 11 && incDigits.startsWith('1')) ? incDigits.substring(1) : incDigits;
+    final usr10 = (usrDigits.length == 11 && usrDigits.startsWith('1')) ? usrDigits.substring(1) : usrDigits;
+
+    if (inc10.length != 10 || usr10.length != 10 || inc10 == usr10) {
+      return false;
+    }
+
+    // 1. Usurpation directe des 6 premiers chiffres (NPA + NXX identiques)
+    if (inc10.substring(0, 6) == usr10.substring(0, 6)) {
+      return true;
+    }
+
+    // 2. Usurpation par grappe régionale superposée (Overlay Cluster + même central NXX)
+    final incNpa = inc10.substring(0, 3);
+    final usrNpa = usr10.substring(0, 3);
+    final incNxx = inc10.substring(3, 6);
+    final usrNxx = usr10.substring(3, 6);
+
+    if (incNxx == usrNxx && isSameOverlayCluster(incNpa, usrNpa)) {
+      return true;
+    }
+
+    return false;
+  }
+
   /// Détermine si un numéro doit être BLOQUÉ PAR DÉFAUT
   /// (Si hors Canada/USA, arnaque Wangiri OU s'il est généré/usurpé)
   static bool shouldBlockByDefault(String rawPhoneNumber) {

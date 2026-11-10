@@ -56,14 +56,15 @@ class _BiometricEnrollmentSheetState extends State<BiometricEnrollmentSheet> {
   Future<void> _enableBiometrics() async {
     setState(() => _isLoading = true);
     final isEn = mounted ? Localizations.localeOf(context).languageCode == 'en' : false;
-    final authenticated = await _biometricService.authenticate(
+    final status = await _biometricService.authenticateWithStatus(
       reason: isEn
           ? 'Confirm your fingerprint or Face ID to enable ShieldNet unlock'
           : 'Confirmez votre empreinte ou Face ID pour activer le déverrouillage ShieldNet',
       biometricOnly: true,
+      isEn: isEn,
     );
 
-    if (authenticated) {
+    if (status == BiometricAuthStatus.authenticated) {
       await _biometricService.setBiometricEnabled(true);
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('shieldnet_biometric_enrolled_prompted', true);
@@ -93,6 +94,10 @@ class _BiometricEnrollmentSheetState extends State<BiometricEnrollmentSheet> {
         );
         widget.onCompleted?.call();
       }
+    } else if (status == BiometricAuthStatus.userCanceled) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     } else {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -100,8 +105,8 @@ class _BiometricEnrollmentSheetState extends State<BiometricEnrollmentSheet> {
           SnackBar(
             content: Text(
               isEn
-                  ? 'Biometric verification cancelled or not recognized. Try again.'
-                  : 'Vérification biométrique annulée ou non reconnue. Réessayez.',
+                  ? 'Biometric sensor could not verify your identity. Please try again.'
+                  : 'Empreinte ou visage non reconnu. Veuillez réessayer.',
             ),
             backgroundColor: AppTheme.accentOrange,
             behavior: SnackBarBehavior.floating,

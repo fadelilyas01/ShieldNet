@@ -123,6 +123,13 @@ class AppTheme {
       primaryColor: primaryColor,
       scaffoldBackgroundColor: backgroundLight,
       textTheme: baseTextTheme,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        },
+      ),
       colorScheme: const ColorScheme.light(
         primary: primaryColor,
         secondary: accentGreen,
@@ -212,6 +219,13 @@ class AppTheme {
       primaryColor: primaryColor,
       scaffoldBackgroundColor: backgroundDark,
       textTheme: baseDarkTextTheme,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        },
+      ),
       colorScheme: const ColorScheme.dark(
         primary: primaryColor,
         secondary: accentGreen,

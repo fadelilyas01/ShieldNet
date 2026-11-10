@@ -18,6 +18,7 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true"
         android:networkSecurityConfig="@xml/network_security_config">
 
         <activity
@@ -91,6 +92,18 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/shieldnet_appwidget_info" />
         </receiver>
+
+        <!-- Tuile de Configuration Rapide Android (Quick Settings Tile : Mode Bouclier Strict) -->
+        <service
+            android:name=".ShieldNetTileService"
+            android:label="Bouclier Strict ShieldNet"
+            android:icon="@mipmap/ic_launcher"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <meta-data
             android:name="flutterEmbedding"

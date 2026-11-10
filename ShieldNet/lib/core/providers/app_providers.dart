@@ -8,8 +8,6 @@ import '../services/call_screening_service.dart';
 import '../services/background_sync_service.dart';
 import '../services/citizen_impact_service.dart';
 import '../services/offline_sync_service.dart';
-import '../services/home_widget_sync_service.dart';
-import '../security/device_integrity_checker.dart';
 import '../security/bloom_filter_client.dart';
 import '../models/regional_threat.dart';
 import '../services/regional_compliance_service.dart';
@@ -297,37 +295,6 @@ final seniorModeProvider = Provider<bool>((ref) {
   return ref.watch(appSettingsProvider).seniorMode;
 });
 
-/// Notifier pour l'activation de la synchronisation automatique en arrière-plan
-class AutoSyncNotifier extends StateNotifier<bool> {
-  AutoSyncNotifier() : super(true) {
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final enabled = await BackgroundSyncService.instance.isAutoSyncEnabled();
-      state = enabled;
-    } catch (_) {}
-  }
-
-  Future<void> toggle(bool enabled) async {
-    try {
-      await BackgroundSyncService.instance.setAutoSyncEnabled(enabled);
-      state = enabled;
-    } catch (_) {}
-  }
-}
-
-/// Provider pour le statut de synchronisation automatique
-final autoSyncProvider = StateNotifierProvider<AutoSyncNotifier, bool>((ref) {
-  return AutoSyncNotifier();
-});
-
-/// Provider pour le service de synchronisation hors-ligne
-final offlineSyncServiceProvider = Provider<OfflineSyncService>((ref) {
-  return OfflineSyncService.instance;
-});
-
 /// Provider pour observer le nombre d'éléments en attente dans la file d'attente hors-ligne
 final offlineQueueCountProvider = FutureProvider.autoDispose<int>((ref) async {
   return await OfflineSyncService.instance.getPendingCount();
@@ -336,16 +303,6 @@ final offlineQueueCountProvider = FutureProvider.autoDispose<int>((ref) async {
 /// Provider pour les statistiques d'impact citoyen
 final citizenImpactProvider = FutureProvider.autoDispose.family<CitizenImpactData, int>((ref, localBlockedCount) async {
   return CitizenImpactService.getImpactData(localBlockedSpams: localBlockedCount);
-});
-
-/// Provider pour l'intégrité de l'appareil (Root / Jailbreak detection)
-final deviceIntegrityProvider = FutureProvider.autoDispose<DeviceIntegrityResult>((ref) async {
-  return await DeviceIntegrityChecker.checkIntegrity();
-});
-
-/// Provider pour les données publiées au widget d'accueil Android
-final homeWidgetDataProvider = FutureProvider.autoDispose<HomeWidgetData>((ref) async {
-  return await HomeWidgetSyncService.getWidgetData();
 });
 
 /// Provider pour les alertes et menaces téléphoniques régionales

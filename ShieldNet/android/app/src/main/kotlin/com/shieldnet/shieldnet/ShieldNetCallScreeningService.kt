@@ -20,7 +20,7 @@ class ShieldNetCallScreeningService : CallScreeningService() {
             setOf("514", "438", "263"), // Montréal
             setOf("418", "581", "367"), // Québec
             setOf("450", "579", "354"), // Laval / Montérégie
-            setOf("819", "873"),        // Sherbrooke / Estrie / Mauricie
+            setOf("819", "873", "468"), // Gatineau / Sherbrooke / Estrie / Mauricie
             setOf("416", "647", "437"), // Toronto Central
             setOf("905", "289", "365"), // GTA Couronne
             setOf("613", "343", "753"), // Ottawa / Région de l'Est

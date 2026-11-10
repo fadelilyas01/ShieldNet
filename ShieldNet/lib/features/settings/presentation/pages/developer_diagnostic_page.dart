@@ -5,7 +5,6 @@ import '../../../../core/providers/app_providers.dart';
 import '../../../../core/database/database_helper.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shield_card.dart';
-import 'observability_page.dart';
 
 /// Console de Diagnostic Technique & Outils Avancés (Standard Senior Engineer / DevTools)
 class DeveloperDiagnosticPage extends ConsumerStatefulWidget {
@@ -631,51 +630,6 @@ class _DeveloperDiagnosticPageState extends ConsumerState<DeveloperDiagnosticPag
                     ],
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // 5. Activité & Statistiques du Bouclier
-          _buildCard(
-            cardBg: cardBg,
-            borderColor: borderColor,
-            isDark: isDark,
-            children: [
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                leading: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF8B5CF6).withValues(alpha: isDark ? 0.2 : 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Icons.insights_rounded, color: Color(0xFFA78BFA), size: 22),
-                ),
-                title: Text(
-                  isEn ? 'Protection Activity & Logs' : 'Rapport d\'Activité du Bouclier',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                    color: AppTheme.textPrimary(isDark),
-                  ),
-                ),
-                subtitle: Text(
-                  isEn
-                      ? 'Detailed breakdown of blocked calls and shield efficiency'
-                      : 'Consultez les appels indésirables évités et l\'efficacité du bouclier',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: AppTheme.textSecondary(isDark),
-                  ),
-                ),
-                trailing: Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppTheme.textSecondary(isDark)),
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const ObservabilityPage()),
-                  );
-                },
-              ),
             ],
           ),
         ],

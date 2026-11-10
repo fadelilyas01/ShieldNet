@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
@@ -15,7 +16,7 @@ import 'shield_button.dart';
 
 /// Écran de reverrouillage de session après inactivité de plus de 5 minutes
 /// Supporte le déverrouillage prioritaire par biométrie stylisée (Face ID / Empreinte),
-/// le déverrouillage par mot de passe en cas d'échec, et la récupération de mot de passe oublié.
+/// le déverrouillage par mot de passe avec rate-limiting anti-brute force, et la récupération de mot de passe oublié.
 class SessionLockScreen extends ConsumerStatefulWidget {
   final UserModel user;
   final VoidCallback onUnlocked;
@@ -45,6 +46,15 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
   bool _hasPromptedBiometrics = false;
   FaceScanStatus _faceScanStatus = FaceScanStatus.idle;
 
+  // Protection anti-brute force sur le mot de passe (max 3 essais avant verrouillage temporisé de 30s)
+  static const int _maxPasswordAttempts = 3;
+  static const int _lockoutDurationSeconds = 30;
+  int _failedPasswordAttempts = 0;
+  int _lockoutRemainingSeconds = 0;
+  Timer? _lockoutTimer;
+
+  bool get _isPasswordLockedOut => _lockoutRemainingSeconds > 0;
+
   @override
   void initState() {
     super.initState();
@@ -58,32 +68,31 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
 
   @override
   void dispose() {
+    _lockoutTimer?.cancel();
     _passwordController.dispose();
     super.dispose();
   }
 
-  /// Détecte la biométrie matérielle et propose automatiquement l'authentification au lancement
+  /// Détecte la biométrie matérielle en une seule passe IPC mise en cache et propose l'authentification
   Future<void> _checkBiometricsAndPrompt() async {
-    final available = await _biometricService.isBiometricsAvailable();
-    final hasFace = await _biometricService.hasFaceBiometrics();
-    final hasFinger = await _biometricService.hasFingerprintBiometrics();
-    final primaryType = await _biometricService.getPrimaryBiometricType();
+    final caps = await _biometricService.getCapabilities();
 
     if (mounted) {
       setState(() {
-        _isBiometricsAvailable = available;
-        _hasFaceBiometrics = hasFace;
-        _hasFingerprint = hasFinger;
-        _primaryBiometricType = primaryType ?? (hasFinger ? BiometricType.fingerprint : (hasFace ? BiometricType.face : null));
+        _isBiometricsAvailable = caps.isAvailable;
+        _hasFaceBiometrics = caps.hasFace;
+        _hasFingerprint = caps.hasFingerprint;
+        _primaryBiometricType = caps.primaryType ??
+            (caps.hasFingerprint ? BiometricType.fingerprint : (caps.hasFace ? BiometricType.face : null));
       });
     }
 
-    if (available) {
+    if (caps.isAvailable) {
       _authenticateWithBiometrics();
     }
   }
 
-  /// Authentification biométrique stylisée (Face ID & Empreinte compatibles Class 2/3)
+  /// Authentification biométrique industrielle (Distinction annulation / lockout / succès)
   Future<void> _authenticateWithBiometrics() async {
     if (_isAuthenticatingBiometrics) return;
     final isEn = mounted ? Localizations.localeOf(context).languageCode == 'en' : false;
@@ -97,41 +106,70 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
     try {
       final isFinger = _primaryBiometricType == BiometricType.fingerprint || (_hasFingerprint && !_hasFaceBiometrics);
       final reason = isFinger
-          ? (isEn ? 'Touch the fingerprint sensor to unlock ShieldNet' : 'Confirmez votre empreinte pour déverrouiller ShieldNet')
-          : (isEn ? 'Confirm your identity with Face ID or biometric unlock' : 'Confirmez votre identité par biométrie pour déverrouiller ShieldNet');
+          ? (isEn ? 'Touch the certified fingerprint sensor to unlock ShieldNet' : 'Confirmez votre empreinte pour déverrouiller ShieldNet')
+          : (isEn ? 'Confirm your identity with Face ID to unlock ShieldNet' : 'Confirmez votre identité avec Face ID pour déverrouiller ShieldNet');
 
-      final success = await _biometricService.authenticate(
+      final status = await _biometricService.authenticateWithStatus(
         reason: reason,
-        biometricOnly: false, // Essentiel : autorise la reconnaissance faciale Android Class 2 (Weak)
+        biometricOnly: true, // Exige strictement le capteur matériel Class 3 (Empreinte Android / Face ID 3D iOS)
         isEn: isEn,
       );
 
-      if (success) {
-        if (mounted) {
+      if (!mounted) return;
+
+      switch (status) {
+        case BiometricAuthStatus.authenticated:
           setState(() => _faceScanStatus = FaceScanStatus.success);
-        }
-        await Future.delayed(const Duration(milliseconds: 350));
-        await SessionTimeoutService.instance.unlockSession();
-        if (mounted) {
-          widget.onUnlocked();
-        }
-      } else {
-        if (mounted) {
+          await Future.delayed(const Duration(milliseconds: 300));
+          await SessionTimeoutService.instance.unlockSession();
+          if (mounted) {
+            widget.onUnlocked();
+          }
+          break;
+
+        case BiometricAuthStatus.userCanceled:
+          // L'utilisateur a choisi "Utiliser le mot de passe" ou fermé la feuille système : aucune erreur rouge
+          setState(() {
+            _faceScanStatus = FaceScanStatus.idle;
+            _errorMessage = null;
+          });
+          break;
+
+        case BiometricAuthStatus.lockedOut:
+        case BiometricAuthStatus.permanentlyLockedOut:
+          setState(() {
+            _faceScanStatus = FaceScanStatus.failed;
+            _errorMessage = isEn
+                ? 'Biometric sensor temporarily locked after multiple attempts. Please unlock using your account password below.'
+                : 'Capteur biométrique temporairement verrouillé par sécurité. Veuillez saisir votre mot de passe ci-dessous.';
+          });
+          break;
+
+        case BiometricAuthStatus.notAvailable:
+          setState(() {
+            _faceScanStatus = FaceScanStatus.idle;
+            _errorMessage = isEn
+                ? 'Biometric sensor unavailable right now. Please enter your password.'
+                : 'Capteur biométrique indisponible pour le moment. Veuillez saisir votre mot de passe.';
+          });
+          break;
+
+        case BiometricAuthStatus.failed:
           setState(() {
             _faceScanStatus = FaceScanStatus.failed;
             _errorMessage = isEn
                 ? (isFinger ? 'Fingerprint not recognized. Please retry or enter your password.' : 'Biometric identity not recognized. Please retry or enter your password.')
                 : (isFinger ? 'Empreinte non reconnue. Réessayez ou utilisez votre mot de passe.' : 'Biométrie non reconnue. Réessayez ou utilisez votre mot de passe.');
           });
-        }
+          break;
       }
     } catch (e) {
       if (mounted) {
         setState(() {
           _faceScanStatus = FaceScanStatus.failed;
           _errorMessage = isEn
-              ? 'Biometric verification error. Please enter your password.'
-              : 'Erreur biométrique. Veuillez saisir votre mot de passe.';
+              ? 'Biometric verification interrupted. Please enter your password.'
+              : 'Vérification biométrique interrompue. Veuillez saisir votre mot de passe.';
         });
       }
     } finally {
@@ -141,8 +179,35 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
     }
   }
 
-  /// Déverrouillage alternatif par mot de passe
+  void _startPasswordLockout() {
+    _lockoutTimer?.cancel();
+    setState(() {
+      _lockoutRemainingSeconds = _lockoutDurationSeconds;
+    });
+    _lockoutTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_lockoutRemainingSeconds <= 1) {
+        timer.cancel();
+        setState(() {
+          _lockoutRemainingSeconds = 0;
+          _failedPasswordAttempts = 0;
+          _errorMessage = null;
+        });
+      } else {
+        setState(() {
+          _lockoutRemainingSeconds--;
+        });
+      }
+    });
+  }
+
+  /// Déverrouillage alternatif par mot de passe avec protection anti-brute force
   Future<void> _unlockWithPassword() async {
+    if (_isPasswordLockedOut) return;
+
     final password = _passwordController.text.trim();
     final isEn = Localizations.localeOf(context).languageCode == 'en';
 
@@ -160,6 +225,8 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
 
     try {
       await ref.read(authNotifierProvider.notifier).login(widget.user.email, password);
+      _lockoutTimer?.cancel();
+      _failedPasswordAttempts = 0;
       await SessionTimeoutService.instance.unlockSession();
       AppHaptics.success();
 
@@ -169,10 +236,25 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
     } catch (e) {
       if (mounted) {
         AppHaptics.error();
-        setState(() {
-          _isLoadingPassword = false;
-          _errorMessage = e.toString().replaceAll('Exception: ', '');
-        });
+        _failedPasswordAttempts++;
+        if (_failedPasswordAttempts >= _maxPasswordAttempts) {
+          setState(() {
+            _isLoadingPassword = false;
+            _errorMessage = isEn
+                ? 'Too many unsuccessful attempts. Password unlock is paused for $_lockoutDurationSeconds seconds.'
+                : 'Trop de tentatives infructueuses. Saisie verrouillée par sécurité pendant $_lockoutDurationSeconds secondes.';
+          });
+          _startPasswordLockout();
+        } else {
+          final remaining = _maxPasswordAttempts - _failedPasswordAttempts;
+          final rawMsg = e.toString().replaceAll('Exception: ', '');
+          setState(() {
+            _isLoadingPassword = false;
+            _errorMessage = isEn
+                ? '$rawMsg ($remaining ${remaining == 1 ? 'attempt' : 'attempts'} left)'
+                : '$rawMsg ($remaining ${remaining == 1 ? 'essai restant' : 'essais restants'})';
+          });
+        }
       }
     }
   }
@@ -397,6 +479,7 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
                   TextField(
                     controller: _passwordController,
                     obscureText: _obscurePassword,
+                    enabled: !_isPasswordLockedOut && !_isLoadingPassword,
                     decoration: InputDecoration(
                       labelText: isEn ? 'Account Password' : 'Mot de passe du compte',
                       prefixIcon: const Icon(Icons.lock_outline_rounded),
@@ -413,11 +496,15 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
                   const SizedBox(height: 12),
 
                   ShieldButton(
-                    onPressed: _isLoadingPassword ? null : _unlockWithPassword,
+                    onPressed: (_isLoadingPassword || _isPasswordLockedOut) ? null : _unlockWithPassword,
                     isLoading: _isLoadingPassword,
                     loadingLabel: isEn ? 'Unlocking session...' : 'Déverrouillage...',
-                    icon: const Icon(Icons.lock_open_rounded, size: 18),
-                    label: isEn ? 'Unlock with Password' : 'Déverrouiller avec le mot de passe',
+                    icon: Icon(_isPasswordLockedOut ? Icons.timer_outlined : Icons.lock_open_rounded, size: 18),
+                    label: _isPasswordLockedOut
+                        ? (isEn
+                            ? 'Locked — Retry in ${_lockoutRemainingSeconds}s'
+                            : 'Verrouillé — Réessayez dans ${_lockoutRemainingSeconds}s')
+                        : (isEn ? 'Unlock with Password' : 'Déverrouiller avec le mot de passe'),
                     fullWidth: true,
                     size: ShieldButtonSize.medium,
                     variant: _isBiometricsAvailable ? ShieldButtonVariant.secondary : ShieldButtonVariant.primary,

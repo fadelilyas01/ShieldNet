@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/database/database_helper.dart';
 import '../../../../core/security/crypto_utils.dart';
+import '../../../../core/security/phone_number_validator.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -53,11 +55,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Différer les I/O secondaires pour garantir une fluidité absolue dès le lancement (60 fps)
+      // Différer les I/O secondaires pour garantir une fluidité absolue dès le lancement (60 fps).
+      // Aucun accès automatique au presse-papier au démarrage pour éviter la bannière système intrusive (Android 14+ / iOS 16+).
       _initTimer = Timer(const Duration(milliseconds: 700), () {
         if (mounted) {
           _loadInterceptedMetrics();
-          _checkClipboard();
         }
       });
     });
@@ -82,7 +84,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
         ref.read(protectionStatusProvider.notifier).checkStatus();
         _loadInterceptedMetrics();
       }
-      _checkClipboard();
     }
   }
 
@@ -266,6 +267,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     );
 
     try {
+      final prefs = await SharedPreferences.getInstance();
+      final userPhone = prefs.getString('user_phone_number') ?? prefs.getString('flutter.user_phone_number') ?? '';
+      final isNeighborSpoof = userPhone.isNotEmpty && PhoneNumberValidator.isNeighborSpoofing(rawPhone, userPhone);
       final checkUseCase = ref.read(checkNumberUseCaseProvider);
       final analysisEither = await checkUseCase(rawPhone);
 
@@ -279,8 +283,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
           );
         },
         (analysis) {
-          final isSpam = analysis.isSpam;
-          final isWhitelisted = analysis.isWhitelisted;
+          final isSpam = analysis.isSpam || isNeighborSpoof;
+          final isWhitelisted = analysis.isWhitelisted && !isNeighborSpoof;
+          final effectiveRiskScore = isNeighborSpoof && analysis.riskScore < 85 ? 85 : analysis.riskScore;
 
           showDialog(
             context: context,
@@ -301,7 +306,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                     child: Text(
                       isWhitelisted
                           ? (l10n?.dialogVerified ?? 'Numéro Vérifié')
-                          : (isSpam ? (l10n?.dialogSpamDetected ?? 'Attention : Spam Détecté') : (l10n?.dialogSafeNumber ?? 'Numéro Sûr')),
+                          : (isNeighborSpoof
+                              ? (isEn ? 'Fake Local Number' : 'Faux numéro de votre région')
+                              : (isSpam ? (l10n?.dialogSpamDetected ?? 'Attention : Spam Détecté') : (l10n?.dialogSafeNumber ?? 'Numéro Sûr'))),
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                     ),
                   ),
@@ -326,7 +333,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            'Risque ${analysis.riskScore}%',
+                            'Risque $effectiveRiskScore%',
                             style: const TextStyle(
                               color: AppTheme.accentRed,
                               fontWeight: FontWeight.bold,
@@ -336,7 +343,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                         ),
                     ],
                   ),
-                  if (analysis.algorithmicResult.detectedAnomalies.isNotEmpty) ...[
+                  if (isNeighborSpoof || analysis.algorithmicResult.detectedAnomalies.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Container(
                       padding: const EdgeInsets.all(8),
@@ -350,7 +357,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
-                              analysis.algorithmicResult.primaryRiskFactor,
+                              isNeighborSpoof
+                                  ? (isEn
+                                      ? 'Warning: this caller copies the first digits of your phone number.'
+                                      : 'Attention : ce numéro copie le début du vôtre pour vous tromper.')
+                                  : analysis.algorithmicResult.primaryRiskFactor,
                               style: const TextStyle(fontSize: 11, color: AppTheme.accentOrange, fontWeight: FontWeight.w600),
                             ),
                           ),
@@ -475,6 +486,27 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
       appBar: AppBar(
         title: const ShieldNetLogo.withText(size: 26, fontSize: 18),
         actions: [
+          ShieldIconButton(
+            icon: Icons.content_paste_search_rounded,
+            tooltip: isEn ? 'Scan copied number or SMS' : 'Analyser le numéro ou SMS copié',
+            onPressed: () async {
+              _dismissedClipboardContent = null;
+              await _checkClipboard();
+              if (!context.mounted) return;
+              if (_detectedClipboardContent == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      isEn
+                          ? 'No phone number or suspicious link found in clipboard.'
+                          : 'Aucun numéro ou lien suspect détecté dans le presse-papier.',
+                    ),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              }
+            },
+          ),
           ShieldIconButton(
             icon: Icons.search_rounded,
             tooltip: l10n?.dialogCheckNumber ?? (isEn ? 'Verify a number' : 'Vérifier un numéro'),
@@ -609,102 +641,40 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
             ),
 
             // BANDEAU MODE SÉNIORS / ACCESSIBILITÉ RENFORCÉE
-            if (isSeniorMode) ...[
+            if (isSeniorMode)
               Container(
                 margin: const EdgeInsets.only(bottom: 18),
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.16 : 0.08),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppTheme.primaryColor, width: 2),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppTheme.primaryColor, width: 1.8),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: AppTheme.primaryColor.withValues(alpha: 0.18),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(Icons.accessibility_new_rounded, color: AppTheme.primaryColor, size: 28),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                l10n?.seniorModeActiveTitle ?? 'Mode Simplifié Actif',
-                                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: AppTheme.primaryColor),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                isEn
-                                    ? 'High readability & automatic peace of mind.'
-                                    : 'Lisibilité renforcée & protection silencieuse.',
-                                style: const TextStyle(fontSize: 13, color: Colors.grey, fontWeight: FontWeight.w600),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    const Divider(height: 1),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        const Icon(Icons.check_circle_rounded, color: AppTheme.accentGreen, size: 18),
-                        const SizedBox(width: 8),
+                        const Icon(Icons.accessibility_new_rounded, color: AppTheme.primaryColor, size: 26),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            isEn ? 'Your family & contacts can always reach you' : 'Vos proches peuvent vous appeler normalement',
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                            l10n?.seniorModeActiveTitle ?? (isEn ? 'Simplified Mode Active' : 'Mode Simplifié Actif'),
+                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AppTheme.primaryColor),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        const Icon(Icons.check_circle_rounded, color: AppTheme.accentGreen, size: 18),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            isEn ? 'Scammers and automated bots are blocked in silence' : 'Les arnaques et robots sont bloqués sans sonnerie',
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        const Icon(Icons.check_circle_rounded, color: AppTheme.accentGreen, size: 18),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            isEn ? 'Emergency numbers (911, 811) are strictly allowed' : 'Urgences 911 et santé 811 toujours autorisés',
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    ShieldButton.primary(
-                      icon: const Icon(Icons.phone_in_talk_rounded, size: 20),
-                      label: isEn ? 'Check an Unknown Number' : 'Vérifier un numéro suspect',
-                      fullWidth: true,
-                      size: ShieldButtonSize.large,
-                      onPressed: () => _showQuickVerificationDialog(context),
+                    const SizedBox(height: 6),
+                    Text(
+                      isEn
+                          ? 'Your family & 911 can always reach you. Scammers are blocked silently.'
+                          : 'Vos proches et le 911 peuvent toujours vous joindre. Les arnaques sont bloquées en silence.',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
               ),
-            ],
 
             // BANDEAU ALERTE MENACES RÉGIONALES (SPOOFING CIBLÉ)
             regionalThreatsAsync.maybeWhen(

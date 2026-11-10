@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/app_providers.dart';
-import '../../../../core/services/observability_service.dart';
 import '../../../../core/theme/app_theme.dart';
 
 /// Page Visuelle de Conformité Légale, Vie Privée et Éthique
@@ -15,12 +14,6 @@ class LegalCompliancePage extends ConsumerStatefulWidget {
 }
 
 class _LegalCompliancePageState extends ConsumerState<LegalCompliancePage> {
-  @override
-  void initState() {
-    super.initState();
-    ObservabilityService.instance.recordFeatureUsage('compliance_check');
-  }
-
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;

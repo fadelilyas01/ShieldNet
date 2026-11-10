@@ -3,9 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../core/services/sms_phishing_detector.dart';
-import '../../../../core/services/demo_mode_service.dart';
-import '../../../../core/services/regional_compliance_service.dart';
-import '../../../../core/services/observability_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../controllers/sms_inspector_controller.dart';
@@ -71,7 +68,6 @@ class _SmsInspectorPageState extends ConsumerState<SmsInspectorPage> with SafeSt
     if (text.isEmpty) return;
 
     HapticFeedback.mediumImpact();
-    ObservabilityService.instance.recordFeatureUsage('sms_inspection');
     final lang = Localizations.localeOf(context).languageCode;
     ref.read(smsInspectorProvider.notifier).analyze(text, languageCode: lang);
   }
@@ -91,13 +87,6 @@ class _SmsInspectorPageState extends ConsumerState<SmsInspectorPage> with SafeSt
     final isEn = (l10n?.localeName == 'en') || (Localizations.localeOf(context).languageCode == 'en');
     final cardBg = AppTheme.cardBg(isDark);
     final borderColor = AppTheme.borderColor(isDark);
-
-    final regionalState = ref.watch(regionalComplianceProvider);
-    final user = ref.watch(authNotifierProvider);
-    final country = (user?.country ?? regionalState.country).trim().toUpperCase();
-    final provinceOrState = (user?.provinceOrState ?? regionalState.provinceOrState).trim().toUpperCase();
-    final provinceName = regionalState.getLocalizedProvinceName(isEn ? 'en' : 'fr');
-    final countryFlag = regionalState.countryFlag;
 
     return Scaffold(
       appBar: AppBar(
@@ -176,60 +165,6 @@ class _SmsInspectorPageState extends ConsumerState<SmsInspectorPage> with SafeSt
                   ),
                 ),
               ],
-            ),
-          ),
-          // Échantillons de démonstration (Scénarios réels calibrés selon la région sélectionnée)
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  isEn
-                      ? 'REGIONAL SMS SCAM SAMPLES ($countryFlag $provinceName)'
-                      : 'EXEMPLES DE SMS FRAUDULEUX RÉELS ($countryFlag $provinceName)',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppTheme.textSecondary(isDark), letterSpacing: 0.8),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Tooltip(
-                message: isEn ? 'Calibrated for $provinceName' : 'Calibré pour $provinceName',
-                child: const Icon(Icons.location_on_rounded, size: 14, color: AppTheme.accentCyan),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: DemoModeService.getDemoSmsSamples(
-                isEn: isEn,
-                country: country,
-                provinceOrState: provinceOrState,
-              ).map((sample) {
-                final isDangerous = sample['risk'] == 'DANGEROUS';
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ActionChip(
-                    avatar: Icon(
-                      isDangerous ? Icons.warning_rounded : Icons.verified_user_rounded,
-                      size: 14,
-                      color: isDangerous ? AppTheme.accentRed : AppTheme.accentGreen,
-                    ),
-                    label: Text(
-                      sample['title'] as String,
-                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
-                    ),
-                    backgroundColor: cardBg,
-                    side: BorderSide(color: borderColor),
-                    onPressed: () {
-                      HapticFeedback.selectionClick();
-                      _textController.text = sample['text'] as String;
-                      final lang = Localizations.localeOf(context).languageCode;
-                      ref.read(smsInspectorProvider.notifier).analyze(sample['text'] as String, languageCode: lang);
-                    },
-                  ),
-                );
-              }).toList(),
             ),
           ),
           const SizedBox(height: 16),
@@ -410,11 +345,14 @@ class _SmsInspectorPageState extends ConsumerState<SmsInspectorPage> with SafeSt
             ),
             const SizedBox(height: 8),
             ...res.extractedUrls.map((u) {
-              final uri = Uri.tryParse(u);
-              final host = uri?.host.toLowerCase() ?? u;
-              final isHttp = u.startsWith('http://');
-              final isShortener = ['bit.ly', 'tinyurl.com', 'is.gd', 't.co', 'cutt.ly', 'rb.gy'].any((s) => host.contains(s));
-              final isSuspiciousTld = ['.top', '.xyz', '.ru', '.cn', '.cc', '.live', '.work', '.click'].any((tld) => host.endsWith(tld));
+              final uri = Uri.tryParse(u.startsWith('http') ? u : 'https://$u');
+              final host = uri?.host.toLowerCase() ?? u.toLowerCase();
+              final isHttp = u.toLowerCase().startsWith('http://');
+              final isShortener = ['bit.ly', 'tinyurl.com', 'is.gd', 't.co', 'cutt.ly', 'rb.gy', 'rebrand.ly', 'shorturl.at']
+                  .any((s) => host.contains(s));
+              final isSuspiciousTld = ['.top', '.xyz', '.ru', '.cn', '.cc', '.live', '.work', '.click', '.loan', '.zip']
+                  .any((tld) => host.endsWith(tld));
+              final isHomographOrPunycode = host.contains('xn--') || RegExp(r'[^\x00-\x7F]').hasMatch(u);
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 8),
@@ -434,7 +372,7 @@ class _SmsInspectorPageState extends ConsumerState<SmsInspectorPage> with SafeSt
                         Expanded(
                           child: Text(
                             u,
-                            style: const TextStyle(fontSize: 12, fontFamily: 'monospace', color: Colors.red, fontWeight: FontWeight.bold),
+                            style: const TextStyle(fontSize: 12, color: Colors.red, fontWeight: FontWeight.bold),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -446,9 +384,14 @@ class _SmsInspectorPageState extends ConsumerState<SmsInspectorPage> with SafeSt
                       spacing: 6,
                       runSpacing: 4,
                       children: [
+                        if (isHomographOrPunycode)
+                          _buildReputationTag(
+                            isEn ? 'Disguised website address' : 'Adresse web déguisée (fausses lettres)',
+                            Colors.red,
+                          ),
                         if (isHttp)
                           _buildReputationTag(
-                            isEn ? 'Unsecured link (HTTP)' : 'Site web non sécurisé (HTTP)',
+                            isEn ? 'Unsecured website' : 'Site web non sécurisé',
                             Colors.red,
                           ),
                         if (isShortener)
@@ -458,10 +401,10 @@ class _SmsInspectorPageState extends ConsumerState<SmsInspectorPage> with SafeSt
                           ),
                         if (isSuspiciousTld)
                           _buildReputationTag(
-                            isEn ? 'Suspicious website address' : 'Adresse web suspecte',
+                            isEn ? 'Suspicious website address' : 'Adresse web douteuse',
                             Colors.red,
                           ),
-                        _buildReputationTag('${isEn ? "Website: " : "Site : "}$host', Colors.grey),
+                        _buildReputationTag('${isEn ? "Website: " : "Site : "}$host', Colors.blueGrey),
                       ],
                     ),
                   ],

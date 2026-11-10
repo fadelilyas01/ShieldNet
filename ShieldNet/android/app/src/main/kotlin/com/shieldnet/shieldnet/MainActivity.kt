@@ -5,8 +5,12 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -115,35 +119,136 @@ class MainActivity : FlutterFragmentActivity() {
         }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SECURITY_CHANNEL).setMethodCallHandler { call, result ->
-            if (call.method == "setCryptoSalt") {
-                val salt = call.argument<String>("salt")
-                if (salt != null) {
-                    ShieldNetDatabaseHelper.setCachedSalt(salt)
-                    Thread {
-                        try {
-                            val masterKey = MasterKey.Builder(applicationContext)
-                                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                                .build()
-                            
-                            val sharedPreferences = EncryptedSharedPreferences.create(
-                                applicationContext,
-                                "shieldnet_secure_prefs",
-                                masterKey,
-                                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-                            )
-                            
-                            sharedPreferences.edit().putString("crypto_salt", salt).apply()
-                            runOnUiThread { result.success(true) }
-                        } catch (e: Exception) {
-                            runOnUiThread { result.error("KEYSTORE_ERROR", e.message, null) }
-                        }
-                    }.start()
-                } else {
-                    result.error("INVALID_ARGUMENT", "Salt cannot be null", null)
+            when (call.method) {
+                "setCryptoSalt" -> {
+                    val salt = call.argument<String>("salt")
+                    if (salt != null) {
+                        ShieldNetDatabaseHelper.setCachedSalt(salt)
+                        Thread {
+                            try {
+                                val masterKey = MasterKey.Builder(applicationContext)
+                                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                                    .build()
+
+                                val sharedPreferences = EncryptedSharedPreferences.create(
+                                    applicationContext,
+                                    "shieldnet_secure_prefs",
+                                    masterKey,
+                                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                                )
+
+                                sharedPreferences.edit().putString("crypto_salt", salt).apply()
+                                runOnUiThread { result.success(true) }
+                            } catch (e: Exception) {
+                                runOnUiThread { result.error("KEYSTORE_ERROR", e.message, null) }
+                            }
+                        }.start()
+                    } else {
+                        result.error("INVALID_ARGUMENT", "Salt cannot be null", null)
+                    }
                 }
-            } else {
-                result.notImplemented()
+                "getStrongBiometricCapabilities" -> {
+                    try {
+                        val biometricManager = BiometricManager.from(applicationContext)
+                        val strongStatus = biometricManager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                        val weakStatus = biometricManager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+                        val hasFingerprintFeature = packageManager.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)
+                        val isStrongAvailable = (strongStatus == BiometricManager.BIOMETRIC_SUCCESS)
+
+                        result.success(
+                            mapOf(
+                                "isStrongAvailable" to isStrongAvailable,
+                                "hasStrongFingerprint" to (isStrongAvailable && hasFingerprintFeature),
+                                "hasWeakBiometricOnly" to (!isStrongAvailable && weakStatus == BiometricManager.BIOMETRIC_SUCCESS)
+                            )
+                        )
+                    } catch (e: Exception) {
+                        result.success(
+                            mapOf(
+                                "isStrongAvailable" to false,
+                                "hasStrongFingerprint" to false,
+                                "hasWeakBiometricOnly" to false
+                            )
+                        )
+                    }
+                }
+                "authenticateStrongBiometric" -> {
+                    val title = call.argument<String>("title") ?: "Sécurité Biométrique ShieldNet"
+                    val subtitle = call.argument<String>("subtitle") ?: "Confirmez votre empreinte pour déverrouiller ShieldNet"
+                    val description = call.argument<String>("description") ?: "Posez votre doigt sur le capteur d'empreinte certifié"
+                    val cancelText = call.argument<String>("cancelText") ?: "Mot de passe"
+
+                    val biometricManager = BiometricManager.from(applicationContext)
+                    val canAuthStrong = biometricManager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                    if (canAuthStrong != BiometricManager.BIOMETRIC_SUCCESS) {
+                        result.success("not_available")
+                        return@setMethodCallHandler
+                    }
+
+                    var isCompleted = false
+                    val executor = ContextCompat.getMainExecutor(this)
+                    val biometricPrompt = BiometricPrompt(
+                        this,
+                        executor,
+                        object : BiometricPrompt.AuthenticationCallback() {
+                            override fun onAuthenticationSucceeded(authResult: BiometricPrompt.AuthenticationResult) {
+                                super.onAuthenticationSucceeded(authResult)
+                                if (!isCompleted) {
+                                    isCompleted = true
+                                    result.success("authenticated")
+                                }
+                            }
+
+                            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                                super.onAuthenticationError(errorCode, errString)
+                                if (!isCompleted) {
+                                    isCompleted = true
+                                    val status = when (errorCode) {
+                                        BiometricPrompt.ERROR_USER_CANCELED,
+                                        BiometricPrompt.ERROR_NEGATIVE_BUTTON,
+                                        BiometricPrompt.ERROR_CANCELED -> "user_canceled"
+                                        BiometricPrompt.ERROR_LOCKOUT -> "locked_out"
+                                        BiometricPrompt.ERROR_LOCKOUT_PERMANENT -> "permanently_locked_out"
+                                        BiometricPrompt.ERROR_HW_NOT_PRESENT,
+                                        BiometricPrompt.ERROR_HW_UNAVAILABLE,
+                                        BiometricPrompt.ERROR_NO_BIOMETRICS -> "not_available"
+                                        else -> "failed"
+                                    }
+                                    result.success(status)
+                                }
+                            }
+
+                            override fun onAuthenticationFailed() {
+                                super.onAuthenticationFailed()
+                                // L'utilisateur a posé un doigt non reconnu : BiometricPrompt reste ouvert
+                                // et affiche l'indication native jusqu'à réussite, annulation ou lockout (5 essais).
+                            }
+                        }
+                    )
+
+                    try {
+                        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+                            .setTitle(title)
+                            .setSubtitle(subtitle)
+                            .setDescription(description)
+                            .setNegativeButtonText(cancelText)
+                            .setConfirmationRequired(true)
+                            // Exige strictement un capteur matériel Class 3 (BIOMETRIC_STRONG, ex: capteur ultrasonique S24).
+                            // Bannit la caméra faciale 2D Class 2 (BIOMETRIC_WEAK, oemStrength 255) et interdit tout
+                            // contournement par DEVICE_CREDENTIAL.
+                            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                            .build()
+
+                        biometricPrompt.authenticate(promptInfo)
+                    } catch (e: Exception) {
+                        if (!isCompleted) {
+                            isCompleted = true
+                            result.success("failed")
+                        }
+                    }
+                }
+                else -> result.notImplemented()
             }
         }
     }

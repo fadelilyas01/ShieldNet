@@ -10,7 +10,6 @@ import '../widgets/admin_blacklist_tab.dart';
 import '../widgets/admin_reports_tab.dart';
 import '../widgets/admin_users_tab.dart';
 import '../widgets/admin_audit_tab.dart';
-import 'observability_page.dart';
 import '../../../call_filtering/presentation/controllers/blacklist_controller.dart';
 
 class AdminConsolePage extends ConsumerStatefulWidget {
@@ -554,17 +553,6 @@ class _AdminConsolePageState extends ConsumerState<AdminConsolePage> with Single
           ],
         ),
         actions: [
-          if (isSuperAdmin)
-            IconButton(
-              icon: const Icon(Icons.analytics_outlined),
-              tooltip: isEn ? 'Observability & Feedback' : 'Observabilité & Retours Utilisateurs',
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const ObservabilityPage()),
-                );
-              },
-            ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             tooltip: l10n?.adminRefreshAll ?? (isEn ? 'Refresh all' : 'Tout actualiser'),

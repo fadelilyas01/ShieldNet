@@ -53,5 +53,31 @@ void main() {
       final usNorm = RegionalComplianceManager.getLocalNorm('US', 'CA');
       expect(usNorm['data_retention_days'], equals(45));
     });
+
+    test('Détection du Neighbor Spoofing et Cluster Spoofing (NPA-NXX)', () {
+      // 1. Usurpation directe des 6 premiers chiffres (514-321-XXXX)
+      expect(
+        PhoneNumberValidator.isNeighborSpoofing('+15143219999', '+15143211234'),
+        isTrue,
+      );
+
+      // 2. Usurpation par cluster régional superposé (Montréal 514 <-> 438 avec même NXX 321)
+      expect(
+        PhoneNumberValidator.isNeighborSpoofing('+14383219999', '+15143211234'),
+        isTrue,
+      );
+
+      // 3. Même numéro exact -> pas du neighbor spoofing
+      expect(
+        PhoneNumberValidator.isNeighborSpoofing('+15143211234', '+15143211234'),
+        isFalse,
+      );
+
+      // 4. Numéro légitime d'un autre central téléphonique
+      expect(
+        PhoneNumberValidator.isNeighborSpoofing('+15148881234', '+15143211234'),
+        isFalse,
+      );
+    });
   });
 }
