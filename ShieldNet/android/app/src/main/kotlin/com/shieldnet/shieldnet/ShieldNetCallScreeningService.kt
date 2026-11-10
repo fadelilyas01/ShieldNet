@@ -65,7 +65,7 @@ class ShieldNetCallScreeningService : CallScreeningService() {
     private fun isContactsOnlyEnabled(): Boolean {
         return try {
             val flutterPrefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-            if (flutterPrefs.getBoolean("flutter.settings_contacts_only", false)) {
+            if (flutterPrefs.getSafeBoolean("flutter.settings_contacts_only", false)) {
                 return true
             }
             val nativePrefs = getSharedPreferences("shieldnet_prefs", Context.MODE_PRIVATE)
@@ -236,8 +236,8 @@ class ShieldNetCallScreeningService : CallScreeningService() {
     private fun getUserPhoneNumber(context: Context): String {
         try {
             val flutterPrefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-            val flutterUserNumber = flutterPrefs.getString("flutter.user_phone_number", null)
-                ?: flutterPrefs.getString("flutter.user_phone", null)
+            val flutterUserNumber = flutterPrefs.getSafeString("flutter.user_phone_number", "").takeIf { it.isNotBlank() }
+                ?: flutterPrefs.getSafeString("flutter.user_phone", "").takeIf { it.isNotBlank() }
             if (!flutterUserNumber.isNullOrBlank()) {
                 return flutterUserNumber
             }
@@ -305,7 +305,7 @@ class ShieldNetCallScreeningService : CallScreeningService() {
     private fun isNightShieldActive(): Boolean {
         return try {
             val flutterPrefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-            val isEnabled = flutterPrefs.getBoolean("flutter.settings_night_shield_enabled", false)
+            val isEnabled = flutterPrefs.getSafeBoolean("flutter.settings_night_shield_enabled", false)
             if (!isEnabled) return false
 
             val startH = flutterPrefs.getSafeInt("flutter.settings_night_start_h", 22)

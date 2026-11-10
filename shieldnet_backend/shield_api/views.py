@@ -1,10 +1,8 @@
 import hmac
 import json
 import logging
-import random
 import re
 import secrets
-import urllib.request
 
 from django.contrib.auth.models import User
 from django.core.cache import cache
@@ -17,7 +15,7 @@ from django.utils.dateparse import parse_datetime
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, status
 from rest_framework.response import Response
-from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
+from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -65,8 +63,7 @@ from .services import (
     mask_email,
     get_canonical_email,
 )
-from .idempotency import IdempotentAPIViewMixin, idempotent_mutation
-from .circuit_breaker import db_circuit_breaker
+from .idempotency import IdempotentAPIViewMixin
 
 
 def verify_google_id_token(id_token):
@@ -97,7 +94,6 @@ def verify_google_id_token(id_token):
 
             expected_aud = getattr(settings, 'GOOGLE_CLIENT_ID', '').strip()
             is_testing = getattr(settings, 'IS_TESTING', False)
-            default_client_id = '840167295752-blo33h1dmitmo5loks63b7cjrp4ljshj.apps.googleusercontent.com'
 
             # Protection CWE-287 / Confused Deputy :
             # Accepte le client ID Web ou Android (aud ou azp / Authorized Party)
@@ -135,7 +131,6 @@ def verify_apple_identity_token(identity_token):
         signing_key = jwks_client.get_signing_key_from_jwt(identity_token)
 
         expected_aud = getattr(settings, 'APPLE_CLIENT_ID', '').strip()
-        is_testing = getattr(settings, 'IS_TESTING', False)
 
         unverified_claims = jwt.decode(identity_token, options={"verify_signature": False})
         iss = unverified_claims.get('iss')

@@ -9,7 +9,7 @@ Verifie rigoureusement les contre-mesures appliquees et leur resistance aux cas 
 from unittest.mock import patch, MagicMock
 from django.contrib.auth.models import User
 from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase

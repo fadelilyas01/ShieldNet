@@ -25,9 +25,14 @@ class ShieldNetPreferencesExtensionsTest {
     @Test
     fun testGetSafeIntHandlesLongFromFlutterDart() {
         // En Flutter, les entiers Dart sont sérialisés sous forme de java.lang.Long
-        val prefs = FakeSharedPreferences(mapOf("flutter.widget_blocked_count" to 42L))
-        val count = prefs.getSafeInt("flutter.widget_blocked_count", 0)
-        assertEquals(42, count)
+        val prefs = FakeSharedPreferences(mapOf(
+            "flutter.widget_blocked_count" to 42L,
+            "widget_blocked_count" to 128L
+        ))
+        val countWithPrefix = prefs.getSafeInt("flutter.widget_blocked_count", 0)
+        val countWithoutPrefix = prefs.getSafeInt("widget_blocked_count", 0)
+        assertEquals(42, countWithPrefix)
+        assertEquals(128, countWithoutPrefix)
     }
 
     @Test

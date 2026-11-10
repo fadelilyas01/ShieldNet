@@ -1,4 +1,9 @@
 
+import re
+from rest_framework import serializers
+from .services import mask_email
+from .models import BlacklistedNumber, SafeReport, SafeReasonChoices, AuditLog, AuditLogAction
+
 DISPOSABLE_EMAIL_DOMAINS = {
     'mailinator.com', 'guerrillamail.com', '10minutemail.com', 'tempmail.com',
     'temp-mail.org', 'throwawaymail.com', 'fakeinbox.com', 'yopmail.com',
@@ -22,11 +27,6 @@ def validate_secure_email(email_str):
         if len(pure_user) < 6:
             raise serializers.ValidationError("L'adresse Gmail doit comporter au moins 6 caractères avant le @.")
     return email_clean
-
-import re
-from rest_framework import serializers
-from .services import mask_email
-from .models import BlacklistedNumber, SpamReport, SafeReport, SafeReasonChoices, AuditLog, AuditLogAction
 
 class BlacklistedNumberSerializer(serializers.ModelSerializer):
     """

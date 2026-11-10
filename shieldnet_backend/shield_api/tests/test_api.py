@@ -1,11 +1,9 @@
-import json
 from django.test import TestCase
 from django.urls import reverse
 from django.conf import settings
 from rest_framework import status
-from rest_framework.test import APITestCase, APIClient
-from shield_api.models import BlacklistedNumber, SpamReport, SafeReport, AuditLog, AuditLogAction
-from shield_api.services import ReputationService, AutomatedSpamVerifier, FalsePositiveConsensusService
+from rest_framework.test import APITestCase
+from shield_api.models import BlacklistedNumber, AuditLog, AuditLogAction
 class ShieldApiEndpointsTest(APITestCase):
     """
     Tests d'intégration des endpoints REST API avec authentification X-API-Key.

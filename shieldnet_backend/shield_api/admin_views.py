@@ -5,7 +5,6 @@ from collections import defaultdict
 from django.http import JsonResponse, HttpResponse, Http404
 from django.shortcuts import render
 from django.contrib.admin.views.decorators import staff_member_required
-from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST, require_GET, require_http_methods
 from django.utils import timezone
 from .models import (
@@ -16,15 +15,12 @@ from .models import (
     AuditLogAction,
     AIDecisionProposal,
     AIProposalStatusChoices,
-    ImmuneNumberRegistry,
 )
 from .services import (
     hash_phone_number,
     mask_phone_number,
     AutomatedSpamVerifier,
     UnassignedAndSpoofDetector,
-    ImmunityService,
-    SnowshoeingClusterDetector,
     AIArbitrageProposalEngine,
     FalsePositiveConsensusService,
     DatabaseSanitizerService,

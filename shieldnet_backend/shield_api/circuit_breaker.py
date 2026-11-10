@@ -1,7 +1,7 @@
 import time
 import logging
 from functools import wraps
-from typing import Callable, Any, Optional
+from typing import Callable, Any
 
 logger = logging.getLogger('shieldnet.security')
 

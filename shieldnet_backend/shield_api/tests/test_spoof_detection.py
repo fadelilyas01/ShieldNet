@@ -2,7 +2,6 @@ from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
 from rest_framework import status
-from shield_api.models import BlacklistedNumber
 from shield_api.services import (
     UnassignedAndSpoofDetector,
     hash_phone_number,

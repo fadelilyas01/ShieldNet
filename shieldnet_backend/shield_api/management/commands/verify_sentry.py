@@ -3,7 +3,6 @@ from shield_api.sentry_config import (
     get_sentry_status,
     mask_sensitive_string,
     scrub_sentry_event,
-    scrub_sentry_breadcrumb,
 )
 
 

@@ -7,7 +7,6 @@ from django.contrib.auth.models import User
 from django.core.cache import cache
 from shield_api.throttles import (
     get_client_ip,
-    BaseSecurityThrottle,
     SensitiveAuthThrottle,
     SensitiveOtpThrottle,
     SensitiveRegisterThrottle,

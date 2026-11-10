@@ -3,9 +3,8 @@ from django.test import TestCase
 from django.urls import reverse
 from django.conf import settings
 from rest_framework import status
-from rest_framework.test import APITestCase, APIClient
+from rest_framework.test import APITestCase
 from shield_api.models import BlacklistedNumber, SpamReport, SafeReport, AuditLog, AuditLogAction
-from shield_api.services import ReputationService, AutomatedSpamVerifier, FalsePositiveConsensusService
 class AdminDashboardTests(TestCase):
     """
     Tests de la console d'administration et de modération :
@@ -1075,5 +1074,5 @@ class ApplicationSecurityAuditTests(APITestCase):
 
 
 
-from rest_framework.test import APIClient
+
 

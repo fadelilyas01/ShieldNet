@@ -11,7 +11,7 @@ Vecteurs d'attaque simulés et validés :
 6. Anti-Brute-Force & Déni de Service (CWE-307 / CWE-770) : Résistance au bombardement d'authentification
 """
 import hashlib
-from django.test import TestCase, override_settings
+from django.test import override_settings
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.urls import reverse

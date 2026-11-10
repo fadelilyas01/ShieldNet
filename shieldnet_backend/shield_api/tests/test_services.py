@@ -1,4 +1,3 @@
-import json
 from datetime import timedelta
 from django.utils import timezone
 from django.test import TestCase
@@ -7,7 +6,7 @@ from django.conf import settings
 from rest_framework import status
 from rest_framework.test import APITestCase, APIClient
 from shield_api.models import BlacklistedNumber, SpamReport, SafeReport
-from shield_api.services import ReputationService, AutomatedSpamVerifier, FalsePositiveConsensusService
+from shield_api.services import ReputationService, FalsePositiveConsensusService
 class ReputationServiceTest(TestCase):
     """
     Tests unitaires de l'algorithme de réputation et de modération.

@@ -6,7 +6,6 @@ from shield_api.middleware import (
     CorrelationIdMiddleware,
     IdempotencyMiddleware,
     EmbeddedWAFMiddleware,
-    get_current_correlation_id
 )
 
 

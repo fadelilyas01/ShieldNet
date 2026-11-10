@@ -9,7 +9,6 @@ from .models import (
     AuditLog,
     AuditLogAction,
     UserProfile,
-    CountryChoices,
     AIDecisionProposal,
 )
 

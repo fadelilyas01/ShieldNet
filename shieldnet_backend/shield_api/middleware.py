@@ -6,7 +6,7 @@ import re
 import urllib.parse
 from django.conf import settings
 from django.core.cache import cache
-from django.http import HttpResponse, HttpResponseForbidden, HttpResponseNotFound, JsonResponse
+from django.http import HttpResponse, HttpResponseForbidden, HttpResponseNotFound
 from django.utils.deprecation import MiddlewareMixin
 from shield_api.throttles import get_client_ip
 

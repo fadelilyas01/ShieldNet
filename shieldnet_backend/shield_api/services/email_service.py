@@ -11,7 +11,7 @@ import threading
 import urllib.error
 import urllib.request
 import uuid
-from typing import Optional, List, Dict
+from typing import Dict
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 
@@ -109,10 +109,8 @@ class ShieldNetEmailDispatcher:
         """
         raw_from = getattr(settings, 'DEFAULT_FROM_EMAIL', '') or 'ShieldNet <no-reply@shieldnet.app>'
         if '<' in raw_from and '>' in raw_from:
-            display_name = raw_from.split('<')[0].strip()
             sender_address = raw_from.split('<')[1].split('>')[0].strip()
         else:
-            display_name = 'ShieldNet'
             sender_address = raw_from.strip()
 
         domain = sender_address.split('@')[-1] if '@' in sender_address else 'shieldnet.app'
