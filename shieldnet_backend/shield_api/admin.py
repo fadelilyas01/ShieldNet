@@ -16,8 +16,30 @@ admin.site.site_header = "ShieldNet — Administration"
 admin.site.site_title = "ShieldNet Admin"
 admin.site.index_title = "Tableau de bord de modération"
 
+class ShieldNetModelAdmin(admin.ModelAdmin):
+    """
+    Classe de base pour l'administration SOC ShieldNet (Fail-Secure & Moindre Privilège).
+    Permet à tous les agents et gestionnaires accrédités (is_staff) de consulter
+    et traiter les flux de modération sans blocage 403 PermissionDenied,
+    tout en réservant les suppressions irréversibles aux super-administrateurs.
+    """
+    def has_module_permission(self, request):
+        return bool(request.user and request.user.is_active and request.user.is_staff)
+
+    def has_view_permission(self, request, obj=None):
+        return bool(request.user and request.user.is_active and request.user.is_staff)
+
+    def has_change_permission(self, request, obj=None):
+        return bool(request.user and request.user.is_active and request.user.is_staff)
+
+    def has_add_permission(self, request):
+        return bool(request.user and request.user.is_active and request.user.is_staff)
+
+    def has_delete_permission(self, request, obj=None):
+        return bool(request.user and request.user.is_active and request.user.is_superuser)
+
 @admin.register(BlacklistedNumber)
-class BlacklistedNumberAdmin(admin.ModelAdmin):
+class BlacklistedNumberAdmin(ShieldNetModelAdmin):
     list_display = (
         'masked_display',
         'short_hash',
@@ -142,7 +164,7 @@ class BlacklistedNumberAdmin(admin.ModelAdmin):
         self.message_user(request, f"{queryset.count()} numéros réévalués. {rehabilitated} numéro(s) légitime(s) auto-réhabilité(s) par consensus citoyen.")
 
 @admin.register(SpamReport)
-class SpamReportAdmin(admin.ModelAdmin):
+class SpamReportAdmin(ShieldNetModelAdmin):
     list_display = ('id_short', 'short_hash', 'category', 'reporter', 'created_at')
     list_filter = ('category', 'created_at')
     search_fields = ('phone_hash', 'comment')
@@ -163,7 +185,7 @@ class SpamReportAdmin(admin.ModelAdmin):
     short_hash.short_description = "Empreinte SHA-256"
 
 @admin.register(SafeReport)
-class SafeReportAdmin(admin.ModelAdmin):
+class SafeReportAdmin(ShieldNetModelAdmin):
     list_display = ('id_short', 'short_hash', 'reason', 'reporter', 'ip_address', 'created_at')
     list_filter = ('reason', 'created_at')
     search_fields = ('phone_hash', 'comment', 'ip_address')
@@ -187,7 +209,7 @@ class SafeReportAdmin(admin.ModelAdmin):
 
 
 @admin.register(AuditLog)
-class AuditLogAdmin(admin.ModelAdmin):
+class AuditLogAdmin(ShieldNetModelAdmin):
     list_display = ('created_at', 'action_badge', 'user_display', 'source_badge', 'details', 'short_target_hash')
     list_filter = ('action', 'source', 'created_at')
     search_fields = ('details', 'target_hash', 'user__username')
@@ -256,6 +278,21 @@ class CustomUserAdmin(BaseUserAdmin):
     list_filter = ('is_staff', 'is_superuser', 'is_active', 'profile__country', 'profile__province_or_state')
     list_select_related = ('profile',)
 
+    def has_module_permission(self, request):
+        return bool(request.user and request.user.is_active and request.user.is_staff)
+
+    def has_view_permission(self, request, obj=None):
+        return bool(request.user and request.user.is_active and request.user.is_staff)
+
+    def has_change_permission(self, request, obj=None):
+        return bool(request.user and request.user.is_active and request.user.is_superuser)
+
+    def has_add_permission(self, request):
+        return bool(request.user and request.user.is_active and request.user.is_superuser)
+
+    def has_delete_permission(self, request, obj=None):
+        return bool(request.user and request.user.is_active and request.user.is_superuser)
+
     def country_display(self, obj):
         profile = getattr(obj, 'profile', None)
         if not profile:
@@ -290,7 +327,7 @@ except admin.sites.NotRegistered:
 admin.site.register(User, CustomUserAdmin)
 
 @admin.register(UserProfile)
-class UserProfileAdmin(admin.ModelAdmin):
+class UserProfileAdmin(ShieldNetModelAdmin):
     list_display = ('user', 'country_badge', 'province_or_state_badge', 'norm_badge', 'updated_at')
     list_filter = ('country', 'province_or_state')
     search_fields = ('user__username', 'user__email', 'province_or_state')
@@ -316,7 +353,7 @@ class UserProfileAdmin(admin.ModelAdmin):
 
 
 @admin.register(AIDecisionProposal)
-class AIDecisionProposalAdmin(admin.ModelAdmin):
+class AIDecisionProposalAdmin(ShieldNetModelAdmin):
     list_display = ('id', 'masked_number', 'proposed_action', 'risk_level', 'confidence_score', 'status', 'reviewed_by', 'created_at')
     list_filter = ('status', 'proposed_action', 'risk_level', 'created_at')
     search_fields = ('phone_hash', 'masked_number', 'reasoning_fr')

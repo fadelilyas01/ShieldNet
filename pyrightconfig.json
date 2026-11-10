@@ -1,0 +1,10 @@
+{
+  "include": [
+    "shieldnet_backend"
+  ],
+  "extraPaths": [
+    "shieldnet_backend",
+    "shieldnet_backend/shield_api",
+    "C:\\Users\\elhad\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "include": [
+    "."
+  ],
+  "extraPaths": [
+    ".",
+    "shield_api",
+    "C:\\Users\\elhad\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages"
+  ]
+}
