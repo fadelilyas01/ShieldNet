@@ -48,11 +48,7 @@ if not SECRET_KEY:
         import secrets
         SECRET_KEY = 'dev-ephemeral-' + secrets.token_hex(24)
     else:
-        # Fallback cryptographique CSPRNG pour prévenir un arrêt brutal en boucle du conteneur (Fail-Secure)
-        import secrets
-        import warnings
-        SECRET_KEY = secrets.token_urlsafe(64)
-        warnings.warn("AVERTISSEMENT : SECRET_KEY absente, clé CSPRNG temporaire générée pour le démarrage.")
+        raise ImproperlyConfigured("SECRET_KEY est obligatoire en production (définir SECRET_KEY ou DJANGO_SECRET_KEY).")
 
 API_KEY = (
     os.environ.get('API_KEY') or
@@ -64,10 +60,7 @@ if not API_KEY:
     if DEBUG or IS_TESTING:
         API_KEY = 'dev-local-api-key-test-do-not-use-in-prod'
     else:
-        import secrets
-        import warnings
-        API_KEY = secrets.token_hex(24)
-        warnings.warn("AVERTISSEMENT : API_KEY absente, clé par défaut générée.")
+        raise ImproperlyConfigured("API_KEY est obligatoire en production (définir API_KEY ou SHIELDNET_API_KEY).")
 
 HASH_SALT = (
     os.environ.get('HASH_SALT') or
@@ -79,10 +72,7 @@ if not HASH_SALT:
     if DEBUG or IS_TESTING:
         HASH_SALT = 'dev-local-hash-salt-test-do-not-use-in-prod'
     else:
-        import secrets
-        import warnings
-        HASH_SALT = secrets.token_hex(32)
-        warnings.warn("AVERTISSEMENT : HASH_SALT absent, sel cryptographique généré.")
+        raise ImproperlyConfigured("HASH_SALT est obligatoire en production (définir HASH_SALT ou PHONE_HASH_SALT).")
 
 # Sécurité OAuth Google, Apple & Collecte des Métriques Prometheus (Pillars 1 & 8)
 GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '').strip().strip('"\'')
@@ -100,13 +90,11 @@ if raw_hosts:
         if cleaned_host and cleaned_host != '*':
             hosts_set.add(cleaned_host)
 
-# Hôtes locaux et plateformes de conteneurs autorisés
+# Hôtes locaux et plateformes de conteneurs autorisés (zéro wildcard sur domaines partagés)
 hosts_set.update([
     'localhost',
     '127.0.0.1',
     '[::1]',
-    '.railway.app',
-    '.up.railway.app',
     'api.shieldnet.app',
     'admin.shieldnet.app',
 ])
@@ -126,6 +114,10 @@ if railway_static:
 
 ALLOWED_HOSTS = sorted(list(hosts_set))
 
+# Proxies de confiance pour la détermination sécurisée de l'adresse IP (CWE-290 / CWE-345)
+raw_trusted_proxies = os.environ.get('TRUSTED_PROXIES', '127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16').strip()
+TRUSTED_PROXIES = set(filter(None, [p.strip() for p in raw_trusted_proxies.split(',')]))
+
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -136,6 +128,7 @@ INSTALLED_APPS = [
 
     # Applications tierces
     'rest_framework',
+    'rest_framework_simplejwt.token_blacklist',
     'corsheaders',
     'drf_spectacular',
 
@@ -375,6 +368,7 @@ SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(hours=2),  # Durcissement sécurité : 2h au lieu de 7 jours (CWE-613)
     'REFRESH_TOKEN_LIFETIME': timedelta(days=30),
     'ROTATE_REFRESH_TOKENS': True,
+    'BLACKLIST_AFTER_ROTATION': True,
 }
 
 SPECTACULAR_SETTINGS = {

@@ -3,6 +3,7 @@ import json
 import logging
 from collections import defaultdict
 from django.http import JsonResponse, HttpResponse, Http404
+from django.core.cache import cache
 from django.shortcuts import render
 from django.contrib.admin.views.decorators import staff_member_required
 from django.views.decorators.http import require_POST, require_GET, require_http_methods
@@ -600,8 +601,17 @@ def admin_honeypot_view(request, subpath=''):
     """
     Honeypot de sécurité pour intercepter et consigner les scans hostiles sur l'ancienne URL /admin/.
     Enregistre l'IP, le User-Agent et le chemin ciblé dans l'AuditLog, puis renvoie un 404 trompeur.
+    Intègre une limitation de débit stricte (Anti-DoS) pour prévenir la saturation de l'AuditLog.
     """
     client_ip = get_client_ip(request)
+    honeypot_throttle_key = f"honeypot_throttle:{client_ip}"
+    hit_count = cache.get(honeypot_throttle_key, 0)
+
+    if hit_count >= 10:
+        # Trop de scans sur la même minute : rejeter immédiatement sans écriture disque (Anti-DoS)
+        raise Http404("Page non trouvée.")
+
+    cache.set(honeypot_throttle_key, hit_count + 1, timeout=60)
     user_agent = request.META.get('HTTP_USER_AGENT', 'Inconnu')[:250]
     path_targeted = request.path[:200]
     method = request.method

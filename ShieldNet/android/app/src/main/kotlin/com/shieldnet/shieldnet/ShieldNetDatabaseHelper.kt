@@ -120,12 +120,21 @@ object ShieldNetDatabaseHelper {
     fun hashPhoneNumber(context: Context, rawNumber: String): String {
         val normalized = normalizePhoneNumber(rawNumber)
         val salt = getCryptoSalt(context)
+        if (salt.isBlank()) {
+            Log.w(TAG, "Sel cryptographique non initialisé ou vide. Hachage impossible (fail-safe).")
+            return ""
+        }
 
-        val mac = Mac.getInstance("HmacSHA256")
-        val secretKey = SecretKeySpec(salt.toByteArray(Charsets.UTF_8), "HmacSHA256")
-        mac.init(secretKey)
-        val bytes = mac.doFinal(normalized.toByteArray(Charsets.UTF_8))
-        return bytes.joinToString("") { "%02x".format(it) }
+        return try {
+            val mac = Mac.getInstance("HmacSHA256")
+            val secretKey = SecretKeySpec(salt.toByteArray(Charsets.UTF_8), "HmacSHA256")
+            mac.init(secretKey)
+            val bytes = mac.doFinal(normalized.toByteArray(Charsets.UTF_8))
+            bytes.joinToString("") { "%02x".format(it) }
+        } catch (e: Exception) {
+            Log.e(TAG, "Erreur lors du calcul HMAC-SHA256: ${e.message}")
+            ""
+        }
     }
 
     /**

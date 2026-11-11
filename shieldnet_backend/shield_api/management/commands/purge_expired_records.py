@@ -46,11 +46,11 @@ class Command(BaseCommand):
         )
         proposals_count = closed_proposals_qs.count()
 
-        # 2. Purge des journaux d'audit de routine (hors honeypot et purge de base)
+        # 2. Purge des journaux d'audit (Loi 25 / RGPD : rétention maximale 30 jours, incluant les adresses IP honeypot)
         routine_audit_qs = AuditLog.objects.filter(
             created_at__lt=cutoff_date
         ).exclude(
-            action__in=[AuditLogAction.HONEYPOT_TRIGGERED, AuditLogAction.PURGE_DATABASE]
+            action=AuditLogAction.PURGE_DATABASE
         )
         audit_count = routine_audit_qs.count()
 

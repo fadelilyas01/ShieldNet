@@ -357,6 +357,32 @@ class ShieldApiEndpointsTest(APITestCase):
         self.assertEqual(del_resp.status_code, status.HTTP_200_OK)
         self.assertFalse(BlacklistedNumber.objects.filter(phone_hash=phone_hash).exists())
 
+    def test_logout_and_jwt_blacklisting(self):
+        """
+        Vérifie la révocation effective du Refresh Token lors de la déconnexion (token_blacklist).
+        """
+        from django.contrib.auth.models import User
+        from rest_framework_simplejwt.tokens import RefreshToken
+        user = User.objects.create_user(username='logout_user', email='logout@shieldnet.app', password='ComplexPassword123!')
+        refresh = RefreshToken.for_user(user)
+        access = str(refresh.access_token)
+
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {access}')
+        logout_url = reverse('auth-logout')
+
+        # Requête sans refresh token -> 400
+        resp_bad = self.client.post(logout_url, {})
+        self.assertEqual(resp_bad.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Révocation valide
+        resp_ok = self.client.post(logout_url, {'refresh': str(refresh)})
+        self.assertEqual(resp_ok.status_code, status.HTTP_200_OK)
+
+        # Tenter de réutiliser le même refresh token pour obtenir un nouvel access token doit échouer
+        token_refresh_url = '/api/v1/auth/token/refresh/'
+        resp_reuse = self.client.post(token_refresh_url, {'refresh': str(refresh)})
+        self.assertEqual(resp_reuse.status_code, status.HTTP_401_UNAUTHORIZED)
+
 
 class HelpCenterPublicViewTests(TestCase):
     """

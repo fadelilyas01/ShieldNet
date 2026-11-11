@@ -329,101 +329,75 @@ class ShieldNetCallScreeningService : CallScreeningService() {
     }
 
     override fun onScreenCall(callDetails: Call.Details) {
-        val handle = callDetails.handle
-        val rawNumber = handle?.schemeSpecificPart
+        try {
+            val handle = callDetails.handle
+            val rawNumber = handle?.schemeSpecificPart
 
-        if (rawNumber == null) {
-            respondToCall(callDetails, CallResponse.Builder().build())
-            return
-        }
+            if (rawNumber == null) {
+                respondToCall(callDetails, CallResponse.Builder().build())
+                return
+            }
 
-        // =========================================================================
-        // PALIER 1 : COUPE-CIRCUIT ULTRA-RAPIDE EN MÉMOIRE VIVE (< 0.05 ms)
-        // Évite tout calcul cryptographique ou lecture disque pour 95%+ des appels
-        // =========================================================================
+            // =========================================================================
+            // PALIER 1 : COUPE-CIRCUIT ULTRA-RAPIDE EN MÉMOIRE VIVE (< 0.05 ms)
+            // Évite tout calcul cryptographique ou lecture disque pour 95%+ des appels
+            // =========================================================================
 
-        // 1. IMMUNITÉ ABSOLUE : Urgences (911, 811, 988, 211, 311) et lignes d'État (ARC, Revenu Québec)
-        if (isInstitutionalNumber(rawNumber)) {
-            Log.i(TAG, "Appel autorisé : Service officiel ou ligne d'urgence prioritaire")
-            respondToCall(callDetails, CallResponse.Builder().build())
-            return
-        }
+            // 1. IMMUNITÉ ABSOLUE : Urgences (911, 811, 988, 211, 311) et lignes d'État (ARC, Revenu Québec)
+            if (isInstitutionalNumber(rawNumber)) {
+                Log.i(TAG, "Appel autorisé : Service officiel ou ligne d'urgence prioritaire")
+                respondToCall(callDetails, CallResponse.Builder().build())
+                return
+            }
 
-        // 2. CONTACTS FAMILIERS : Si le correspondant est dans le carnet d'adresses personnel
-        val inContacts = isContact(rawNumber)
-        if (inContacts) {
-            Log.d(TAG, "Appel autorisé : Correspondant reconnu dans le carnet d'adresses")
-            respondToCall(callDetails, CallResponse.Builder().build())
-            return
-        }
+            // 2. CONTACTS FAMILIERS : Si le correspondant est dans le carnet d'adresses personnel
+            val inContacts = isContact(rawNumber)
+            if (inContacts) {
+                Log.d(TAG, "Appel autorisé : Correspondant reconnu dans le carnet d'adresses")
+                respondToCall(callDetails, CallResponse.Builder().build())
+                return
+            }
 
-        // 3. BOUCLIER STRICT (Mode Contacts Uniquement) :
-        if (isContactsOnlyEnabled()) {
-            Log.w(TAG, "Appel inconnu neutralisé par la politique stricte de l'utilisateur")
-            val response = CallResponse.Builder()
-                .setDisallowCall(true)
-                .setRejectCall(true)
-                .setSkipCallLog(false)
-                .setSkipNotification(false)
-                .build()
-            respondToCall(callDetails, response)
-            return
-        }
+            // 3. BOUCLIER STRICT (Mode Contacts Uniquement) :
+            if (isContactsOnlyEnabled()) {
+                Log.w(TAG, "Appel inconnu neutralisé par la politique stricte de l'utilisateur")
+                val response = CallResponse.Builder()
+                    .setDisallowCall(true)
+                    .setRejectCall(true)
+                    .setSkipCallLog(false)
+                    .setSkipNotification(false)
+                    .build()
+                respondToCall(callDetails, response)
+                return
+            }
 
-        // 4. BOUCLIER NUIT (Night Shield) :
-        if (isNightShieldActive()) {
-            Log.w(TAG, "Appel nocturne inconnu neutralisé silencieusement")
-            val response = CallResponse.Builder()
-                .setDisallowCall(true)
-                .setRejectCall(true)
-                .setSkipCallLog(false)
-                .setSkipNotification(false)
-                .build()
-            respondToCall(callDetails, response)
-            return
-        }
+            // 4. BOUCLIER NUIT (Night Shield) :
+            if (isNightShieldActive()) {
+                Log.w(TAG, "Appel nocturne inconnu neutralisé silencieusement")
+                val response = CallResponse.Builder()
+                    .setDisallowCall(true)
+                    .setRejectCall(true)
+                    .setSkipCallLog(false)
+                    .setSkipNotification(false)
+                    .build()
+                respondToCall(callDetails, response)
+                return
+            }
 
-        // 5. BASE SQLITE LOCALE : Immunité d'urgence locale
-        val phoneHash = ShieldNetDatabaseHelper.hashPhoneNumber(applicationContext, rawNumber)
-        if (ShieldNetDatabaseHelper.isEmergencyNumber(applicationContext, rawNumber, phoneHash)) {
-            Log.i(TAG, "Appel autorisé : Numéro présent dans la liste blanche locale")
-            respondToCall(callDetails, CallResponse.Builder().build())
-            return
-        }
+            // 5. BASE SQLITE LOCALE : Immunité d'urgence locale
+            val phoneHash = ShieldNetDatabaseHelper.hashPhoneNumber(applicationContext, rawNumber)
+            if (ShieldNetDatabaseHelper.isEmergencyNumber(applicationContext, rawNumber, phoneHash)) {
+                Log.i(TAG, "Appel autorisé : Numéro présent dans la liste blanche locale")
+                respondToCall(callDetails, CallResponse.Builder().build())
+                return
+            }
 
-        // 6. SIGNAUX DE FRAUDE AVÉRÉE (DÉCISION NIVEAU ÉLEVÉ DIRECT)
-        // A) Liste noire locale confirmée
-        if (ShieldNetDatabaseHelper.isNumberBlacklisted(applicationContext, phoneHash) ||
-            ShieldNetDatabaseHelper.isRawNumberBlocked(applicationContext, rawNumber)) {
-            Log.w(TAG, "Appel bloqué par la liste noire locale")
-            val response = CallResponse.Builder()
-                .setDisallowCall(true)
-                .setRejectCall(true)
-                .setSkipCallLog(false)
-                .setSkipNotification(true)
-                .build()
-            respondToCall(callDetails, response)
-            return
-        }
-
-        // B) Piège Wangiri international (surtaxe prouvée)
-        if (isWangiriTrap(rawNumber)) {
-            Log.w(TAG, "Appel bloqué : Indicatif international à surtaxe abusive (Wangiri)")
-            val response = CallResponse.Builder()
-                .setDisallowCall(true)
-                .setRejectCall(true)
-                .setSkipCallLog(false)
-                .setSkipNotification(true)
-                .build()
-            respondToCall(callDetails, response)
-            return
-        }
-
-        // C) Attestation Télécom STIR/SHAKEN échouée (Usurpation confirmée par le transporteur)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val verificationStatus = callDetails.callerNumberVerificationStatus
-            if (verificationStatus == android.telecom.Connection.VERIFICATION_STATUS_FAILED) {
-                Log.w(TAG, "Appel bloqué : Échec d'attestation cryptographique réseau STIR/SHAKEN")
+            // 6. SIGNAUX DE FRAUDE AVÉRÉE (DÉCISION NIVEAU ÉLEVÉ DIRECT)
+            // A) Liste noire locale confirmée
+            val isHashBlocked = phoneHash.isNotEmpty() && ShieldNetDatabaseHelper.isNumberBlacklisted(applicationContext, phoneHash)
+            val isRawBlocked = ShieldNetDatabaseHelper.isRawNumberBlocked(applicationContext, rawNumber)
+            if (isHashBlocked || isRawBlocked) {
+                Log.w(TAG, "Appel bloqué par la liste noire locale")
                 val response = CallResponse.Builder()
                     .setDisallowCall(true)
                     .setRejectCall(true)
@@ -433,62 +407,95 @@ class ShieldNetCallScreeningService : CallScreeningService() {
                 respondToCall(callDetails, response)
                 return
             }
-        }
 
-        // =========================================================================
-        // PALIER 3 : ÉVALUATION PAR NIVEAUX DES SIGNAUX HEURISTIQUES
-        // Une heuristique isolée ne bloque JAMAIS seule pour prévenir les faux positifs
-        // =========================================================================
-        var heuristicSignalsCount = 0
-        var heuristicScore = 0
+            // B) Piège Wangiri international (surtaxe prouvée)
+            if (isWangiriTrap(rawNumber)) {
+                Log.w(TAG, "Appel bloqué : Indicatif international à surtaxe abusive (Wangiri)")
+                val response = CallResponse.Builder()
+                    .setDisallowCall(true)
+                    .setRejectCall(true)
+                    .setSkipCallLog(false)
+                    .setSkipNotification(true)
+                    .build()
+                respondToCall(callDetails, response)
+                return
+            }
 
-        // Heuristique 1 : Format NANP impossible (commence par 0/1 ou 555-01xx)
-        if (isInvalidNanpFormat(rawNumber)) {
-            heuristicSignalsCount++
-            heuristicScore += 40
-        }
+            // C) Attestation Télécom STIR/SHAKEN échouée (Usurpation confirmée par le transporteur)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val verificationStatus = callDetails.callerNumberVerificationStatus
+                if (verificationStatus == android.telecom.Connection.VERIFICATION_STATUS_FAILED) {
+                    Log.w(TAG, "Appel bloqué : Échec d'attestation cryptographique réseau STIR/SHAKEN")
+                    val response = CallResponse.Builder()
+                        .setDisallowCall(true)
+                        .setRejectCall(true)
+                        .setSkipCallLog(false)
+                        .setSkipNotification(true)
+                        .build()
+                    respondToCall(callDetails, response)
+                    return
+                }
+            }
 
-        // Heuristique 2 : Usurpation locale présumée (Neighbor / Cluster Spoofing)
-        if (isNeighborSpoofing(applicationContext, rawNumber)) {
-            heuristicSignalsCount++
-            heuristicScore += 30
-        }
+            // =========================================================================
+            // PALIER 3 : ÉVALUATION PAR NIVEAUX DES SIGNAUX HEURISTIQUES
+            // Une heuristique isolée ne bloque JAMAIS seule pour prévenir les faux positifs
+            // =========================================================================
+            var heuristicSignalsCount = 0
+            var heuristicScore = 0
 
-        // Heuristique 3 : Entropie artificielle ou motif arithmétique VoIP
-        val entropy = calculateDigitEntropy(rawNumber)
-        val hasArithmetic = hasArithmeticPattern(rawNumber)
-        if (entropy < 2.0) {
-            heuristicSignalsCount++
-            heuristicScore += 25
-        }
-        if (hasArithmetic) {
-            heuristicSignalsCount++
-            heuristicScore += 25
-        }
+            // Heuristique 1 : Format NANP impossible (commence par 0/1 ou 555-01xx)
+            if (isInvalidNanpFormat(rawNumber)) {
+                heuristicSignalsCount++
+                heuristicScore += 40
+            }
 
-        // RÈGLE ANTI-FAUX POSITIFS :
-        // Pour bloquer automatiquement (RISQUE ÉLEVÉ), il faut AU MOINS 2 signaux indépendants et un score >= 60.
-        // Si un seul signal est présent (score entre 25 et 55), il s'agit d'un RISQUE INTERMÉDIAIRE :
-        // On NE bloque PAS l'appel, on le laisse sonner pour ne pas priver l'utilisateur d'un appel légitime (livraison, médecin, voisin).
-        if (heuristicSignalsCount >= 2 && heuristicScore >= 60) {
-            Log.w(TAG, "Appel bloqué : Multiples signaux heuristiques concordants ($heuristicSignalsCount signaux)")
-            val response = CallResponse.Builder()
-                .setDisallowCall(true)
-                .setRejectCall(true)
-                .setSkipCallLog(false)
-                .setSkipNotification(true)
-                .build()
-            respondToCall(callDetails, response)
-            return
-        }
+            // Heuristique 2 : Usurpation locale présumée (Neighbor / Cluster Spoofing)
+            if (isNeighborSpoofing(applicationContext, rawNumber)) {
+                heuristicSignalsCount++
+                heuristicScore += 30
+            }
 
-        if (heuristicSignalsCount == 1) {
-            Log.d(TAG, "Risque intermédiaire détecté : appel autorisé sans blocage pour prévenir un faux positif")
+            // Heuristique 3 : Entropie artificielle ou motif arithmétique VoIP
+            val entropy = calculateDigitEntropy(rawNumber)
+            val hasArithmetic = hasArithmeticPattern(rawNumber)
+            if (entropy < 2.0) {
+                heuristicSignalsCount++
+                heuristicScore += 25
+            }
+            if (hasArithmetic) {
+                heuristicSignalsCount++
+                heuristicScore += 25
+            }
+
+            // RÈGLE ANTI-FAUX POSITIFS :
+            // Pour bloquer automatiquement (RISQUE ÉLEVÉ), il faut AU MOINS 2 signaux indépendants et un score >= 60.
+            // Si un seul signal est présent (score entre 25 et 55), il s'agit d'un RISQUE INTERMÉDIAIRE :
+            // On NE bloque PAS l'appel, on le laisse sonner pour ne pas priver l'utilisateur d'un appel légitime (livraison, médecin, voisin).
+            if (heuristicSignalsCount >= 2 && heuristicScore >= 60) {
+                Log.w(TAG, "Appel bloqué : Multiples signaux heuristiques concordants ($heuristicSignalsCount signaux)")
+                val response = CallResponse.Builder()
+                    .setDisallowCall(true)
+                    .setRejectCall(true)
+                    .setSkipCallLog(false)
+                    .setSkipNotification(true)
+                    .build()
+                respondToCall(callDetails, response)
+                return
+            }
+
+            if (heuristicSignalsCount == 1) {
+                Log.d(TAG, "Risque intermédiaire détecté : appel autorisé sans blocage pour prévenir un faux positif")
+                respondToCall(callDetails, CallResponse.Builder().build())
+                return
+            }
+
+            Log.d(TAG, "Appel autorisé par l'analyse locale")
             respondToCall(callDetails, CallResponse.Builder().build())
-            return
+        } catch (e: Exception) {
+            // Fail-Safe robuste : En cas d'erreur imprévue ou d'absence de sel Keystore, ne jamais bloquer l'appel ni crasher le service OS
+            Log.e(TAG, "Erreur inattendue dans onScreenCall (comportement fail-safe, appel autorisé): ${e.message}", e)
+            respondToCall(callDetails, CallResponse.Builder().build())
         }
-
-        Log.d(TAG, "Appel autorisé par l'analyse locale")
-        respondToCall(callDetails, CallResponse.Builder().build())
     }
 }

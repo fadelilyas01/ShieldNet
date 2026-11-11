@@ -976,6 +976,14 @@ class PasswordChangeView(APIView):
             source='MOBILE_APP'
         )
 
+        # Révocation de l'ancien jeton de rafraîchissement si fourni (CWE-613)
+        old_refresh = request.data.get('refresh')
+        if old_refresh:
+            try:
+                RefreshToken(old_refresh).blacklist()
+            except Exception:
+                pass
+
         # Régénération transparente des jetons JWT pour maintenir la session active
         refresh = RefreshToken.for_user(user)
         return Response({
@@ -985,6 +993,26 @@ class PasswordChangeView(APIView):
                 'access': str(refresh.access_token),
             }
         }, status=status.HTTP_200_OK)
+
+
+class LogoutView(APIView):
+    """
+    POST /api/v1/auth/logout/
+    Révocation immédiate et irréversible du jeton de rafraîchissement JWT (token_blacklist).
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(request={'application/json': {'type': 'object', 'properties': {'refresh': {'type': 'string'}}}})
+    def post(self, request):
+        refresh_token = request.data.get('refresh')
+        if not refresh_token:
+            return Response({'detail': "Le jeton 'refresh' est requis pour la déconnexion."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            token = RefreshToken(refresh_token)
+            token.blacklist()
+            return Response({'detail': 'Déconnexion réussie. Jeton révoqué.'}, status=status.HTTP_200_OK)
+        except Exception as e:
+            return Response({'detail': f'Jeton invalide ou déjà révoqué: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
 
 
 class UserProfileView(APIView):
