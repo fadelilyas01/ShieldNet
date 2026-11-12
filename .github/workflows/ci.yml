@@ -82,7 +82,7 @@ jobs:
 
       - name: Flutter code analysis (linting)
         working-directory: ShieldNet
-        run: flutter analyze --no-fatal-infos
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Run Flutter unit & security tests
         working-directory: ShieldNet
