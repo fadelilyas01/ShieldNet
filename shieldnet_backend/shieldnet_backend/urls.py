@@ -6,6 +6,11 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from shield_api.public_views import help_center_view, app_launch_view
 from shield_api.views import HealthCheckView, HealthLiveView, HealthReadyView
 
+from shield_api.admin_2fa_views import (
+    admin_2fa_verify_view,
+    admin_2fa_setup_view,
+    admin_2fa_disable_view,
+)
 from shield_api.admin_views import (
     sandbox_check_view,
     sandbox_action_view,
@@ -33,6 +38,11 @@ if not getattr(admin.site.login, '_shieldnet_throttled', False):
     admin.site.login._shieldnet_throttled = True
 
 urlpatterns = [
+    # Authentification Forte à Deux Facteurs (2FA TOTP RFC 6238 / NIST SP 800-63B)
+    path(f'{ADMIN_SLUG}/2fa/verify/', admin_2fa_verify_view, name='admin-2fa-verify'),
+    path(f'{ADMIN_SLUG}/2fa/setup/', admin_2fa_setup_view, name='admin-2fa-setup'),
+    path(f'{ADMIN_SLUG}/2fa/disable/', admin_2fa_disable_view, name='admin-2fa-disable'),
+
     # Opérations & Outils Avancés de la Console Web SOC
     path(f'{ADMIN_SLUG}/operations/triage/', admin_triage_dashboard_view, name='admin-triage-dashboard'),
     path(f'{ADMIN_SLUG}/operations/sandbox/', admin_sandbox_dashboard_view, name='admin-sandbox-dashboard'),

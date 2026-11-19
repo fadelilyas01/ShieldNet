@@ -102,10 +102,10 @@ class ShieldNetEmailDispatcher:
         threading.Thread(target=_send, daemon=True).start()
 
     @classmethod
-    def _resolve_sender_and_domain(cls) -> tuple[str, str, str]:
+    def _resolve_sender_and_domain(cls) -> tuple[str, str, str, str, str]:
         """
-        Résout l'adresse d'expédition, le nom d'affichage et le domaine canonique.
-        Garantit que le domaine d'envoi correspond au domaine de production.
+        Résout l'adresse d'expédition, le nom d'affichage, le domaine du service,
+        le domaine SMTP et l'adresse de support officielle.
         """
         raw_from = getattr(settings, 'DEFAULT_FROM_EMAIL', '') or 'ShieldNet <no-reply@shieldnet.app>'
         if '<' in raw_from and '>' in raw_from:
@@ -113,30 +113,38 @@ class ShieldNetEmailDispatcher:
         else:
             sender_address = raw_from.strip()
 
-        domain = sender_address.split('@')[-1] if '@' in sender_address else 'shieldnet.app'
-        return raw_from, sender_address, domain
+        # Domaine pour l'en-tête Message-ID (RFC 5322) correspondant à l'émetteur direct
+        mail_domain = sender_address.split('@')[-1] if '@' in sender_address else 'shieldnet.app'
+
+        # Domaine officiel du service et de l'organisation pour les liens et mentions
+        service_domain = getattr(settings, 'CANONICAL_DOMAIN', '') or 'shieldnet.app'
+
+        # Adresse officielle du support ShieldNet (ne dépend pas du compte relais personnel)
+        support_email = getattr(settings, 'SUPPORT_EMAIL', '') or f"support@{service_domain}"
+
+        return raw_from, sender_address, service_domain, mail_domain, support_email
 
     @classmethod
     def _build_compliant_headers(
         cls,
         recipient_email: str,
-        domain: str,
-        sender_address: str,
+        mail_domain: str,
+        service_domain: str,
+        support_email: str,
         category: str = 'transactional'
     ) -> Dict[str, str]:
         """
         Construit les en-têtes d'authentification et de désabonnement conformes aux exigences 2024+.
         """
         unique_id = uuid.uuid4().hex
-        message_id = f"<{unique_id}@{domain}>"
-        
-        reply_to = getattr(settings, 'SUPPORT_EMAIL', '') or f"support@{domain}"
-        unsubscribe_url = f"https://{domain}/support/notifications/?email={recipient_email}"
-        unsubscribe_mail = f"mailto:unsubscribe@{domain}?subject=unsubscribe"
+        message_id = f"<{unique_id}@{mail_domain}>"
+
+        unsubscribe_url = f"https://{service_domain}/support/notifications/?email={recipient_email}"
+        unsubscribe_mail = f"mailto:{support_email}?subject=unsubscribe"
 
         headers = {
             'Message-ID': message_id,
-            'Reply-To': reply_to,
+            'Reply-To': support_email,
             'X-Entity-Ref-ID': unique_id,
             'X-Auto-Response-Suppress': 'OOF, AutoReply',
             'Precedence': 'bulk' if category != 'security_otp' else 'list',
@@ -156,7 +164,7 @@ class ShieldNetEmailDispatcher:
 
         recipient_email = user.email.strip()
         display_name = (user.first_name or "").strip() or recipient_email.split('@')[0].capitalize()
-        from_header, sender_address, domain = cls._resolve_sender_and_domain()
+        from_header, sender_address, service_domain, mail_domain, support_email = cls._resolve_sender_and_domain()
 
         subject = f"Bienvenue sur ShieldNet, {display_name}"
 
@@ -172,13 +180,13 @@ Vos protections actives :
 
 Vous pouvez dès à présent utiliser l'application sur votre appareil mobile.
 
-Pour toute question ou demande d'assistance, répondez directement à ce courriel ou écrivez à support@{domain}.
+Pour toute question ou demande d'assistance, répondez directement à ce courriel ou écrivez à {support_email}.
 
 Bien cordialement,
 L'équipe ShieldNet
 --
 ShieldNet • Cybersécurité et protection des télécommunications • Montréal, QC, Canada
-Pour gérer vos préférences de notifications : https://{domain}/support/notifications/
+Pour gérer vos préférences de notifications : https://{service_domain}/support/notifications/
 """
 
         # Gabarit HTML moderne, sobre, sans éléments suspects
@@ -191,6 +199,10 @@ Pour gérer vos préférences de notifications : https://{domain}/support/notifi
   <title>{subject}</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #F8FAFC; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1E293B;">
+  <!-- Pré-en-tête invisible pour un aperçu propre dans la boîte de réception -->
+  <div style="display: none; max-height: 0px; overflow: hidden; mso-hide: all; font-size: 1px; line-height: 1px; color: #F8FAFC; opacity: 0;">
+    Votre compte ShieldNet est actif. Vos protections d'appels et SMS sont désormais en place.
+  </div>
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #F8FAFC; padding: 32px 16px;">
     <tr>
       <td align="center">
@@ -236,7 +248,7 @@ Pour gérer vos préférences de notifications : https://{domain}/support/notifi
               </p>
 
               <p style="margin: 28px 0 0 0; font-size: 13px; line-height: 1.5; color: #64748B; border-top: 1px solid #E2E8F0; padding-top: 18px;">
-                Besoin d'aide ou une question ? Répondez directement à ce message.<br><br>
+                Besoin d'aide ou une question ? Répondez directement à ce message ou écrivez à <a href="mailto:{support_email}" style="color: #0284C7; text-decoration: none;">{support_email}</a>.<br><br>
                 Bien cordialement,<br>
                 <strong>L'équipe ShieldNet</strong>
               </p>
@@ -258,7 +270,7 @@ Pour gérer vos préférences de notifications : https://{domain}/support/notifi
 </body>
 </html>"""
 
-        headers = cls._build_compliant_headers(recipient_email, domain, sender_address, category='welcome')
+        headers = cls._build_compliant_headers(recipient_email, mail_domain, service_domain, support_email, category='welcome')
         cls._dispatch_payload(
             recipient_email=recipient_email,
             subject=subject,
@@ -279,7 +291,7 @@ Pour gérer vos préférences de notifications : https://{domain}/support/notifi
 
         recipient_email = user.email.strip()
         display_name = (user.first_name or "").strip() or recipient_email.split('@')[0].capitalize()
-        from_header, sender_address, domain = cls._resolve_sender_and_domain()
+        from_header, sender_address, service_domain, mail_domain, support_email = cls._resolve_sender_and_domain()
 
         subject = "Votre mot de passe ShieldNet a été modifié"
 
@@ -289,7 +301,7 @@ Le mot de passe associé à votre compte ShieldNet ({recipient_email}) vient d'�
 
 Si vous êtes bien à l'origine de cette modification, aucune action supplémentaire n'est requise.
 
-Si vous n'avez pas initié ce changement, veuillez contacter d'urgence notre équipe de sécurité en répondant à ce courriel ou via support@{domain}.
+Si vous n'avez pas initié ce changement, veuillez contacter d'urgence notre équipe de sécurité en répondant à ce courriel ou via {support_email}.
 
 Bien cordialement,
 L'équipe Sécurité ShieldNet
@@ -305,6 +317,9 @@ ShieldNet • Cybersécurité et protection des télécommunications • Montré
   <title>{subject}</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #F8FAFC; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1E293B;">
+  <div style="display: none; max-height: 0px; overflow: hidden; mso-hide: all; font-size: 1px; line-height: 1px; color: #F8FAFC; opacity: 0;">
+    Alerte sécurité : Le mot de passe de votre compte ShieldNet a été modifié.
+  </div>
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #F8FAFC; padding: 32px 16px;">
     <tr>
       <td align="center">
@@ -322,7 +337,7 @@ ShieldNet • Cybersécurité et protection des télécommunications • Montré
                 Le mot de passe de votre compte <strong>{recipient_email}</strong> a été modifié avec succès.
               </p>
               <p style="margin: 0 0 20px 0; font-size: 14px; line-height: 1.6; color: #334155;">
-                Si vous êtes à l'origine de cette action, vous pouvez vous connecter en toute sécurité. Si vous n'avez pas demandé ce changement, répondez immédiatement à ce message pour bloquer tout accès non autorisé.
+                Si vous êtes à l'origine de cette action, vous pouvez vous connecter en toute sécurité. Si vous n'avez pas demandé ce changement, répondez immédiatement à ce message ou écrivez à <a href="mailto:{support_email}" style="color: #0284C7; text-decoration: none;">{support_email}</a> pour bloquer tout accès non autorisé.
               </p>
               <p style="margin: 28px 0 0 0; font-size: 13px; line-height: 1.5; color: #64748B; border-top: 1px solid #E2E8F0; padding-top: 18px;">
                 Bien cordialement,<br>
@@ -342,7 +357,7 @@ ShieldNet • Cybersécurité et protection des télécommunications • Montré
 </body>
 </html>"""
 
-        headers = cls._build_compliant_headers(recipient_email, domain, sender_address, category='security_alert')
+        headers = cls._build_compliant_headers(recipient_email, mail_domain, service_domain, support_email, category='security_alert')
         cls._dispatch_payload(
             recipient_email=recipient_email,
             subject=subject,
@@ -359,7 +374,7 @@ ShieldNet • Cybersécurité et protection des télécommunications • Montré
         Envoie un code de vérification OTP à 6 chiffres avec priorité élevée et protection anti-spam.
         """
         clean_email = recipient_email.strip().lower()
-        from_header, sender_address, domain = cls._resolve_sender_and_domain()
+        from_header, sender_address, service_domain, mail_domain, support_email = cls._resolve_sender_and_domain()
 
         subject = f"Votre code de vérification ShieldNet : {otp_code}"
 
@@ -387,6 +402,9 @@ ShieldNet • Cybersécurité et protection des télécommunications • Montré
   <title>{subject}</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #F8FAFC; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1E293B;">
+  <div style="display: none; max-height: 0px; overflow: hidden; mso-hide: all; font-size: 1px; line-height: 1px; color: #F8FAFC; opacity: 0;">
+    Votre code de vérification ShieldNet est {otp_code}. Valide pendant 10 minutes.
+  </div>
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #F8FAFC; padding: 32px 16px;">
     <tr>
       <td align="center">
@@ -425,7 +443,7 @@ ShieldNet • Cybersécurité et protection des télécommunications • Montré
 </body>
 </html>"""
 
-        headers = cls._build_compliant_headers(clean_email, domain, sender_address, category='security_otp')
+        headers = cls._build_compliant_headers(clean_email, mail_domain, service_domain, support_email, category='security_otp')
         cls._dispatch_payload(
             recipient_email=clean_email,
             subject=subject,

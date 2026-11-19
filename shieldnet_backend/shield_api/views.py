@@ -1,3 +1,4 @@
+import hashlib
 import hmac
 import json
 import logging
@@ -226,6 +227,7 @@ class BlacklistDownloadView(APIView):
     - La liste classique (compatibilité tests & anciens clients)
     - La synchronisation incrémentale (Delta Sync via ?since=<ISO-8601>)
     - La réconciliation des faux positifs (renvoie les numéros 'removed' à purger)
+    - Le cache HTTP conditionnel via ETag / If-None-Match (HTTP 304 Not Modified, RFC 7232)
     """
     permission_classes = [HasAPIKeyOrAuthenticated]
 
@@ -250,31 +252,68 @@ class BlacklistDownloadView(APIView):
             if since_dt:
                 updated_active = active_qs.filter(updated_at__gte=since_dt)
                 # Numéros supprimés, blanchis ou désactivés depuis 'since'
-                removed_hashes = BlacklistedNumber.objects.filter(
+                removed_hashes = list(BlacklistedNumber.objects.filter(
                     models.Q(is_whitelisted=True) | models.Q(is_blocked=False) | models.Q(risk_score__lt=30),
                     updated_at__gte=since_dt
-                ).values_list('phone_hash', flat=True)
+                ).values_list('phone_hash', flat=True))
+
+                # Calcul ETag pour Delta Sync (RFC 7232)
+                agg = updated_active.aggregate(max_up=models.Max('updated_at'), cnt=models.Count('id'))
+                max_up_iso = agg['max_up'].isoformat() if agg['max_up'] else 'none'
+                etag_raw = f"delta:{clean_since}:{max_up_iso}:{agg['cnt']}:{len(removed_hashes)}"
+                etag = f'"{hashlib.sha256(etag_raw.encode()).hexdigest()[:16]}"'
+
+                if request.headers.get('If-None-Match') == etag:
+                    response = HttpResponse(status=status.HTTP_304_NOT_MODIFIED)
+                    response['ETag'] = etag
+                    return response
 
                 serializer = BlacklistedNumberSerializer(updated_active, many=True)
-                return Response({
+                response = Response({
                     'active': serializer.data,
-                    'removed': list(removed_hashes),
+                    'removed': removed_hashes,
                     'sync_timestamp': now_iso,
                     'is_delta': True,
                 })
+                response['ETag'] = etag
+                return response
 
         if delta_mode:
+            agg = active_qs.aggregate(max_up=models.Max('updated_at'), cnt=models.Count('id'))
+            max_up_iso = agg['max_up'].isoformat() if agg['max_up'] else 'none'
+            etag_raw = f"delta_full:{max_up_iso}:{agg['cnt']}"
+            etag = f'"{hashlib.sha256(etag_raw.encode()).hexdigest()[:16]}"'
+
+            if request.headers.get('If-None-Match') == etag:
+                response = HttpResponse(status=status.HTTP_304_NOT_MODIFIED)
+                response['ETag'] = etag
+                return response
+
             serializer = BlacklistedNumberSerializer(active_qs, many=True)
-            return Response({
+            response = Response({
                 'active': serializer.data,
                 'removed': [],
                 'sync_timestamp': now_iso,
                 'is_delta': False,
             })
+            response['ETag'] = etag
+            return response
 
         # Mode liste classique
+        agg = active_qs.aggregate(max_up=models.Max('updated_at'), cnt=models.Count('id'))
+        max_up_iso = agg['max_up'].isoformat() if agg['max_up'] else 'none'
+        etag_raw = f"classic:{max_up_iso}:{agg['cnt']}"
+        etag = f'"{hashlib.sha256(etag_raw.encode()).hexdigest()[:16]}"'
+
+        if request.headers.get('If-None-Match') == etag:
+            response = HttpResponse(status=status.HTTP_304_NOT_MODIFIED)
+            response['ETag'] = etag
+            return response
+
         serializer = BlacklistedNumberSerializer(active_qs, many=True)
-        return Response(serializer.data)
+        response = Response(serializer.data)
+        response['ETag'] = etag
+        return response
 
 
 class SubmitReportView(IdempotentAPIViewMixin, APIView):
@@ -1936,6 +1975,7 @@ class BloomFilterDownloadView(APIView):
     """
     GET /api/v1/sync/bloom/
     Télécharge le filtre de Bloom compressé pour vérification ultra-rapide en mémoire sur mobile.
+    Supporte le cache HTTP conditionnel via ETag / If-None-Match (HTTP 304 Not Modified, RFC 7232).
     """
     permission_classes = [permissions.AllowAny]
 
@@ -1958,7 +1998,18 @@ class BloomFilterDownloadView(APIView):
             payload = BloomFilterService.generate_filter_payload(size_bits=size)
             cache.set(cache_key, payload, timeout=120)
 
-        return Response(payload, status=status.HTTP_200_OK)
+        # Calcul ETag robuste sur la signature du filtre de Bloom
+        etag_raw = f"bloom:{size}:{payload.get('entries_count', 0)}:{payload.get('bit_array_base64', '')[:32]}"
+        etag = f'"{hashlib.sha256(etag_raw.encode()).hexdigest()[:16]}"'
+
+        if request.headers.get('If-None-Match') == etag:
+            response = HttpResponse(status=status.HTTP_304_NOT_MODIFIED)
+            response['ETag'] = etag
+            return response
+
+        response = Response(payload, status=status.HTTP_200_OK)
+        response['ETag'] = etag
+        return response
 
 
 class RegionalThreatsView(APIView):

@@ -31,9 +31,32 @@ class ApiService {
         }
       }
 
-      final response = await _dio.get('blacklist/', queryParameters: queryParams);
+      final lastEtag = prefs.getString('last_blacklist_etag');
+      final headers = <String, String>{};
+      if (lastEtag != null && lastEtag.isNotEmpty) {
+        headers['If-None-Match'] = lastEtag;
+      }
+
+      final response = await _dio.get(
+        'blacklist/',
+        queryParameters: queryParams,
+        options: Options(
+          headers: headers.isNotEmpty ? headers : null,
+          validateStatus: (status) => status != null && (status < 300 || status == 304),
+        ),
+      );
+
+      // Cas HTTP 304 Not Modified (RFC 7232) : aucun numéro modifié, 0 octet transféré
+      if (response.statusCode == 304) {
+        AppLogger.log("[Sync] Réponse 304 Not Modified — base locale déjà à jour (0 octet consommé).");
+        return 0;
+      }
 
       if (response.statusCode == 200 && response.data != null) {
+        final serverEtag = response.headers.value('etag');
+        if (serverEtag != null && serverEtag.isNotEmpty) {
+          await prefs.setString('last_blacklist_etag', serverEtag);
+        }
         // Cas 1 : Réponse Delta (Dictionnaire avec 'active' et 'removed')
         if (response.data is Map) {
           final map = response.data as Map;

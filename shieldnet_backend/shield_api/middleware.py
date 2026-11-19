@@ -270,3 +270,64 @@ class IdempotencyMiddleware(MiddlewareMixin):
                 response['X-Idempotency'] = 'MISS'
 
         return response
+
+
+class AdminTwoFactorMiddleware(MiddlewareMixin):
+    """
+    Contrôle d'accès Zero-Trust avec Double Authentification TOTP (CWE-287 & NIST SP 800-63B).
+    Intercepte tout accès aux routes d'administration et aux opérations SOC Django :
+    - Si l'administrateur (staff / superuser) a activé le 2FA, la validation du jeton TOTP
+      ou d'un code de secours est strictement obligatoire pour la session active.
+    - Tant que le 2FA n'est pas validé pour la session, l'accès à toute ressource admin est bloqué.
+    """
+
+    def process_request(self, request):
+        admin_slug = getattr(settings, 'DJANGO_ADMIN_URL', 'shield-ops-gateway').strip('/')
+        if not admin_slug:
+            admin_slug = 'shield-ops-gateway'
+
+        admin_prefix = f"/{admin_slug}/"
+        if not request.path.startswith(admin_prefix):
+            return None
+
+        # Chemins exemptés (connexion initiale, déconnexion, vérification & configuration 2FA)
+        exempt_paths = (
+            f"/{admin_slug}/login/",
+            f"/{admin_slug}/logout/",
+            f"/{admin_slug}/2fa/verify/",
+            f"/{admin_slug}/2fa/setup/",
+            f"/{admin_slug}/jsi18n/",
+        )
+        if any(request.path.startswith(p) for p in exempt_paths):
+            return None
+
+        user = getattr(request, 'user', None)
+        if not user or not user.is_authenticated:
+            return None
+
+        if user.is_staff or user.is_superuser:
+            profile = getattr(user, 'profile', None)
+            is_2fa_enabled = profile and profile.is_two_factor_enabled
+            enforce_all = getattr(settings, 'ADMIN_ENFORCE_2FA', False)
+
+            if is_2fa_enabled:
+                verified_user_id = request.session.get('admin_2fa_verified_user_id')
+                if verified_user_id != user.id:
+                    from django.shortcuts import redirect
+                    from django.urls import reverse
+                    try:
+                        verify_url = reverse('admin-2fa-verify')
+                    except Exception:
+                        verify_url = f"/{admin_slug}/2fa/verify/"
+                    return redirect(f"{verify_url}?next={urllib.parse.quote(request.get_full_path())}")
+            elif enforce_all:
+                from django.shortcuts import redirect
+                from django.urls import reverse
+                try:
+                    setup_url = reverse('admin-2fa-setup')
+                except Exception:
+                    setup_url = f"/{admin_slug}/2fa/setup/"
+                return redirect(f"{setup_url}?next={urllib.parse.quote(request.get_full_path())}")
+
+        return None
+

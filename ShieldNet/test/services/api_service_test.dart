@@ -56,7 +56,7 @@ void main() {
 
   group('ApiService — Synchronisation Delta (syncBlacklistWithBackend)', () {
     test('Sync delta avec payload Map (active + removed) retourne le total synchronisé', () async {
-      when(() => mockDio.get('blacklist/', queryParameters: any(named: 'queryParameters')))
+      when(() => mockDio.get('blacklist/', queryParameters: any(named: 'queryParameters'), options: any(named: 'options')))
           .thenAnswer((_) async => Response(
                 data: {
                   'active': [
@@ -95,7 +95,7 @@ void main() {
     });
 
     test('Sync complète avec payload List retourne le nombre d\'éléments', () async {
-      when(() => mockDio.get('blacklist/', queryParameters: any(named: 'queryParameters')))
+      when(() => mockDio.get('blacklist/', queryParameters: any(named: 'queryParameters'), options: any(named: 'options')))
           .thenAnswer((_) async => Response(
                 data: [
                   {
@@ -115,8 +115,20 @@ void main() {
       expect(count, 1);
     });
 
+    test('Sync avec réponse HTTP 304 Not Modified retourne 0 et économise la bande passante', () async {
+      when(() => mockDio.get('blacklist/', queryParameters: any(named: 'queryParameters'), options: any(named: 'options')))
+          .thenAnswer((_) async => Response(
+                statusCode: 304,
+                requestOptions: RequestOptions(path: 'blacklist/'),
+              ));
+
+      final count = await apiService.syncBlacklistWithBackend(delta: true);
+      expect(count, 0);
+      verifyNever(() => mockDb.batchInsertOrUpdateBlacklistedNumbers(any()));
+    });
+
     test('Sync échouée (erreur réseau) propage l\'exception pour gestion en amont', () async {
-      when(() => mockDio.get('blacklist/', queryParameters: any(named: 'queryParameters')))
+      when(() => mockDio.get('blacklist/', queryParameters: any(named: 'queryParameters'), options: any(named: 'options')))
           .thenThrow(DioException(
         type: DioExceptionType.connectionError,
         requestOptions: RequestOptions(path: 'blacklist/'),

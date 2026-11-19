@@ -1,0 +1,173 @@
+{% load i18n static %}<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Validation Double Authentification (2FA) — ShieldNet SOC</title>
+  <link rel="icon" type="image/png" href="{% static 'shield_api/img/favicon.png' %}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-base: #070b14;
+      --card-bg: #0e1526;
+      --card-border: rgba(255, 255, 255, 0.08);
+      --card-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+      --input-bg: #141c2e;
+      --input-border: #24324d;
+      --input-focus: #3b82f6;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger-bg: rgba(239, 68, 68, 0.12);
+      --danger-border: rgba(239, 68, 68, 0.3);
+      --danger-text: #f87171;
+      --success-bg: rgba(16, 185, 129, 0.12);
+      --success-border: rgba(16, 185, 129, 0.3);
+      --success-text: #34d399;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+    .card {
+      width: 100%;
+      max-width: 26rem;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 1rem;
+      padding: 2rem;
+      box-shadow: var(--card-shadow);
+    }
+    .header { text-align: center; margin-bottom: 1.75rem; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 0.25rem 0.75rem;
+      border-radius: 9999px;
+      background: rgba(37, 99, 235, 0.15);
+      color: #60a5fa;
+      border: 1px solid rgba(37, 99, 235, 0.3);
+      margin-bottom: 1rem;
+    }
+    h1 { font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem; }
+    p.desc { font-size: 0.875rem; color: var(--text-secondary); line-height: 1.5; }
+    .alert-error {
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      color: var(--danger-text);
+      padding: 0.75rem 1rem;
+      border-radius: 0.5rem;
+      font-size: 0.875rem;
+      margin-bottom: 1.25rem;
+      line-height: 1.4;
+    }
+    .form-group { margin-bottom: 1.25rem; }
+    label { display: block; font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.5rem; }
+    input[type="text"] {
+      width: 100%;
+      padding: 0.875rem 1rem;
+      background: var(--input-bg);
+      border: 1px solid var(--input-border);
+      border-radius: 0.5rem;
+      color: var(--text-primary);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.5rem;
+      font-weight: 600;
+      text-align: center;
+      letter-spacing: 0.3em;
+      transition: all 0.2s;
+    }
+    input[type="text"]:focus {
+      outline: none;
+      border-color: var(--input-focus);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+    }
+    .btn-submit {
+      width: 100%;
+      padding: 0.875rem;
+      background: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 0.5rem;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-submit:hover { background: var(--primary-hover); }
+    .btn-submit:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+    .footer-actions {
+      margin-top: 1.5rem;
+      text-align: center;
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+    }
+    .footer-actions a {
+      color: #60a5fa;
+      text-decoration: none;
+      margin-left: 0.5rem;
+    }
+    .footer-actions a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div class="badge">ShieldNet SOC • Sécurité Renforcée</div>
+      <h1>Double Authentification</h1>
+      <p class="desc">Veuillez saisir le code à 6 chiffres généré par votre application d'authentification (Google Authenticator, Microsoft Authenticator) ou un code de secours.</p>
+    </div>
+
+    {% if error %}
+      <div class="alert-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    {% if locked %}
+      <div class="footer-actions">
+        <a href="{% url 'admin:logout' %}">Revenir à l'écran de connexion</a>
+      </div>
+    {% else %}
+      <form method="POST" action="{% url 'admin-2fa-verify' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        <div class="form-group">
+          <label for="otp_code">Code de Sécurité (TOTP)</label>
+          <input
+            type="text"
+            id="otp_code"
+            name="otp_code"
+            maxlength="8"
+            placeholder="000000"
+            autocomplete="one-time-code"
+            inputmode="numeric"
+            autofocus
+            required
+          >
+        </div>
+        <button type="submit" class="btn-submit">Valider l'accès sécurisé</button>
+      </form>
+
+      <div class="footer-actions">
+        <span>Connecté en tant que <strong>{{ user.username }}</strong></span>
+        <a href="{% url 'admin:logout' %}">Se déconnecter</a>
+      </div>
+    {% endif %}
+  </div>
+</body>
+</html>

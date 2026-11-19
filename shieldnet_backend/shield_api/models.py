@@ -241,8 +241,36 @@ class UserProfile(models.Model):
         db_index=True,
         help_text="Province/Territoire canadien (ex: QC, ON) ou État américain (ex: NY, CA)"
     )
+    two_factor_secret = models.CharField(
+        max_length=64,
+        blank=True,
+        default='',
+        help_text="Secret partagé TOTP encodé en Base32 (RFC 6238) pour la double authentification"
+    )
+    is_two_factor_enabled = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text="Indique si la double authentification (2FA TOTP) est active sur ce compte"
+    )
+    two_factor_backup_codes = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Liste des hashs de codes de secours à usage unique (CSPRNG)"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    def enable_two_factor(self, secret: str, hashed_backup_codes: list):
+        self.two_factor_secret = secret
+        self.two_factor_backup_codes = hashed_backup_codes
+        self.is_two_factor_enabled = True
+        self.save(update_fields=['two_factor_secret', 'two_factor_backup_codes', 'is_two_factor_enabled', 'updated_at'])
+
+    def disable_two_factor(self):
+        self.two_factor_secret = ''
+        self.two_factor_backup_codes = []
+        self.is_two_factor_enabled = False
+        self.save(update_fields=['two_factor_secret', 'two_factor_backup_codes', 'is_two_factor_enabled', 'updated_at'])
 
     class Meta:
         verbose_name = "Profil Régional Utilisateur"
