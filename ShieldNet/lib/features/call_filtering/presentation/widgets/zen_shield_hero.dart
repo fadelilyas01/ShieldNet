@@ -10,8 +10,10 @@ class ZenShieldHero extends StatefulWidget {
   final bool isContactsOnly;
   final bool isNightWindow;
   final int blockedCount;
+  final int? securityPercentage;
   final VoidCallback onToggleProtection;
   final VoidCallback onActivateProtection;
+  final VoidCallback? onImproveScore;
 
   const ZenShieldHero({
     super.key,
@@ -19,8 +21,10 @@ class ZenShieldHero extends StatefulWidget {
     required this.isContactsOnly,
     required this.isNightWindow,
     required this.blockedCount,
+    this.securityPercentage,
     required this.onToggleProtection,
     required this.onActivateProtection,
+    this.onImproveScore,
   });
 
   @override
@@ -56,6 +60,16 @@ class _ZenShieldHeroState extends State<ZenShieldHero> with SingleTickerProvider
     if (!widget.isActive) return AppTheme.accentRed;
     if (widget.isContactsOnly) return AppTheme.accentOrange;
     return AppTheme.accentGreen;
+  }
+
+  int get _scorePercentage {
+    if (widget.securityPercentage != null) return widget.securityPercentage!.clamp(0, 100);
+    if (!widget.isActive) return 20; // Protection suspendue
+    int score = 70; // Bouclier actif
+    if (widget.blockedCount > 0) score += 15; // Base locale active
+    if (widget.isContactsOnly) score += 10;
+    if (widget.isNightWindow) score += 5;
+    return score.clamp(0, 100);
   }
 
   @override
@@ -129,7 +143,7 @@ class _ZenShieldHeroState extends State<ZenShieldHero> with SingleTickerProvider
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // 1. Orbe central animé avec pulsation de respiration
+                // 1. Orbe central animé avec pulsation de respiration et jauge de progression
                 AnimatedBuilder(
                   animation: _pulseAnimation,
                   builder: (context, child) {
@@ -139,17 +153,30 @@ class _ZenShieldHeroState extends State<ZenShieldHero> with SingleTickerProvider
                       children: [
                         // Halo externe doux
                         Container(
-                          width: 88 + (pulseVal * 12),
-                          height: 88 + (pulseVal * 12),
+                          width: 92 + (pulseVal * 12),
+                          height: 92 + (pulseVal * 12),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: _statusColor.withValues(alpha: isDark ? (0.05 + pulseVal * 0.07) : 0.04),
                           ),
                         ),
+                        // Jauge circulaire précise de score de protection
+                        SizedBox(
+                          width: 82,
+                          height: 82,
+                          child: CircularProgressIndicator(
+                            value: _scorePercentage / 100.0,
+                            strokeWidth: 2.5,
+                            backgroundColor: isDark
+                                ? AppTheme.borderDark
+                                : AppTheme.borderLight,
+                            valueColor: AlwaysStoppedAnimation<Color>(_statusColor),
+                          ),
+                        ),
                         // Anneau intermédiaire
                         Container(
-                          width: 76,
-                          height: 76,
+                          width: 72,
+                          height: 72,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: _statusColor.withValues(alpha: isDark ? 0.12 : 0.08),
@@ -164,7 +191,7 @@ class _ZenShieldHeroState extends State<ZenShieldHero> with SingleTickerProvider
                                   ? (widget.isContactsOnly ? Icons.verified_user_rounded : Icons.shield_rounded)
                                   : Icons.shield_outlined,
                               color: _statusColor,
-                              size: 38,
+                              size: 34,
                             ),
                           ),
                         ),
@@ -172,7 +199,44 @@ class _ZenShieldHeroState extends State<ZenShieldHero> with SingleTickerProvider
                     );
                   },
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 14),
+
+                // Badge explicite de pourcentage de sécurité
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: _statusColor.withValues(alpha: isDark ? 0.14 : 0.08),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: _statusColor.withValues(alpha: isDark ? 0.35 : 0.20),
+                        width: 1,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _scorePercentage >= 90 ? Icons.verified_rounded : Icons.shield_rounded,
+                          size: 13,
+                          color: _statusColor,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          '$_scorePercentage% • ${widget.isActive ? (isEn ? "PROTECTED" : "SÉCURISÉ") : (isEn ? "PAUSED" : "EN PAUSE")}',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.4,
+                            color: _statusColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
 
                 // 2. Statut principal horloger
                 Row(
@@ -244,6 +308,46 @@ class _ZenShieldHeroState extends State<ZenShieldHero> with SingleTickerProvider
                           isDark: isDark,
                         ),
                     ],
+                  ),
+                ],
+
+                // 5. Action contextuelle d'amélioration du score de sécurité
+                if (_scorePercentage < 100 && widget.isActive && widget.onImproveScore != null) ...[
+                  const SizedBox(height: 14),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: InkWell(
+                      onTap: widget.onImproveScore,
+                      borderRadius: BorderRadius.circular(10),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.trending_up_rounded,
+                              size: 14,
+                              color: isDark ? AppTheme.accentCyan : const Color(0xFF0284C7),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              l10n?.serenityImproveScore ?? (isEn ? 'Improve my score' : 'Améliorer mon score'),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: isDark ? AppTheme.accentCyan : const Color(0xFF0284C7),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              size: 10,
+                              color: isDark ? AppTheme.accentCyan : const Color(0xFF0284C7),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ],

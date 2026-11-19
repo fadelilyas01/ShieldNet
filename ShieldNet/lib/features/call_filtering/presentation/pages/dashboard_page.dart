@@ -17,6 +17,7 @@ import '../../../../core/services/night_shield_service.dart';
 import '../../../../core/services/call_log_helper.dart';
 import '../widgets/clipboard_banner.dart';
 import '../widgets/action_capsule_bar.dart';
+import '../../../settings/presentation/pages/settings_page.dart';
 import '../widgets/zen_shield_hero.dart';
 import '../widgets/metrics_strip.dart';
 import '../widgets/regional_threat_card.dart';
@@ -719,6 +720,12 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                 isContactsOnly: isContactsOnly,
                 isNightWindow: nightShieldState.isCurrentlyInNightWindow,
                 blockedCount: totalBlocked,
+                onImproveScore: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const SettingsPage()),
+                  );
+                },
                 onToggleProtection: () {
                   ref.read(protectionStatusProvider.notifier).toggleProtection();
                 },
