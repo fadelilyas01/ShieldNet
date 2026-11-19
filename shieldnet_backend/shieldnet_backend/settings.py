@@ -115,8 +115,13 @@ if railway_static:
 ALLOWED_HOSTS = sorted(list(hosts_set))
 
 # Proxies de confiance pour la détermination sécurisée de l'adresse IP (CWE-290 / CWE-345)
+# Seules ces adresses peuvent transmettre X-Forwarded-For. À restreindre au réseau interne
+# réel de la plateforme d'hébergement (ex. plage privée Railway) via la variable TRUSTED_PROXIES.
 raw_trusted_proxies = os.environ.get('TRUSTED_PROXIES', '127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16').strip()
 TRUSTED_PROXIES = set(filter(None, [p.strip() for p in raw_trusted_proxies.split(',')]))
+
+# CF-Connecting-IP n'est pris en compte que si l'API est réellement servie derrière Cloudflare.
+TRUST_CLOUDFLARE_HEADER = os.environ.get('TRUST_CLOUDFLARE_HEADER', 'False').lower() in ('true', '1', 'yes')
 
 INSTALLED_APPS = [
     'django.contrib.admin',

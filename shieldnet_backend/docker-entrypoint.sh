@@ -50,7 +50,20 @@ if [ "${SKIP_MIGRATIONS}" != "true" ]; then
   fi
 fi
 
-# 3. Lancement de Gunicorn ou de la commande passee en parametre
+# 3. Purge légale Loi 25 (rétention maximale 30 jours, y compris les IP du honeypot).
+#    Exécutée à chaque démarrage en complément du cron quotidien Railway
+#    (commande : python manage.py purge_expired_records). Un échec ne bloque pas le démarrage
+#    mais est signalé explicitement dans les journaux.
+if [ "${SKIP_RETENTION_PURGE}" != "true" ]; then
+  echo "Purge de retention Loi 25 (30 jours)..."
+  if ! python manage.py purge_expired_records --days "${RETENTION_DAYS:-30}"; then
+    echo "AVERTISSEMENT : la purge de retention a echoue. Verifier le cron quotidien."
+  fi
+  # Suppression des jetons JWT expires de la liste noire (donnees devenues inutiles)
+  python manage.py flushexpiredtokens || echo "AVERTISSEMENT : flushexpiredtokens a echoue."
+fi
+
+# 4. Lancement de Gunicorn ou de la commande passee en parametre
 if [ $# -gt 0 ]; then
   echo "Execution de la commande : $@"
   exec "$@"

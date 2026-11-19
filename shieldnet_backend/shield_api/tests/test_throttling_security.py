@@ -30,21 +30,43 @@ class ThrottlingSecurityTests(TestCase):
     def tearDown(self):
         cache.clear()
 
-    def test_get_client_ip_cloudflare_connecting_ip(self):
+    def test_get_client_ip_cloudflare_header_ignored_by_default(self):
+        """CF-Connecting-IP ne doit pas être cru si l'API n'est pas derrière Cloudflare."""
+        request = self.factory.get('/api/v1/check/')
+        request.META['HTTP_CF_CONNECTING_IP'] = '198.51.100.42'
+        self.assertEqual(get_client_ip(request), '127.0.0.1')
+
+    def test_get_client_ip_cloudflare_header_when_enabled(self):
         request = self.factory.get('/api/v1/check/')
         request.META['HTTP_CF_CONNECTING_IP'] = '198.51.100.42'
         request.META['HTTP_X_FORWARDED_FOR'] = '10.0.0.1'
-        self.assertEqual(get_client_ip(request), '198.51.100.42')
+        with self.settings(TRUST_CLOUDFLARE_HEADER=True):
+            self.assertEqual(get_client_ip(request), '198.51.100.42')
 
-    def test_get_client_ip_x_real_ip(self):
+    def test_get_client_ip_x_real_ip_ignored(self):
         request = self.factory.get('/api/v1/check/')
         request.META['HTTP_X_REAL_IP'] = '198.51.100.43'
-        self.assertEqual(get_client_ip(request), '198.51.100.43')
+        self.assertEqual(get_client_ip(request), '127.0.0.1')
 
-    def test_get_client_ip_x_forwarded_for_first_entry(self):
+    def test_get_client_ip_x_forwarded_for_rightmost_untrusted(self):
+        """L'entrée de gauche est contrôlée par le client : seule l'adresse ajoutée par le proxy compte."""
         request = self.factory.get('/api/v1/check/')
-        request.META['HTTP_X_FORWARDED_FOR'] = '198.51.100.44, 10.0.0.2, 172.16.0.1'
-        self.assertEqual(get_client_ip(request), '198.51.100.44')
+        request.META['HTTP_X_FORWARDED_FOR'] = '198.51.100.44, 203.0.113.9, 10.0.0.2'
+        self.assertEqual(get_client_ip(request), '203.0.113.9')
+
+    def test_get_client_ip_headers_ignored_from_untrusted_peer(self):
+        """Un client direct (hors proxy de confiance) ne peut pas usurper une IP via les en-têtes."""
+        request = self.factory.get('/api/v1/check/')
+        request.META['REMOTE_ADDR'] = '203.0.113.50'
+        request.META['HTTP_X_FORWARDED_FOR'] = '198.51.100.99'
+        request.META['HTTP_CF_CONNECTING_IP'] = '198.51.100.98'
+        with self.settings(TRUST_CLOUDFLARE_HEADER=True):
+            self.assertEqual(get_client_ip(request), '203.0.113.50')
+
+    def test_get_client_ip_malformed_forwarded_chain(self):
+        request = self.factory.get('/api/v1/check/')
+        request.META['HTTP_X_FORWARDED_FOR'] = '198.51.100.44, not-an-ip'
+        self.assertEqual(get_client_ip(request), '127.0.0.1')
 
     def test_get_client_ip_remote_addr_fallback(self):
         request = self.factory.get('/api/v1/check/')

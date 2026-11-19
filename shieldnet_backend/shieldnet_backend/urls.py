@@ -25,6 +25,13 @@ ADMIN_SLUG = getattr(settings, 'DJANGO_ADMIN_URL', 'shield-ops-gateway').strip('
 if not ADMIN_SLUG:
     ADMIN_SLUG = 'shield-ops-gateway'
 
+# Limitation anti-force brute du formulaire de connexion de l'administration (CWE-307)
+from shield_api.admin_security import throttle_admin_login  # noqa: E402
+
+if not getattr(admin.site.login, '_shieldnet_throttled', False):
+    admin.site.login = throttle_admin_login(admin.site.login)
+    admin.site.login._shieldnet_throttled = True
+
 urlpatterns = [
     # Opérations & Outils Avancés de la Console Web SOC
     path(f'{ADMIN_SLUG}/operations/triage/', admin_triage_dashboard_view, name='admin-triage-dashboard'),

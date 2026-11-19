@@ -18,6 +18,22 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
+from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+
+
+def revoke_all_refresh_tokens_for_user(user):
+    """
+    Place en liste noire tous les jetons de rafraîchissement encore actifs d'un utilisateur.
+    Utilisé lors d'un changement de mot de passe pour fermer toutes les sessions existantes.
+    Renvoie le nombre de jetons révoqués.
+    """
+    revoked = 0
+    for outstanding in OutstandingToken.objects.filter(user=user):
+        _, created = BlacklistedToken.objects.get_or_create(token=outstanding)
+        if created:
+            revoked += 1
+    return revoked
 
 from .ai_engine import ShieldNetAIEngine
 from .models import (
@@ -976,13 +992,9 @@ class PasswordChangeView(APIView):
             source='MOBILE_APP'
         )
 
-        # Révocation de l'ancien jeton de rafraîchissement si fourni (CWE-613)
-        old_refresh = request.data.get('refresh')
-        if old_refresh:
-            try:
-                RefreshToken(old_refresh).blacklist()
-            except Exception:
-                pass
+        # Révocation de TOUS les jetons de rafraîchissement émis pour ce compte (CWE-613) :
+        # une session volée ne doit pas survivre à un changement de mot de passe.
+        revoke_all_refresh_tokens_for_user(user)
 
         # Régénération transparente des jetons JWT pour maintenir la session active
         refresh = RefreshToken.for_user(user)
@@ -1001,18 +1013,22 @@ class LogoutView(APIView):
     Révocation immédiate et irréversible du jeton de rafraîchissement JWT (token_blacklist).
     """
     permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [SensitiveAuthThrottle]
 
     @extend_schema(request={'application/json': {'type': 'object', 'properties': {'refresh': {'type': 'string'}}}})
     def post(self, request):
         refresh_token = request.data.get('refresh')
-        if not refresh_token:
+        if not refresh_token or not isinstance(refresh_token, str):
             return Response({'detail': "Le jeton 'refresh' est requis pour la déconnexion."}, status=status.HTTP_400_BAD_REQUEST)
         try:
             token = RefreshToken(refresh_token)
+            if str(token.get('user_id')) != str(request.user.pk):
+                return Response({'detail': 'Ce jeton de session ne correspond pas à votre compte.'}, status=status.HTTP_400_BAD_REQUEST)
             token.blacklist()
             return Response({'detail': 'Déconnexion réussie. Jeton révoqué.'}, status=status.HTTP_200_OK)
-        except Exception as e:
-            return Response({'detail': f'Jeton invalide ou déjà révoqué: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
+        except (TokenError, InvalidToken):
+            # Aucun détail interne renvoyé au client (CWE-209)
+            return Response({'detail': 'Votre session a déjà expiré ou a déjà été fermée.'}, status=status.HTTP_400_BAD_REQUEST)
 
 
 class UserProfileView(APIView):

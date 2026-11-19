@@ -416,8 +416,27 @@ class AuthService {
     }
   }
 
-  /// Déconnexion
+  /// Déconnexion : révoque le jeton de rafraîchissement côté serveur (liste noire JWT),
+  /// puis purge systématiquement la session locale, même si le serveur est injoignable.
   Future<void> logout() async {
+    final refresh = await _storage.read(key: _kRefreshToken);
+    final access = await _storage.read(key: _kAccessToken);
+    if (refresh != null && refresh.isNotEmpty && access != null && access.isNotEmpty) {
+      try {
+        await _dio.post(
+          'auth/logout/',
+          data: {'refresh': refresh},
+          options: Options(
+            headers: {'Authorization': 'Bearer $access'},
+            sendTimeout: const Duration(seconds: 5),
+            receiveTimeout: const Duration(seconds: 5),
+          ),
+        );
+      } catch (e) {
+        // La purge locale reste prioritaire : l'échec réseau est journalisé sans bloquer.
+        AppLogger.log('[AuthService] Révocation serveur impossible lors de la déconnexion: $e');
+      }
+    }
     await _storage.delete(key: _kAccessToken);
     await _storage.delete(key: _kRefreshToken);
     await _storage.delete(key: _kUserData);
@@ -487,6 +506,12 @@ class AuthService {
       );
       if (response.statusCode == 200 && response.data != null) {
         final newAccess = response.data['access'] as String?;
+        // Rotation des jetons (ROTATE_REFRESH_TOKENS + BLACKLIST_AFTER_ROTATION) :
+        // l'ancien refresh est révoqué par le serveur, le nouveau doit être conservé.
+        final newRefresh = response.data['refresh'] as String?;
+        if (newRefresh != null && newRefresh.isNotEmpty) {
+          await _storage.write(key: _kRefreshToken, value: newRefresh);
+        }
         if (newAccess != null && newAccess.isNotEmpty) {
           await _storage.write(key: _kAccessToken, value: newAccess);
           return newAccess;

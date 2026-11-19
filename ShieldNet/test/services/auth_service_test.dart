@@ -26,9 +26,11 @@ void main() {
     mockStorage = MockFlutterSecureStorage();
     authService = AuthService(dio: mockDio, storage: mockStorage);
     
-    // Default stub pour storage.write
+    // Default stub pour storage.write et storage.read
     when(() => mockStorage.write(key: any(named: 'key'), value: any(named: 'value')))
         .thenAnswer((_) async {});
+    when(() => mockStorage.read(key: any(named: 'key')))
+        .thenAnswer((_) async => null);
   });
 
   group('AuthService — Connexion (Login)', () {
@@ -167,6 +169,31 @@ void main() {
       verify(() => mockStorage.delete(key: 'auth_access_token')).called(1);
       verify(() => mockStorage.delete(key: 'auth_refresh_token')).called(1);
       verify(() => mockStorage.delete(key: 'auth_user_data')).called(1);
+    });
+
+    test('Logout appelle l\'endpoint de révocation serveur avec le refresh token', () async {
+      when(() => mockStorage.read(key: 'auth_refresh_token'))
+          .thenAnswer((_) async => 'active_refresh_token');
+      when(() => mockStorage.read(key: 'auth_access_token'))
+          .thenAnswer((_) async => 'active_access_token');
+      when(() => mockDio.post('auth/logout/', data: any(named: 'data'), options: any(named: 'options')))
+          .thenAnswer((_) async => Response(
+                data: {'detail': 'Déconnexion réussie.'},
+                statusCode: 200,
+                requestOptions: RequestOptions(path: 'auth/logout/'),
+              ));
+      when(() => mockStorage.delete(key: any(named: 'key')))
+          .thenAnswer((_) async {});
+
+      await authService.logout();
+
+      verify(() => mockDio.post(
+            'auth/logout/',
+            data: {'refresh': 'active_refresh_token'},
+            options: any(named: 'options'),
+          )).called(1);
+      verify(() => mockStorage.delete(key: 'auth_access_token')).called(1);
+      verify(() => mockStorage.delete(key: 'auth_refresh_token')).called(1);
     });
   });
 
