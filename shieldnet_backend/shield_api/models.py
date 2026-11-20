@@ -257,6 +257,17 @@ class UserProfile(models.Model):
         blank=True,
         help_text="Liste des hashs de codes de secours à usage unique (CSPRNG)"
     )
+    auth_provider = models.CharField(
+        max_length=20,
+        default='email',
+        db_index=True,
+        help_text="Fournisseur d'authentification primaire ('email', 'google', 'apple')"
+    )
+    is_password_set = models.BooleanField(
+        default=True,
+        db_index=True,
+        help_text="Indique si l'utilisateur a défini un mot de passe autonome"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

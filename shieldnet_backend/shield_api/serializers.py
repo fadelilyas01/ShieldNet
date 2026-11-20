@@ -138,13 +138,15 @@ class UserSerializer(serializers.ModelSerializer):
     country_name = serializers.SerializerMethodField()
     province_name = serializers.SerializerMethodField()
     compliance_norm = serializers.SerializerMethodField()
+    auth_provider = serializers.SerializerMethodField()
+    is_password_set = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = [
             'id', 'email', 'name', 'is_staff', 'is_superuser', 'role',
             'country', 'province_or_state', 'country_name', 'province_name',
-            'compliance_norm', 'date_joined'
+            'compliance_norm', 'auth_provider', 'is_password_set', 'date_joined'
         ]
 
     def get_name(self, obj):
@@ -186,6 +188,14 @@ class UserSerializer(serializers.ModelSerializer):
         country = self.get_country(obj)
         prov = self.get_province_or_state(obj)
         return RegionalComplianceService.get_compliance_for_region(country, prov)
+
+    def get_auth_provider(self, obj):
+        profile = getattr(obj, 'profile', None)
+        return getattr(profile, 'auth_provider', 'email')
+
+    def get_is_password_set(self, obj):
+        profile = getattr(obj, 'profile', None)
+        return getattr(profile, 'is_password_set', True)
 
 class UserRegisterSerializer(serializers.Serializer):
     email = serializers.EmailField()
@@ -278,6 +288,7 @@ class EmailLoginSerializer(serializers.Serializer):
         data['user'] = user
         return data
 
+
 class GoogleLoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
     name = serializers.CharField(required=False, allow_blank=True, default='')
@@ -331,6 +342,33 @@ class PasswordChangeSerializer(serializers.Serializer):
 
         if old_password and new_password and old_password == new_password:
             raise serializers.ValidationError({"new_password": "Le nouveau mot de passe doit être différent du mot de passe actuel."})
+
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        try:
+            validate_password(new_password, user)
+        except DjangoValidationError as e:
+            raise serializers.ValidationError({"new_password": list(e.messages)})
+
+        return data
+
+
+class PasswordSetSerializer(serializers.Serializer):
+    """
+    Sérialiseur de définition de mot de passe autonome (pour utilisateurs SSO Google/Apple).
+    Ne requiert pas d'ancien mot de passe car l'utilisateur est authentifié par son JWT.
+    """
+    new_password = serializers.CharField(write_only=True, required=True, min_length=8)
+    confirm_password = serializers.CharField(write_only=True, required=True, min_length=8)
+
+    def validate(self, data):
+        new_password = data.get('new_password')
+        confirm_password = data.get('confirm_password')
+
+        if new_password != confirm_password:
+            raise serializers.ValidationError({"confirm_password": "La confirmation ne correspond pas au nouveau mot de passe."})
 
         request = self.context.get('request')
         user = getattr(request, 'user', None)

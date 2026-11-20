@@ -331,38 +331,79 @@ class _SecuritySettingsPageState extends ConsumerState<SecuritySettingsPage> {
                 ),
               ),
               Divider(height: 1, indent: 56, color: borderColor),
-              ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.2 : 0.12),
-                    borderRadius: BorderRadius.circular(10),
+              if (user != null && user.isSSOUser && !user.isPasswordSet) ...[
+                ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.2 : 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.password_rounded, color: AppTheme.accentGreen, size: 20),
                   ),
-                  child: const Icon(Icons.lock_reset_rounded, color: AppTheme.primaryLightColor, size: 20),
+                  title: Row(
+                    children: [
+                      Text(
+                        isEn ? 'Set Independent Password' : 'Créer un mot de passe autonome',
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: textPrimary),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppTheme.primaryColor.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          isEn ? 'OPTIONAL' : 'OPTIONNEL',
+                          style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: AppTheme.primaryLightColor),
+                        ),
+                      ),
+                    ],
+                  ),
+                  subtitle: Text(
+                    isEn
+                        ? 'Linked to ${user.authProvider.toUpperCase()}. Set a password to also log in directly via email.'
+                        : 'Lié à ${user.authProvider.toUpperCase()}. Définissez un mot de passe pour vous connecter aussi sans Google.',
+                    style: TextStyle(fontSize: 12, color: textSecondary),
+                  ),
+                  trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                  onTap: () => ChangePasswordSheet.show(context, isInitialSet: true),
                 ),
-                title: Text(
-                  isEn ? 'Change Password' : 'Modifier mon mot de passe',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: textPrimary),
+              ] else ...[
+                ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.2 : 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.lock_reset_rounded, color: AppTheme.primaryLightColor, size: 20),
+                  ),
+                  title: Text(
+                    isEn ? 'Change Password' : 'Modifier mon mot de passe',
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: textPrimary),
+                  ),
+                  subtitle: Text(
+                    user != null
+                        ? (isEn
+                            ? 'Update your password securely'
+                            : 'Mettez à jour votre mot de passe en toute sécurité')
+                        : (isEn
+                            ? 'Sign in to update your password'
+                            : 'Connectez-vous pour modifier votre mot de passe'),
+                    style: TextStyle(fontSize: 12, color: textSecondary),
+                  ),
+                  trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                  onTap: () {
+                    if (user != null) {
+                      ChangePasswordSheet.show(context, isInitialSet: false);
+                    } else {
+                      AuthBottomSheet.show(context);
+                    }
+                  },
                 ),
-                subtitle: Text(
-                  user != null
-                      ? (isEn
-                          ? 'Update your password securely'
-                          : 'Mettez à jour votre mot de passe en toute sécurité')
-                      : (isEn
-                          ? 'Sign in to update your password'
-                          : 'Connectez-vous pour modifier votre mot de passe'),
-                  style: TextStyle(fontSize: 12, color: textSecondary),
-                ),
-                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
-                onTap: () {
-                  if (user != null) {
-                    ChangePasswordSheet.show(context);
-                  } else {
-                    AuthBottomSheet.show(context);
-                  }
-                },
-              ),
+              ],
             ],
           ),
           const SizedBox(height: 20),

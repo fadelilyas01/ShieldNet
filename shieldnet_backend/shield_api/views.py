@@ -62,6 +62,7 @@ from .serializers import (
     GoogleLoginSerializer,
     AppleLoginSerializer,
     PasswordChangeSerializer,
+    PasswordSetSerializer,
     SafeReportCreateSerializer,
     SpamReportCreateSerializer,
     UserRegisterSerializer,
@@ -885,6 +886,8 @@ class GoogleLoginView(APIView):
             profile, _ = UserProfile.objects.get_or_create(user=user)
             profile.country = country
             profile.province_or_state = province_or_state
+            profile.auth_provider = 'google'
+            profile.is_password_set = False
             profile.save()
 
             send_welcome_confirmation_email(user, request=request)
@@ -986,6 +989,8 @@ class AppleLoginView(APIView):
             profile, _ = UserProfile.objects.get_or_create(user=user)
             profile.country = country
             profile.province_or_state = province_or_state
+            profile.auth_provider = 'apple'
+            profile.is_password_set = False
             profile.save()
 
             send_welcome_confirmation_email(user, request=request)
@@ -1039,6 +1044,59 @@ class PasswordChangeView(APIView):
         refresh = RefreshToken.for_user(user)
         return Response({
             'detail': 'Votre mot de passe a été modifié avec succès.',
+            'tokens': {
+                'refresh': str(refresh),
+                'access': str(refresh.access_token),
+            }
+        }, status=status.HTTP_200_OK)
+
+
+class PasswordSetView(APIView):
+    """
+    POST /api/v1/auth/password/set/
+    Définition d'un premier mot de passe autonome pour un compte issu d'un SSO (Google / Apple).
+    Ne requiert pas d'ancien mot de passe car l'utilisateur est authentifié par son JWT.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [SensitiveAuthThrottle]
+
+    @extend_schema(request=PasswordSetSerializer)
+    def post(self, request):
+        serializer = PasswordSetSerializer(data=request.data, context={'request': request})
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        user = request.user
+        new_password = serializer.validated_data['new_password']
+        user.set_password(new_password)
+        user.save()
+
+        profile = getattr(user, 'profile', None)
+        if not profile:
+            profile, _ = UserProfile.objects.get_or_create(user=user)
+        profile.is_password_set = True
+        profile.save(update_fields=['is_password_set', 'updated_at'])
+        user.profile = profile
+
+        # Envoi asynchrone du courriel d'alerte sécurité
+        send_password_changed_confirmation_email(user, request=request)
+
+        # Journalisation inaltérable dans AuditLog
+        AuditLog.objects.create(
+            user=user,
+            action=AuditLogAction.PASSWORD_CHANGE,
+            details=f"Définition d'un mot de passe autonome (SSO -> Hybride) pour le compte {user.email}",
+            source='MOBILE_APP'
+        )
+
+        # Révocation des anciens tokens de refresh
+        revoke_all_refresh_tokens_for_user(user)
+
+        # Régénération transparente des jetons JWT pour maintenir la session active
+        refresh = RefreshToken.for_user(user)
+        return Response({
+            'detail': 'Votre mot de passe autonome a été défini avec succès. Vous pouvez maintenant vous connecter en 1 clic ou avec votre mot de passe.',
+            'user': UserSerializer(user).data,
             'tokens': {
                 'refresh': str(refresh),
                 'access': str(refresh.access_token),

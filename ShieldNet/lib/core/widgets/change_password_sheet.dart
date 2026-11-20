@@ -9,16 +9,21 @@ import 'shield_button.dart';
 /// Feuille modale haut niveau pour la modification sécurisée du mot de passe (NIST SP 800-63B)
 /// Intègre un calculateur d'entropie en temps réel et un retour visuel multi-critères.
 class ChangePasswordSheet extends ConsumerStatefulWidget {
-  const ChangePasswordSheet({super.key});
+  final bool isInitialSet;
+
+  const ChangePasswordSheet({
+    super.key,
+    this.isInitialSet = false,
+  });
 
   /// Affiche la feuille modale de modification de mot de passe
-  static void show(BuildContext context) {
+  static void show(BuildContext context, {bool isInitialSet = false}) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => const ChangePasswordSheet(),
+      builder: (ctx) => ChangePasswordSheet(isInitialSet: isInitialSet),
     );
   }
 
@@ -146,7 +151,7 @@ class _ChangePasswordSheetState extends ConsumerState<ChangePasswordSheet> with 
     final newPassword = _newPasswordController.text;
     final confirmPassword = _confirmPasswordController.text;
 
-    if (currentPassword.isEmpty) {
+    if (!widget.isInitialSet && currentPassword.isEmpty) {
       setState(() {
         _errorMessage = isEn
             ? 'Please enter your current password.'
@@ -164,7 +169,7 @@ class _ChangePasswordSheetState extends ConsumerState<ChangePasswordSheet> with 
       return;
     }
 
-    if (newPassword == currentPassword) {
+    if (!widget.isInitialSet && newPassword == currentPassword) {
       setState(() {
         _errorMessage = isEn
             ? 'The new password must be different from the current one.'
@@ -199,11 +204,18 @@ class _ChangePasswordSheetState extends ConsumerState<ChangePasswordSheet> with 
 
     try {
       final authNotifier = ref.read(authNotifierProvider.notifier);
-      await authNotifier.changePassword(
-        currentPassword: currentPassword,
-        newPassword: newPassword,
-        confirmPassword: confirmPassword,
-      );
+      if (widget.isInitialSet) {
+        await authNotifier.setPassword(
+          newPassword: newPassword,
+          confirmPassword: confirmPassword,
+        );
+      } else {
+        await authNotifier.changePassword(
+          currentPassword: currentPassword,
+          newPassword: newPassword,
+          confirmPassword: confirmPassword,
+        );
+      }
 
       if (mounted) {
         setState(() {
@@ -313,11 +325,15 @@ class _ChangePasswordSheetState extends ConsumerState<ChangePasswordSheet> with 
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          isEn ? 'Update Password' : 'Modifier le mot de passe',
+                          widget.isInitialSet
+                              ? (isEn ? 'Create Independent Password' : 'Créer un mot de passe autonome')
+                              : (isEn ? 'Update Password' : 'Modifier le mot de passe'),
                           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                         ),
                         Text(
-                          isEn ? 'Secure & encrypted account' : 'Protection et chiffrement de votre compte',
+                          widget.isInitialSet
+                              ? (isEn ? 'Log in directly with email & password' : 'Connectez-vous directement avec email & mot de passe')
+                              : (isEn ? 'Secure & encrypted account' : 'Protection et chiffrement de votre compte'),
                           style: const TextStyle(fontSize: 12, color: Colors.grey),
                         ),
                       ],
@@ -388,27 +404,29 @@ class _ChangePasswordSheetState extends ConsumerState<ChangePasswordSheet> with 
                 const SizedBox(height: 16),
               ],
 
-              // 1. Champ mot de passe actuel
-              Text(
-                isEn ? 'CURRENT PASSWORD' : 'MOT DE PASSE ACTUEL',
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.grey, letterSpacing: 0.8),
-              ),
-              const SizedBox(height: 6),
-              TextField(
-                controller: _currentPasswordController,
-                obscureText: _obscureCurrent,
-                decoration: InputDecoration(
-                  hintText: isEn ? 'Enter current password' : 'Saisissez votre mot de passe actuel',
-                  prefixIcon: const Icon(Icons.key_rounded, size: 20),
-                  suffixIcon: IconButton(
-                    icon: Icon(_obscureCurrent ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 20),
-                    onPressed: () => setState(() => _obscureCurrent = !_obscureCurrent),
-                  ),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              // 1. Champ mot de passe actuel (masqué si premier mot de passe)
+              if (!widget.isInitialSet) ...[
+                Text(
+                  isEn ? 'CURRENT PASSWORD' : 'MOT DE PASSE ACTUEL',
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.grey, letterSpacing: 0.8),
                 ),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: _currentPasswordController,
+                  obscureText: _obscureCurrent,
+                  decoration: InputDecoration(
+                    hintText: isEn ? 'Enter current password' : 'Saisissez votre mot de passe actuel',
+                    prefixIcon: const Icon(Icons.key_rounded, size: 20),
+                    suffixIcon: IconButton(
+                      icon: Icon(_obscureCurrent ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 20),
+                      onPressed: () => setState(() => _obscureCurrent = !_obscureCurrent),
+                    ),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
 
               // 2. Champ nouveau mot de passe
               Text(
@@ -519,7 +537,9 @@ class _ChangePasswordSheetState extends ConsumerState<ChangePasswordSheet> with 
                 isLoading: _loading,
                 loadingLabel: isEn ? 'Securing account...' : 'Sécurisation du compte...',
                 icon: const Icon(Icons.shield_rounded, size: 20),
-                label: isEn ? 'Confirm and Protect Account' : 'Confirmer et Sécuriser le Compte',
+                label: widget.isInitialSet
+                    ? (isEn ? 'Save Independent Password' : 'Enregistrer mon mot de passe')
+                    : (isEn ? 'Confirm and Protect Account' : 'Confirmer et Sécuriser le Compte'),
                 fullWidth: true,
                 size: ShieldButtonSize.large,
               ),

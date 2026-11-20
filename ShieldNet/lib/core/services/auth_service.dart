@@ -17,6 +17,8 @@ class UserModel {
   final String? countryName;
   final String? provinceName;
   final Map<String, dynamic>? complianceNorm;
+  final String authProvider;
+  final bool isPasswordSet;
 
   UserModel({
     required this.id,
@@ -30,12 +32,18 @@ class UserModel {
     this.countryName,
     this.provinceName,
     this.complianceNorm,
+    this.authProvider = 'email',
+    this.isPasswordSet = true,
   });
 
   bool get isAdmin => isStaff || isSuperuser || role == 'ADMIN';
   bool get isSuperAdmin => isSuperuser || role == 'ADMIN';
   bool get isManager => (role == 'MANAGER' || isStaff) && !isSuperuser && role != 'ADMIN';
   bool get canModerate => isAdmin || isManager;
+
+  bool get isGoogleUser => authProvider.toLowerCase() == 'google';
+  bool get isAppleUser => authProvider.toLowerCase() == 'apple';
+  bool get isSSOUser => isGoogleUser || isAppleUser;
 
   String get countryFlag => country == 'CA' ? '🇨🇦' : (country == 'US' ? '🇺🇸' : '');
   String get resolvedCountryName => countryName ?? (country == 'CA' ? 'Canada' : 'États-Unis');
@@ -59,6 +67,8 @@ class UserModel {
     String? countryName,
     String? provinceName,
     Map<String, dynamic>? complianceNorm,
+    String? authProvider,
+    bool? isPasswordSet,
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -72,6 +82,8 @@ class UserModel {
       countryName: countryName ?? this.countryName,
       provinceName: provinceName ?? this.provinceName,
       complianceNorm: complianceNorm ?? this.complianceNorm,
+      authProvider: authProvider ?? this.authProvider,
+      isPasswordSet: isPasswordSet ?? this.isPasswordSet,
     );
   }
 
@@ -95,6 +107,8 @@ class UserModel {
       countryName: json['country_name'] as String?,
       provinceName: json['province_name'] as String?,
       complianceNorm: json['compliance_norm'] as Map<String, dynamic>?,
+      authProvider: json['auth_provider'] as String? ?? 'email',
+      isPasswordSet: json['is_password_set'] as bool? ?? true,
     );
   }
 
@@ -110,6 +124,8 @@ class UserModel {
     'country_name': countryName,
     'province_name': provinceName,
     'compliance_norm': complianceNorm,
+    'auth_provider': authProvider,
+    'is_password_set': isPasswordSet,
   };
 }
 
@@ -414,6 +430,79 @@ class AuthService {
         }
       }
       throw Exception("Erreur lors de la modification du mot de passe.");
+    }
+  }
+
+  /// Définition d'un premier mot de passe autonome (pour comptes SSO Google/Apple)
+  Future<UserModel> setPassword({
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    final token = await getAccessToken();
+    if (token == null || token.isEmpty) {
+      throw Exception("Session expirée. Veuillez vous reconnecter.");
+    }
+
+    try {
+      final response = await _dio.post(
+        'auth/password/set/',
+        data: {
+          'new_password': newPassword,
+          'confirm_password': confirmPassword,
+        },
+        options: Options(
+          headers: {'Authorization': 'Bearer $token'},
+        ),
+      );
+
+      if (response.statusCode == 200 && response.data != null) {
+        final data = response.data as Map<String, dynamic>;
+        final tokens = data['tokens'] as Map<String, dynamic>?;
+        if (tokens != null) {
+          if (tokens['access'] != null) {
+            await _storage.write(key: _kAccessToken, value: tokens['access'] as String);
+          }
+          if (tokens['refresh'] != null) {
+            await _storage.write(key: _kRefreshToken, value: tokens['refresh'] as String);
+          }
+        }
+        if (data.containsKey('user') && data['user'] != null) {
+          final updatedUser = UserModel.fromJson(data['user'] as Map<String, dynamic>);
+          await _storage.write(key: _kUserData, value: jsonEncode(updatedUser.toJson()));
+          return updatedUser;
+        }
+        final currentUser = await getCurrentUser();
+        if (currentUser != null) {
+          final updated = currentUser.copyWith(isPasswordSet: true);
+          await _storage.write(key: _kUserData, value: jsonEncode(updated.toJson()));
+          return updated;
+        }
+        throw Exception("Impossible de mettre à jour le profil.");
+      }
+      throw Exception("Impossible de définir le mot de passe.");
+    } on DioException catch (e) {
+      if (e.type == DioExceptionType.connectionError || e.type == DioExceptionType.connectionTimeout) {
+        throw Exception("Impossible de contacter le serveur ShieldNet.");
+      }
+      final data = e.response?.data;
+      if (data is Map<String, dynamic>) {
+        if (data.containsKey('new_password')) {
+          final err = data['new_password'];
+          throw Exception(err is List ? err.first.toString() : err.toString());
+        }
+        if (data.containsKey('confirm_password')) {
+          final err = data['confirm_password'];
+          throw Exception(err is List ? err.first.toString() : err.toString());
+        }
+        if (data.containsKey('detail')) {
+          throw Exception(data['detail'].toString());
+        }
+        if (data.containsKey('non_field_errors')) {
+          final nfe = data['non_field_errors'];
+          throw Exception(nfe is List ? nfe.join('\n') : nfe.toString());
+        }
+      }
+      throw Exception("Erreur lors de la définition du mot de passe.");
     }
   }
 

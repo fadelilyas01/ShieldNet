@@ -108,6 +108,17 @@ class AuthNotifier extends StateNotifier<UserModel?> {
     );
   }
 
+  Future<void> setPassword({
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    final updated = await _authService.setPassword(
+      newPassword: newPassword,
+      confirmPassword: confirmPassword,
+    );
+    state = updated;
+  }
+
   Future<void> logout() async {
     await _authService.logout();
     state = null;

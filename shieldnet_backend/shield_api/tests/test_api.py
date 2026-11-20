@@ -184,6 +184,32 @@ class ShieldApiEndpointsTest(APITestCase):
             ).exists()
         )
 
+    def test_authenticated_password_set_success(self):
+        """Valide la définition d'un mot de passe autonome sans ancien mot de passe (utilisateurs SSO)."""
+        from django.contrib.auth.models import User
+        user = User.objects.create_user(username='sso_user@gmail.com', email='sso_user@gmail.com')
+        user.profile.auth_provider = 'google'
+        user.profile.is_password_set = False
+        user.profile.save()
+
+        auth_client = self.client_class()
+        auth_client.force_authenticate(user=user)
+
+        url = reverse('auth-password-set')
+        payload = {
+            'new_password': 'NewIndependentPass123!',
+            'confirm_password': 'NewIndependentPass123!',
+        }
+        resp = auth_client.post(url, payload, format='json')
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertIn('tokens', resp.data)
+        self.assertTrue(resp.data['user']['is_password_set'])
+
+        # Vérifier que le mot de passe est désormais utilisable
+        user.refresh_from_db()
+        self.assertTrue(user.check_password('NewIndependentPass123!'))
+        self.assertTrue(user.profile.is_password_set)
+
     def test_authenticated_password_change_wrong_old_password(self):
         from django.contrib.auth.models import User
         user = User.objects.create_user(username='pwd_wrong@shieldnet.app', email='pwd_wrong@shieldnet.app', password='OldSecretPass123!')
