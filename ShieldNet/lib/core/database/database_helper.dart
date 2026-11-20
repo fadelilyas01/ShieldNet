@@ -220,6 +220,10 @@ class DatabaseHelper {
       db = await openDatabase(
         path,
         version: 6,
+        onConfigure: (db) async {
+          await db.execute('PRAGMA journal_mode = WAL;');
+          await db.execute('PRAGMA synchronous = NORMAL;');
+        },
         onCreate: _createDB,
         onUpgrade: _onUpgrade,
       );
@@ -235,6 +239,10 @@ class DatabaseHelper {
         db = await openDatabase(
           path,
           version: 6,
+          onConfigure: (db) async {
+            await db.execute('PRAGMA journal_mode = WAL;');
+            await db.execute('PRAGMA synchronous = NORMAL;');
+          },
           onCreate: _createDB,
           onUpgrade: _onUpgrade,
         );

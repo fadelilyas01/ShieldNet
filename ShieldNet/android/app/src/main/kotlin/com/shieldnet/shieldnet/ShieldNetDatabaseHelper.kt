@@ -89,8 +89,9 @@ object ShieldNetDatabaseHelper {
         val fallback = if (isDebuggable) {
             DEFAULT_SALT
         } else {
-            Log.e(TAG, "Sécurité: Sel absent du Keystore en environnement de production.")
-            ""
+            // Sel interne compilé garantissant la cohérence avec CryptoUtils.dart
+            // même en cas de réception d'appel avant l'ouverture de l'application Flutter
+            "shieldnet_telecom_production_salt_2026"
         }
         if (fallback.isNotEmpty()) {
             cachedSalt = fallback
