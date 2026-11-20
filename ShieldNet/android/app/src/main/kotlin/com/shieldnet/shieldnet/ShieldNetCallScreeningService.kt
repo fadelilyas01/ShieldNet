@@ -331,9 +331,27 @@ class ShieldNetCallScreeningService : CallScreeningService() {
     override fun onScreenCall(callDetails: Call.Details) {
         try {
             val handle = callDetails.handle
-            val rawNumber = handle?.schemeSpecificPart
+            val rawNumber = handle?.schemeSpecificPart?.trim()
+            val isHiddenOrAnonymous = rawNumber.isNullOrBlank() ||
+                rawNumber.equals("anonymous", ignoreCase = true) ||
+                rawNumber.equals("private", ignoreCase = true) ||
+                rawNumber.equals("unknown", ignoreCase = true) ||
+                rawNumber.equals("restricted", ignoreCase = true)
 
-            if (rawNumber == null) {
+            // Neutralisation stricte des numéros masqués/privés si l'usager a activé le mode Bouclier Strict ou Nuit
+            if (isHiddenOrAnonymous) {
+                if (isContactsOnlyEnabled() || isNightShieldActive()) {
+                    Log.w(TAG, "Appel masqué ou privé neutralisé par la politique active de l'usager")
+                    val response = CallResponse.Builder()
+                        .setDisallowCall(true)
+                        .setRejectCall(true)
+                        .setSkipCallLog(false)
+                        .setSkipNotification(false)
+                        .build()
+                    respondToCall(callDetails, response)
+                    return
+                }
+                Log.d(TAG, "Appel masqué autorisé sans blocage (politique stricte inactive)")
                 respondToCall(callDetails, CallResponse.Builder().build())
                 return
             }

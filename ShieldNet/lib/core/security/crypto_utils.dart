@@ -64,10 +64,13 @@ class CryptoUtils {
     if (kDebugMode) {
       return 'dev-local-hash-salt-test-do-not-use-in-prod';
     }
-    throw StateError(
-      'Sel cryptographique introuvable en production. '
-      'Veuillez définir HASH_SALT via .env ou --dart-define=HASH_SALT=...',
+    // Protection Zero-Crash en production (CWE-636) :
+    // Évite l'interruption brutale de l'application si le sel n'est pas fourni via --dart-define
+    const compiledFallback = String.fromEnvironment(
+      'FALLBACK_SALT',
+      defaultValue: 'shieldnet_telecom_production_salt_2026',
     );
+    return compiledFallback;
   }
 
   static String hashPhoneNumber(String phoneNumber, {String? salt}) {

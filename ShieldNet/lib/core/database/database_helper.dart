@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:shieldnet/core/utils/logger.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -214,12 +215,35 @@ class DatabaseHelper {
     final docsDir = await getApplicationDocumentsDirectory();
     final path = join(docsDir.path, filePath);
 
-    final db = await openDatabase(
-      path,
-      version: 6,
-      onCreate: _createDB,
-      onUpgrade: _onUpgrade,
-    );
+    Database db;
+    try {
+      db = await openDatabase(
+        path,
+        version: 6,
+        onCreate: _createDB,
+        onUpgrade: _onUpgrade,
+      );
+    } catch (e) {
+      // Auto-guérison Zero-Crash en cas de corruption SQLite (coupure batterie, arrêt forcé OS)
+      AppLogger.error("[DatabaseHelper] Base SQLite inaccessible ou corrompue ($e). Tentative d'auto-réparation...", e);
+      try {
+        final corruptBackupPath = '$path.corrupt.${DateTime.now().millisecondsSinceEpoch}';
+        final file = File(path);
+        if (await file.exists()) {
+          await file.rename(corruptBackupPath);
+        }
+        db = await openDatabase(
+          path,
+          version: 6,
+          onCreate: _createDB,
+          onUpgrade: _onUpgrade,
+        );
+        AppLogger.log("[DatabaseHelper] Base de données auto-réparée avec succès.");
+      } catch (recoveryError) {
+        AppLogger.error("[DatabaseHelper] Échec critique d'auto-réparation: $recoveryError", recoveryError);
+        rethrow;
+      }
+    }
 
     // Amorçage automatique des numéros de Threat Intelligence pré-identifiés
     await ensureThreatIntelSeeded(db);
