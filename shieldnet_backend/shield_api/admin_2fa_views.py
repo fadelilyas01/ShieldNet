@@ -16,6 +16,7 @@ from django.core.cache import cache
 from django.http import HttpResponseRedirect
 from django.shortcuts import render, redirect
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods
 
 from .throttles import get_client_ip
@@ -41,6 +42,20 @@ def _admin_home_url():
     return f"/{admin_slug}/"
 
 
+def _safe_redirect_url(url, request):
+    """
+    Assure la redirection sécurisée vers une URL interne valide (CWE-601).
+    Élimine les attaques Open Redirect (ex: ?next=https://evil.com ou //evil.com).
+    """
+    if url and url_has_allowed_host_and_scheme(
+        url=url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return url
+    return _admin_home_url()
+
+
 @login_required
 def admin_2fa_verify_view(request):
     """
@@ -57,18 +72,19 @@ def admin_2fa_verify_view(request):
         if getattr(settings, 'ADMIN_ENFORCE_2FA', False):
             return redirect('admin-2fa-setup')
         request.session['admin_2fa_verified_user_id'] = user.id
-        next_url = request.GET.get('next') or _admin_home_url()
+        next_url = _safe_redirect_url(request.GET.get('next'), request)
         return redirect(next_url)
 
     # Si déjà vérifié pour cette session
     if request.session.get('admin_2fa_verified_user_id') == user.id:
-        next_url = request.GET.get('next') or _admin_home_url()
+        next_url = _safe_redirect_url(request.GET.get('next'), request)
         return redirect(next_url)
 
     client_ip = get_client_ip(request)
     fail_key = f"{_2FA_FAIL_PREFIX}{user.id}"
     failures = cache.get(fail_key, 0)
-    next_url = request.GET.get('next') or request.POST.get('next') or _admin_home_url()
+    raw_next = request.POST.get('next') or request.GET.get('next')
+    next_url = _safe_redirect_url(raw_next, request)
 
     if failures >= _2FA_MAX_FAILURES:
         security_logger.warning(
@@ -156,7 +172,8 @@ def admin_2fa_setup_view(request):
         from .models import UserProfile
         profile, _ = UserProfile.objects.get_or_create(user=user)
 
-    next_url = request.GET.get('next') or _admin_home_url()
+    raw_next = request.POST.get('next') or request.GET.get('next')
+    next_url = _safe_redirect_url(raw_next, request)
     staged_secret_key = f"staged_2fa_secret:{user.id}"
     staged_codes_key = f"staged_2fa_codes:{user.id}"
 

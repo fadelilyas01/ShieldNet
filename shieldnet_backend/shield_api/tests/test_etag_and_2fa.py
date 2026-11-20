@@ -127,3 +127,47 @@ class AdminTwoFactorTests(TestCase):
         # Accès admin maintenant autorisé
         admin_response = self.client.get('/shield-ops-gateway/')
         self.assertEqual(admin_response.status_code, 200)
+
+    def test_admin_2fa_open_redirect_neutralized(self):
+        """Valide la neutralisation stricte des attaques Open Redirect (CWE-601)."""
+        self.profile.enable_two_factor(self.secret, self.hashed_codes)
+        self.client.login(username='soc_commander', password='ValidComplexPassword123!')
+
+        valid_code = calculate_totp_code(self.secret)
+        # Tentative d'injection d'une URL externe malveillante via next
+        response = self.client.post(
+            '/shield-ops-gateway/2fa/verify/?next=https://malicious-phishing.com/steal',
+            {'otp_code': valid_code},
+        )
+        self.assertEqual(response.status_code, 302)
+        # Ne doit JAMAIS rediriger vers le domaine externe
+        self.assertNotIn('malicious-phishing.com', response.url)
+        self.assertEqual(response.url, '/shield-ops-gateway/')
+
+    def test_admin_2fa_protocol_relative_redirect_neutralized(self):
+        """Valide le rejet des redirections protocol-relative '//evil.com' (CWE-601)."""
+        self.profile.enable_two_factor(self.secret, self.hashed_codes)
+        self.client.login(username='soc_commander', password='ValidComplexPassword123!')
+
+        valid_code = calculate_totp_code(self.secret)
+        response = self.client.post(
+            '/shield-ops-gateway/2fa/verify/?next=//evil.com/phishing',
+            {'otp_code': valid_code},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertNotIn('evil.com', response.url)
+        self.assertEqual(response.url, '/shield-ops-gateway/')
+
+    def test_admin_2fa_valid_internal_redirect_preserved(self):
+        """Valide qu'une URL interne légitime est préservée après vérification 2FA."""
+        self.profile.enable_two_factor(self.secret, self.hashed_codes)
+        self.client.login(username='soc_commander', password='ValidComplexPassword123!')
+
+        valid_code = calculate_totp_code(self.secret)
+        internal_url = '/shield-ops-gateway/shield_api/blacklistednumber/'
+        response = self.client.post(
+            f'/shield-ops-gateway/2fa/verify/?next={internal_url}',
+            {'otp_code': valid_code, 'next': internal_url},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, internal_url)
