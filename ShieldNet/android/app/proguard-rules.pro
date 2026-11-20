@@ -24,9 +24,16 @@
 # 5. AndroidX Security Crypto & MasterKey
 -keep class androidx.security.crypto.** { *; }
 
-# 6. CallScreeningService et PhoneState (Filtrage natif Android Telecom)
+# 6. CallScreeningService et Composants Android OS (Filtrage natif Telecom)
 -keep class android.telecom.CallScreeningService { *; }
--keep class com.shieldnet.shieldnet.** { *; }
+-keep class com.shieldnet.shieldnet.MainActivity { *; }
+-keep class com.shieldnet.shieldnet.ShieldNetCallScreeningService { *; }
+-keep class com.shieldnet.shieldnet.SmsScreeningReceiver { *; }
+-keep class com.shieldnet.shieldnet.ShieldNetNotificationListenerService { *; }
+-keep class com.shieldnet.shieldnet.ShieldNetAppWidgetProvider { *; }
+-keep class com.shieldnet.shieldnet.ShieldNetTileService { *; }
+-keep @androidx.annotation.Keep class * { *; }
+-keep @androidx.annotation.Keep interface * { *; }
 
 # 7. Core Library Desugaring
 -dontwarn java.time.**
@@ -41,3 +48,11 @@
 -keep class com.google.android.gms.auth.api.signin.** { *; }
 -keep class com.google.android.gms.common.api.** { *; }
 -dontwarn com.google.android.gms.**
+
+# 10. Suppression des logs de debug et d'information en production (CWE-532)
+-assumenosideeffects class android.util.Log {
+    public static boolean isLoggable(java.lang.String, int);
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}

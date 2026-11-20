@@ -69,10 +69,20 @@ class Command(BaseCommand):
         deleted_proposals, _ = closed_proposals_qs.delete()
         deleted_audits, _ = routine_audit_qs.delete()
 
+        # 3. Purge des jetons JWT expirés en liste noire (rest_framework_simplejwt)
+        flushed_tokens_status = "Non requis"
+        try:
+            from django.core.management import call_command
+            call_command('flushexpiredtokens')
+            flushed_tokens_status = "Exécuté avec succès"
+        except Exception as e:
+            flushed_tokens_status = f"Ignoré ({e})"
+
         # Enregistrement officiel de l'acte de purge conforme Loi 25
         details = (
             f"Purge légale Loi 25 exécutée. Seuil de rétention: {days} jours. "
-            f"Détruits: {deleted_proposals} propositions IA résolues, {deleted_audits} journaux d'audit expirés."
+            f"Détruits: {deleted_proposals} propositions IA résolues, {deleted_audits} journaux d'audit expirés. "
+            f"Jetons JWT: {flushed_tokens_status}."
         )
         AuditLog.objects.create(
             user=None,
@@ -86,6 +96,7 @@ class Command(BaseCommand):
                 f" [SUCCÈS] Purge légale achevée :\n"
                 f"  - {deleted_proposals} propositions IA purgées\n"
                 f"  - {deleted_audits} journaux d'audit purgés\n"
+                f"  - Jetons JWT expirés : {flushed_tokens_status}\n"
                 f"  - Certificat d'audit de purge enregistré avec succès."
             )
         )

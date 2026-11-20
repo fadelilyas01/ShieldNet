@@ -40,15 +40,6 @@ void callbackDispatcher() {
       final count = await api.syncBlacklistWithBackend();
       await DatabaseHelper.instance.checkpointWAL();
 
-      // 2. Synchronisation immédiate du Filtre de Bloom
-      try {
-        final bloomFilter = await api.downloadBloomFilter();
-        if (bloomFilter != null) {
-          final p = await SharedPreferences.getInstance();
-          await p.setString('cached_bloom_filter_json', jsonEncode(bloomFilter.toJson()));
-        }
-      } catch (_) {}
-
       // 3. Synchronisation et persistance du Filtre de Bloom probabiliste (8 Ko)
       try {
         final bloomFilter = await api.downloadBloomFilter();
@@ -163,6 +154,7 @@ class BackgroundSyncService {
         tag: kSyncTag,
         constraints: Constraints(
           networkType: NetworkType.connected,
+          requiresBatteryNotLow: true,
         ),
         existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
       );
