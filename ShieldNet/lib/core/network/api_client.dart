@@ -5,6 +5,7 @@ import 'package:shieldnet/core/utils/logger.dart';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../services/sentry_service.dart';
 
 /// Client Dio intelligent avec basculement automatique d'URL
@@ -228,11 +229,63 @@ class ApiClient {
             }
           }
 
-          // 3. Gestion 401 Session révoquée
+          // 3. Gestion 401 avec rafraîchissement automatique JWT avant décision
           if (err.response?.statusCode == 401) {
             final path = err.requestOptions.path;
-            if (!path.contains('auth/login') && !path.contains('auth/google')) {
-              AppLogger.log('[ApiClient] Session révoquée ou utilisateur supprimé (401 sur $path).');
+            final isAuthRoute = path.contains('auth/login') ||
+                path.contains('auth/google') ||
+                path.contains('auth/apple') ||
+                path.contains('auth/register');
+
+            if (!isAuthRoute && !path.contains('auth/token/refresh') && err.requestOptions.extra['_authRetried'] != true) {
+              try {
+                const storage = FlutterSecureStorage();
+                final refresh = await storage.read(key: 'auth_refresh_token');
+                if (refresh != null && refresh.isNotEmpty) {
+                  final refreshDio = Dio(BaseOptions(
+                    baseUrl: dio.options.baseUrl,
+                    headers: {
+                      'Content-Type': 'application/json',
+                      if (apiKey.isNotEmpty) 'X-API-Key': apiKey,
+                    },
+                  ));
+                  final refreshRes = await refreshDio.post('auth/token/refresh/', data: {'refresh': refresh});
+                  if (refreshRes.statusCode == 200 && refreshRes.data != null) {
+                    final newAccess = refreshRes.data['access'] as String?;
+                    final newRefresh = refreshRes.data['refresh'] as String?;
+                    if (newAccess != null && newAccess.isNotEmpty) {
+                      await storage.write(key: 'auth_access_token', value: newAccess);
+                      if (newRefresh != null && newRefresh.isNotEmpty) {
+                        await storage.write(key: 'auth_refresh_token', value: newRefresh);
+                      }
+                      final retryOpts = Options(
+                        method: err.requestOptions.method,
+                        headers: {
+                          ...err.requestOptions.headers,
+                          'Authorization': 'Bearer $newAccess',
+                        },
+                        responseType: err.requestOptions.responseType,
+                        contentType: err.requestOptions.contentType,
+                        extra: {
+                          ...err.requestOptions.extra,
+                          '_authRetried': true,
+                        },
+                      );
+                      final retryResponse = await dio.request(
+                        err.requestOptions.path,
+                        data: err.requestOptions.data,
+                        queryParameters: err.requestOptions.queryParameters,
+                        options: retryOpts,
+                      );
+                      return handler.resolve(retryResponse);
+                    }
+                  }
+                }
+              } catch (_) {}
+            }
+
+            if (!isAuthRoute) {
+              AppLogger.log('[ApiClient] Session expirée ou non autorisée (401 sur $path) — verrouillage pour biométrie.');
               onUnauthorized?.call();
             }
           }

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/auth_service.dart';
 import '../services/sentry_service.dart';
+import '../services/session_timeout_service.dart';
 
 import '../network/api_client.dart';
 
@@ -14,7 +15,9 @@ class AuthNotifier extends StateNotifier<UserModel?> {
 
   AuthNotifier(this._authService) : super(preloadedUser) {
     ApiClient.onUnauthorized = () {
-      logout();
+      // Au lieu d'effacer la session locale et forcer une ressaisie email/mot de passe,
+      // verrouiller la session pour inviter l'utilisateur à s'authentifier par biométrie (Face ID / Empreinte)
+      SessionTimeoutService.instance.lockSession();
     };
     if (preloadedUser != null) {
       SentryService.setUser(preloadedUser);

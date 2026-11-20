@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../network/api_client.dart';
 import '../utils/logger.dart';
+import 'session_timeout_service.dart';
 
 class UserModel {
   final int id;
@@ -457,10 +458,14 @@ class AuthService {
   /// Valide et rafraîchit le profil utilisateur directement auprès du serveur Django (/api/v1/auth/me/).
   /// Si le compte a été supprimé ou révoqué (HTTP 401 / 403 / 404), purge la session locale et renvoie null.
   Future<UserModel?> fetchCurrentProfile() async {
-    final token = await getAccessToken();
+    var token = await getAccessToken();
     if (token == null || token.isEmpty) {
-      await logout();
-      return null;
+      token = await refreshToken();
+      if (token == null || token.isEmpty) {
+        // En l'absence de jeton, conserver l'utilisateur local et verrouiller pour biométrie
+        await SessionTimeoutService.instance.lockSession();
+        return getCurrentUser();
+      }
     }
 
     try {
@@ -478,7 +483,29 @@ class AuthService {
       }
     } on DioException catch (e) {
       final status = e.response?.statusCode;
-      if (status == 401 || status == 403 || status == 404) {
+      if (status == 401) {
+        // Jeton d'accès expiré : tentative de renouvellement automatique par le refresh token
+        final refreshedToken = await refreshToken();
+        if (refreshedToken != null && refreshedToken.isNotEmpty) {
+          try {
+            final retryResponse = await _dio.get(
+              'auth/me/',
+              options: Options(
+                headers: {'Authorization': 'Bearer $refreshedToken'},
+              ),
+            );
+            if (retryResponse.statusCode == 200 && retryResponse.data != null) {
+              final user = UserModel.fromJson(retryResponse.data as Map<String, dynamic>);
+              await _storage.write(key: _kUserData, value: jsonEncode(user.toJson()));
+              return user;
+            }
+          } catch (_) {}
+        }
+        // Si le refresh token est également échu, verrouiller la session pour biométrie / mot de passe
+        // au lieu de purger brutalement l'utilisateur du stockage local
+        await SessionTimeoutService.instance.lockSession();
+        return getCurrentUser();
+      } else if (status == 403 || status == 404) {
         AppLogger.log('[AuthService] Compte utilisateur révoqué ou supprimé ($status). Déconnexion immédiate.');
         await logout();
         return null;
