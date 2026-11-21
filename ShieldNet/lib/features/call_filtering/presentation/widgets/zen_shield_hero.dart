@@ -224,7 +224,7 @@ class _ZenShieldHeroState extends State<ZenShieldHero> with SingleTickerProvider
                         ),
                         const SizedBox(width: 5),
                         Text(
-                          '$_scorePercentage% • ${widget.isActive ? (isEn ? "PROTECTED" : "SÉCURISÉ") : (isEn ? "PAUSED" : "EN PAUSE")}',
+                          '$_scorePercentage% • ${widget.isActive ? (isEn ? "PROTECTED • 100% OFFLINE" : "SÉCURISÉ • 100% HORS-LIGNE") : (isEn ? "PAUSED" : "EN PAUSE")}',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,

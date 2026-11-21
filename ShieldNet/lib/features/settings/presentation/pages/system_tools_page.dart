@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shield_card.dart';
+import '../../../call_filtering/presentation/widgets/call_simulation_modal.dart';
 import '../../../sms_inspector/presentation/pages/sms_inspector_page.dart';
 import 'developer_diagnostic_page.dart';
 
@@ -18,59 +19,6 @@ class SystemToolsPage extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = AppTheme.cardBg(isDark);
     final borderColor = AppTheme.borderColor(isDark);
-
-    final user = ref.watch(authNotifierProvider);
-    if (user == null || !user.canModerate) {
-      return Scaffold(
-        appBar: AppBar(
-          title: Text(
-            isEn ? 'Access Restricted' : 'Accès Réservé',
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-        ),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppTheme.accentRed.withValues(alpha: isDark ? 0.2 : 0.12),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.lock_rounded, color: AppTheme.accentRed, size: 48),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  isEn ? 'Technical Privileges Required' : 'Droits Techniques Requis',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: AppTheme.textPrimary(isDark)),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  isEn
-                      ? 'This diagnostic hub is reserved for authorized staff and technical administrators.'
-                      : 'Cet espace de diagnostic technique est réservé aux modérateurs et administrateurs autorisés.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13, color: AppTheme.textSecondary(isDark)),
-                ),
-                const SizedBox(height: 24),
-                ElevatedButton(
-                  onPressed: () => Navigator.pop(context),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primaryColor,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  child: Text(isEn ? 'Go Back' : 'Retour'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
 
     return Scaffold(
       appBar: AppBar(
@@ -178,7 +126,42 @@ class SystemToolsPage extends ConsumerWidget {
                 ),
                 Divider(height: 1, indent: 56, color: borderColor),
 
-                // 2. Autotest du Bloqueur
+                // 2. Simulateur d'Appel Entrant (Mode Démo / Présentation)
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.accentOrange.withValues(alpha: isDark ? 0.2 : 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: AppTheme.accentOrange.withValues(alpha: isDark ? 0.35 : 0.2),
+                      ),
+                    ),
+                    child: const Icon(Icons.phone_callback_rounded, color: AppTheme.accentOrange, size: 22),
+                  ),
+                  title: Text(
+                    isEn ? 'Incoming Call Threat Simulator' : 'Simulateur d\'Appels Entrants',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                      color: AppTheme.textPrimary(isDark),
+                    ),
+                  ),
+                  subtitle: Text(
+                    isEn
+                        ? 'Live presentation mode to test fraud, night shield & 911 scenarios'
+                        : 'Mode démo pour tester les fraudes, bouclier nocturne et 911 en direct',
+                    style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
+                  ),
+                  trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                  onTap: () {
+                    CallSimulationModal.show(context);
+                  },
+                ),
+                Divider(height: 1, indent: 56, color: borderColor),
+
+                // 3. Autotest du Bloqueur
                 ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                   leading: Container(

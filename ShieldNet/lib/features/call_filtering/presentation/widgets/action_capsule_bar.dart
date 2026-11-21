@@ -20,8 +20,8 @@ class ActionCapsuleBar extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final isEn = Localizations.localeOf(context).languageCode == 'en';
 
-    final checkTitle = l10n?.actionCheckNumber ?? (isEn ? 'Verify Number' : 'Vérifier Numéro');
-    final smsTitle = l10n?.actionSmsInspector ?? (isEn ? 'SMS Inspector' : 'Inspecteur SMS');
+    final checkTitle = l10n?.actionCheckNumber ?? (isEn ? 'Verify' : 'Vérifier');
+    final smsTitle = l10n?.actionSmsInspector ?? (isEn ? 'SMS' : 'Inspecteur SMS');
 
     return Container(
       decoration: BoxDecoration(
@@ -56,7 +56,7 @@ class ActionCapsuleBar extends StatelessWidget {
               ),
             ),
 
-            // Séparateur vertical hairline
+            // Séparateur vertical hairline 1
             VerticalDivider(
               width: 1,
               thickness: 1,
