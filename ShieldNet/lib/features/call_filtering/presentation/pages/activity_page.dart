@@ -12,6 +12,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../core/services/citizen_impact_service.dart';
 import '../../../../core/network/api_service.dart';
 import '../controllers/blacklist_controller.dart';
+import '../../../../core/services/emergency_whitelist_service.dart';
 import '../../domain/entities/blacklisted_entry.dart';
 import '../../../../core/services/call_log_helper.dart';
 import '../../../../core/providers/app_providers.dart';
@@ -1014,6 +1015,45 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
     }
   }
 
+  Future<void> _quickUnblockAndAuthorize(BuildContext context, String rawNum, String hash, bool isEn) async {
+    HapticFeedback.mediumImpact();
+    try {
+      if (hash.isNotEmpty) {
+        await ref.read(blacklistControllerProvider.notifier).unblockNumber(hash);
+      }
+      if (rawNum.isNotEmpty) {
+        await ref.read(emergencyWhitelistProvider.notifier).addContact(
+              rawNumber: rawNum,
+              label: isEn ? 'Authorized Caller' : 'Correspondant Autorisé',
+            );
+      }
+      await ref.read(blacklistControllerProvider.notifier).loadBlacklist();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    isEn
+                        ? '${CryptoUtils.maskPhoneNumber(rawNum)} is now authorized and protected.'
+                        : '${CryptoUtils.maskPhoneNumber(rawNum)} est maintenant autorisé et protégé.',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: AppTheme.accentGreen,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+      }
+    } catch (_) {}
+  }
+
   Widget _buildCallsTab(List<BlacklistedEntry> blockedList, Color cardBg, Color borderColor, bool isDark, AppLocalizations? l10n) {
     if (_isLoadingCalls) {
       return const Center(child: CircularProgressIndicator());
@@ -1211,12 +1251,22 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                 overflow: TextOverflow.ellipsis,
               ),
               trailing: isBlocked
-                  ? FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: ShieldBadge(
-                        label: l10n?.badgeBlocked ?? 'Bloqué',
-                        variant: ShieldBadgeVariant.danger,
-                      ),
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ShieldBadge(
+                          label: l10n?.badgeBlocked ?? 'Bloqué',
+                          variant: ShieldBadgeVariant.danger,
+                        ),
+                        const SizedBox(width: 4),
+                        IconButton(
+                          icon: const Icon(Icons.lock_open_rounded, color: AppTheme.accentGreen, size: 20),
+                          tooltip: isEn ? 'Unblock and authorize' : 'Débloquer et autoriser',
+                          onPressed: rawNum.isNotEmpty
+                              ? () => _quickUnblockAndAuthorize(context, rawNum, hash, isEn)
+                              : null,
+                        ),
+                      ],
                     )
                   : IconButton(
                       icon: const Icon(Icons.shield_outlined, color: AppTheme.accentRed, size: 20),
@@ -1231,14 +1281,36 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
             ),
           );
 
-          if (isBlocked || rawNum.isEmpty) {
+          if (rawNum.isEmpty) {
             return itemWidget;
           }
 
           return Dismissible(
             key: ValueKey('call_${call.timestamp}_$index'),
-            direction: DismissDirection.endToStart,
+            direction: isBlocked ? DismissDirection.startToEnd : DismissDirection.horizontal,
             background: Container(
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              decoration: BoxDecoration(
+                color: AppTheme.accentGreen,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.verified_user_rounded, color: Colors.white, size: 20),
+                    const SizedBox(width: 8),
+                    Text(
+                      isEn ? 'Authorize (Safe)' : 'Autoriser (Sûr)',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            secondaryBackground: Container(
               alignment: Alignment.centerRight,
               padding: const EdgeInsets.symmetric(horizontal: 20),
               decoration: BoxDecoration(
@@ -1252,14 +1324,21 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                   children: [
                     const Icon(Icons.shield_rounded, color: Colors.white, size: 20),
                     const SizedBox(width: 8),
-                    Text(l10n?.blockAndReport ?? 'Bloquer & Signaler', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+                    Text(
+                      l10n?.blockAndReport ?? 'Bloquer & Signaler',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
                   ],
                 ),
               ),
             ),
             confirmDismiss: (direction) async {
               HapticFeedback.mediumImpact();
-              _showOneTapReportModal(context, rawNum);
+              if (direction == DismissDirection.startToEnd) {
+                await _quickUnblockAndAuthorize(context, rawNum, hash, isEn);
+              } else {
+                _showOneTapReportModal(context, rawNum);
+              }
               return false;
             },
             child: itemWidget,

@@ -19,6 +19,8 @@ import '../widgets/clipboard_banner.dart';
 import '../widgets/action_capsule_bar.dart';
 import '../widgets/zen_shield_hero.dart';
 import '../widgets/security_score_booster_sheet.dart';
+import '../widgets/quick_number_scanner_card.dart';
+import '../widgets/offline_protection_status_card.dart';
 import '../widgets/metrics_strip.dart';
 import '../widgets/regional_threat_card.dart';
 import '../../../community/presentation/widgets/citizen_impact_card.dart';
@@ -785,6 +787,14 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
               error: (err, _) => Text(isEn ? 'Error: $err' : 'Erreur: $err'),
             ),
             const SizedBox(height: 16),
+
+            // 1. Analyseur rapide de numéro avec collage en 1 tap (Recherche instantanée)
+            const QuickNumberScannerCard(),
+            const SizedBox(height: 14),
+
+            // 2. Statut de protection hors-ligne transparent et rassurant
+            OfflineProtectionStatusCard(totalSignatures: totalBlocked),
+            const SizedBox(height: 14),
 
             // Capsule d'actions rapides épurée : Vérifier un numéro & Inspecteur SMS
             ActionCapsuleBar(onVerifyNumber: () => _showQuickVerificationDialog(context)),
