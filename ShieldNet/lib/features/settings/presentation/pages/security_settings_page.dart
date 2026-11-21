@@ -236,20 +236,22 @@ class _SecuritySettingsPageState extends ConsumerState<SecuritySettingsPage> {
                 value: settings.smsAnalysis,
                 onChanged: _toggleSms,
                 title: Text(
-                  l10n?.settingSmsFiltering ?? (isEn ? 'SMS Filtering' : 'Filtrage des SMS'),
+                  isEn ? 'Smart SMS & Link Filtering' : 'Filtrage Intelligent des SMS & Liens',
                   style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: textPrimary),
                 ),
                 subtitle: Text(
-                  isEn ? 'Detects fraudulent text messages and suspicious links' : 'Détecte les messages et liens douteux',
+                  isEn
+                      ? 'Inspects phishing text messages, malicious links and scam URLs'
+                      : 'Analyse et neutralise les SMS frauduleux, faux colis et liens piégés',
                   style: TextStyle(fontSize: 12, color: textSecondary),
                 ),
                 secondary: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.2 : 0.12),
+                    color: AppTheme.accentCyan.withValues(alpha: isDark ? 0.2 : 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.sms_rounded, color: AppTheme.primaryLightColor, size: 20),
+                  child: const Icon(Icons.mark_email_read_rounded, color: AppTheme.accentCyan, size: 20),
                 ),
               ),
               Divider(height: 1, indent: 56, color: borderColor),

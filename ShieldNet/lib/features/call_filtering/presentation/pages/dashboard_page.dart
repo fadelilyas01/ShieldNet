@@ -17,8 +17,8 @@ import '../../../../core/services/night_shield_service.dart';
 import '../../../../core/services/call_log_helper.dart';
 import '../widgets/clipboard_banner.dart';
 import '../widgets/action_capsule_bar.dart';
-import '../../../settings/presentation/pages/security_settings_page.dart';
 import '../widgets/zen_shield_hero.dart';
+import '../widgets/security_score_booster_sheet.dart';
 import '../widgets/metrics_strip.dart';
 import '../widgets/regional_threat_card.dart';
 import '../../../community/presentation/widgets/citizen_impact_card.dart';
@@ -488,16 +488,13 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     if (isProtectionActive) {
       computedSecurityScore = 50; // Bouclier principal actif
       if (totalBlocked > 0 || (blacklistAsync.value?.isNotEmpty ?? false)) {
-        computedSecurityScore += 15; // Base de signatures synchronisée
+        computedSecurityScore += 15; // Base locale de signatures
       }
       if (settings.smsAnalysis) {
-        computedSecurityScore += 15; // Filtrage des SMS activé
-      }
-      if (nightShieldState.isEnabled) {
-        computedSecurityScore += 10; // Bouclier nocturne programmé
+        computedSecurityScore += 25; // Filtrage intelligent des SMS & Liens
       }
       if (settings.autoSync) {
-        computedSecurityScore += 10; // Mises à jour auto activées
+        computedSecurityScore += 10; // Mises à jour automatiques des menaces
       }
       if (isContactsOnly) {
         computedSecurityScore += 10; // Mode contacts stricts
@@ -744,10 +741,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                 blockedCount: totalBlocked,
                 securityPercentage: computedSecurityScore,
                 onImproveScore: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const SecuritySettingsPage()),
-                  );
+                  SecurityScoreBoosterSheet.show(context);
                 },
                 onToggleProtection: () {
                   ref.read(protectionStatusProvider.notifier).toggleProtection();

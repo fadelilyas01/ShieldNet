@@ -255,8 +255,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ),
                 subtitle: Text(
                   isEn
-                      ? 'Strict mode, night schedule and biometric authentication'
-                      : 'Mode strict, fenêtre de nuit et authentification biométrique',
+                      ? 'Call & Smart SMS filtering, strict shield'
+                      : 'Filtrage d\'appels & SMS intelligents, mode strict',
                   style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
                 ),
                 trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
