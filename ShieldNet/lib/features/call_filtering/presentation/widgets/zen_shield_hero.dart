@@ -65,10 +65,10 @@ class _ZenShieldHeroState extends State<ZenShieldHero> with SingleTickerProvider
   int get _scorePercentage {
     if (widget.securityPercentage != null) return widget.securityPercentage!.clamp(0, 100);
     if (!widget.isActive) return 20; // Protection suspendue
-    int score = 70; // Bouclier actif
-    if (widget.blockedCount > 0) score += 15; // Base locale active
+    int score = 60; // Bouclier actif
+    if (widget.blockedCount > 0) score += 20; // Base locale active
     if (widget.isContactsOnly) score += 10;
-    if (widget.isNightWindow) score += 5;
+    if (widget.isNightWindow) score += 10;
     return score.clamp(0, 100);
   }
 

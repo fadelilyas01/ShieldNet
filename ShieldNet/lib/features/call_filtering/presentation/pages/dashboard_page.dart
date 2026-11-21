@@ -17,7 +17,7 @@ import '../../../../core/services/night_shield_service.dart';
 import '../../../../core/services/call_log_helper.dart';
 import '../widgets/clipboard_banner.dart';
 import '../widgets/action_capsule_bar.dart';
-import '../../../settings/presentation/pages/settings_page.dart';
+import '../../../settings/presentation/pages/security_settings_page.dart';
 import '../widgets/zen_shield_hero.dart';
 import '../widgets/metrics_strip.dart';
 import '../widgets/regional_threat_card.dart';
@@ -482,6 +482,28 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
     final isProtectionActive = protectionState.value ?? false;
     final isSeniorMode = ref.watch(seniorModeProvider);
     final regionalThreatsAsync = ref.watch(regionalThreatsProvider);
+    final settings = ref.watch(appSettingsProvider);
+
+    int computedSecurityScore = 20;
+    if (isProtectionActive) {
+      computedSecurityScore = 50; // Bouclier principal actif
+      if (totalBlocked > 0 || (blacklistAsync.value?.isNotEmpty ?? false)) {
+        computedSecurityScore += 15; // Base de signatures synchronisée
+      }
+      if (settings.smsAnalysis) {
+        computedSecurityScore += 15; // Filtrage des SMS activé
+      }
+      if (nightShieldState.isEnabled) {
+        computedSecurityScore += 10; // Bouclier nocturne programmé
+      }
+      if (settings.autoSync) {
+        computedSecurityScore += 10; // Mises à jour auto activées
+      }
+      if (isContactsOnly) {
+        computedSecurityScore += 10; // Mode contacts stricts
+      }
+      computedSecurityScore = computedSecurityScore.clamp(0, 100);
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -720,10 +742,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                 isContactsOnly: isContactsOnly,
                 isNightWindow: nightShieldState.isCurrentlyInNightWindow,
                 blockedCount: totalBlocked,
+                securityPercentage: computedSecurityScore,
                 onImproveScore: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => const SettingsPage()),
+                    MaterialPageRoute(builder: (_) => const SecuritySettingsPage()),
                   );
                 },
                 onToggleProtection: () {
