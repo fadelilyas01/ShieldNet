@@ -18,6 +18,10 @@
 | 8 | Plantage Kotlin si le sel est absent (`SecretKeySpec` clé vide) | Moyenne (disponibilité) | Corrigé | `ShieldNetCallScreeningService.kt`, `ShieldNetDatabaseHelper.kt` |
 | 9 | Surconsommation bande passante & batterie en synchronisation | Moyenne (Green IT) | Corrigé (Cache conditionnel HTTP 304 ETag) | `views.py`, `api_service.dart`, `test_etag_and_2fa.py` |
 | 10 | Absence de mesures quantitatives du budget télécom (< 5 ms) | Élevée (Projet Synthèse) | Réalisé (Banc d'essais télécom p99 < 0.35 ms) | `benchmark_telecom_latency.py`, `telecom_latency_benchmark_test.dart` |
+| 11 | Exposition directe des tables Supabase via l'API PostgREST | Critique (CWE-284) | Corrigé (RLS forcé + révocation privilèges `anon`/`auth` + index B-Tree) | `20261106081000_enable_rls_and_restrict_permissions.sql`, `01_rls_security_test.sql` |
+| 12 | Absence de contrôle d'intégrité de l'environnement d'exécution mobile | Élevée (OWASP M8) | Corrigé (`DeviceIntegrityService` asynchrone non-bloquant) | `device_integrity_service.dart`, `device_integrity_service_test.dart` |
+| 13 | Risque de saccade UI (jank) lors de l'analyse heuristique SMS lourde | Moyenne (UX/Perf) | Corrigé (Déchargement Isolate dédié via `compute`) | `sms_phishing_detector.dart`, `sms_phishing_detector_isolate_test.dart` |
+| 14 | Latence excessive à la connexion mobile (cascade de timeouts locaux) | Élevée (UX & Réseau) | Corrigé (Priorisation Railway + `.env` assets bundle + timeouts 5s/8s) | `pubspec.yaml`, `api_client.dart` |
 
 ## 2. Détail des correctifs
 
