@@ -87,6 +87,27 @@ class _AuthGateState extends ConsumerState<AuthGate> with WidgetsBindingObserver
 
   @override
   Widget build(BuildContext context) {
+    // Écoute réactive des transitions d'authentification (Connexion / Déconnexion)
+    ref.listen(authNotifierProvider, (previous, next) {
+      if (previous == null && next != null) {
+        // L'utilisateur vient de s'authentifier avec succès (mot de passe ou SSO) : accès direct immédiat
+        _sessionTimeout.unlockSession();
+        if (mounted) {
+          setState(() {
+            _isBiometricUnlocked = true;
+          });
+        }
+      } else if (next == null) {
+        // Déconnexion complète : purge du statut de verrouillage
+        _sessionTimeout.unlockSession();
+        if (mounted) {
+          setState(() {
+            _isBiometricUnlocked = false;
+          });
+        }
+      }
+    });
+
     final user = ref.watch(authNotifierProvider);
 
     // 1. Si pas d'utilisateur connecté, afficher l'écran d'accueil d'authentification épuré

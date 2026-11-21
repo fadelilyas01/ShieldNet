@@ -22,6 +22,7 @@ class ApiClient {
       urls.add(formatted);
     }
     const fallbacks = [
+      'https://shieldnet-production.up.railway.app/api/v1/',
       'http://127.0.0.1:8000/api/v1/',
       'http://localhost:8000/api/v1/',
       'http://10.0.2.2:8000/api/v1/',
@@ -67,8 +68,8 @@ class ApiClient {
     final dio = Dio(
       BaseOptions(
         baseUrl: initialBaseUrl,
-        connectTimeout: const Duration(seconds: 10),
-        receiveTimeout: const Duration(seconds: 15),
+        connectTimeout: const Duration(seconds: 5),
+        receiveTimeout: const Duration(seconds: 8),
         headers: {
           'Content-Type': 'application/json',
           if (apiKey.isNotEmpty) 'X-API-Key': apiKey,

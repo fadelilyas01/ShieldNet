@@ -204,6 +204,57 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     }
   }
 
+  Future<void> _confirmAndLogout(BuildContext context, bool isEn, AppLocalizations? l10n) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            const Icon(Icons.logout_rounded, color: AppTheme.accentRed, size: 22),
+            const SizedBox(width: 10),
+            Text(
+              isEn ? 'Sign Out' : 'Déconnexion',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+            ),
+          ],
+        ),
+        content: Text(
+          isEn
+              ? 'Are you sure you want to sign out? Your offline call and SMS protections will remain active on this device.'
+              : 'Êtes-vous sûr de vouloir vous déconnecter ? Vos protections locales (filtrage d\'appels et SMS) resteront actives.',
+          style: const TextStyle(fontSize: 13, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(
+              isEn ? 'Cancel' : 'Annuler',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.accentRed,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            child: Text(
+              isEn ? 'Sign Out' : 'Se déconnecter',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      await ref.read(authNotifierProvider.notifier).logout();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -829,19 +880,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
               overflow: TextOverflow.ellipsis,
             ),
-            trailing: TextButton(
-              onPressed: () async {
-                await ref.read(authNotifierProvider.notifier).logout();
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(l10n?.logoutSuccess ?? (isEn ? 'Logged out successfully.' : 'Déconnexion réussie.'))),
-                  );
-                }
-              },
-              child: Text(
-                l10n?.btnLogout ?? (isEn ? 'Sign out' : 'Déconnexion'),
-                style: const TextStyle(color: AppTheme.accentRed, fontSize: 12, fontWeight: FontWeight.bold),
-              ),
+            trailing: IconButton(
+              icon: const Icon(Icons.logout_rounded, color: AppTheme.accentRed, size: 20),
+              tooltip: l10n?.btnLogout ?? (isEn ? 'Sign out' : 'Déconnexion'),
+              onPressed: () => _confirmAndLogout(context, isEn, l10n),
             ),
           ),
           Divider(height: 1, indent: 56, color: borderColor),
@@ -867,6 +909,22 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 : null,
             trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 12, color: Colors.grey),
             onTap: () => ChangePasswordSheet.show(context, isInitialSet: !user.isPasswordSet),
+          ),
+          Divider(height: 1, indent: 56, color: borderColor),
+          ListTile(
+            dense: true,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+            leading: const Icon(Icons.logout_rounded, color: AppTheme.accentRed, size: 20),
+            title: Text(
+              l10n?.btnLogout ?? (isEn ? 'Sign out' : 'Déconnexion'),
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppTheme.accentRed),
+            ),
+            subtitle: Text(
+              isEn ? 'Disconnect your account from this device' : 'Fermer votre session sur cet appareil',
+              style: TextStyle(fontSize: 11, color: AppTheme.textSecondary(isDark)),
+            ),
+            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 12, color: Colors.grey),
+            onTap: () => _confirmAndLogout(context, isEn, l10n),
           ),
         ],
       );

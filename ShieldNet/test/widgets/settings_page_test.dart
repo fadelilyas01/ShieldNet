@@ -68,7 +68,7 @@ void main() {
     });
 
     testWidgets('2. Profil Gestionnaire : Accès à l\'Espace Modération Télécom uniquement', (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.physicalSize = const Size(1080, 4000);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() {
         tester.view.resetPhysicalSize();
@@ -102,7 +102,7 @@ void main() {
     });
 
     testWidgets('3. Profil Super-Administrateur : Accès au Contrôle Administrateur SOC', (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.physicalSize = const Size(1080, 4000);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() {
         tester.view.resetPhysicalSize();

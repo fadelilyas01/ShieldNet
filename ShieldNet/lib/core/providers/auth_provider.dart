@@ -121,6 +121,7 @@ class AuthNotifier extends StateNotifier<UserModel?> {
 
   Future<void> logout() async {
     await _authService.logout();
+    await SessionTimeoutService.instance.unlockSession();
     state = null;
   }
 
