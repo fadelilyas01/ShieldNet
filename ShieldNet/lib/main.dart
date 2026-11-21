@@ -13,6 +13,7 @@ import 'core/theme/app_theme.dart';
 import 'core/database/database_helper.dart';
 import 'core/providers/app_providers.dart';
 import 'core/security/crypto_utils.dart';
+import 'core/security/device_integrity_service.dart';
 
 import 'features/call_filtering/presentation/pages/dashboard_page.dart';
 import 'features/call_filtering/presentation/pages/activity_page.dart';
@@ -129,7 +130,17 @@ Future<void> _initBackgroundServices() async {
     AppLogger.log("[Main] Erreur init SessionTimeoutService: $e");
   }
 
-  // 6. Synchronisation discrète de la liste noire en arrière-plan
+  // 6. Audit asynchrone d'intégrité système (Root / Jailbreak / Environnement)
+  try {
+    final integrity = await DeviceIntegrityService.checkIntegrity();
+    if (integrity.isCompromised) {
+      AppLogger.log("[Main] Sécurité: Avertissement intégrité système: ${integrity.detectedFlags}");
+    }
+  } catch (e) {
+    AppLogger.log("[Main] Erreur audit intégrité: $e");
+  }
+
+  // 7. Synchronisation discrète de la liste noire en arrière-plan
   try {
     final enabled = await BackgroundSyncService.instance.isAutoSyncEnabled();
     if (enabled) {

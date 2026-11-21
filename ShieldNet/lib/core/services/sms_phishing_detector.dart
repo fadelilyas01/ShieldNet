@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 enum PhishingRiskLevel { safe, suspicious, dangerous }
 
 class PhishingAnalysisResult {
@@ -17,6 +19,16 @@ class PhishingAnalysisResult {
     required this.extractedUrls,
     required this.detectedRedFlags,
     required this.recommendations,
+  });
+}
+
+class _AnalysisRequest {
+  final String message;
+  final String languageCode;
+
+  const _AnalysisRequest({
+    required this.message,
+    required this.languageCode,
   });
 }
 
@@ -315,6 +327,22 @@ class SmsPhishingDetector {
       }
     }
     return null;
+  }
+
+  /// Analyse asynchrone déchargée sur un Isolate dédié via [compute]
+  /// Garantit un impact de 0 ms sur le thread UI pour maintenir 60/120 FPS
+  static Future<PhishingAnalysisResult> analyzeAsync(
+    String message, {
+    String languageCode = 'fr',
+  }) async {
+    return compute(
+      _analyzeInIsolate,
+      _AnalysisRequest(message: message, languageCode: languageCode),
+    );
+  }
+
+  static PhishingAnalysisResult _analyzeInIsolate(_AnalysisRequest request) {
+    return analyze(request.message, languageCode: request.languageCode);
   }
 
   /// Analyse le contenu d'un SMS ou message

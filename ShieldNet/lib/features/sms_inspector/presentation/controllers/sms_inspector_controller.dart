@@ -52,7 +52,7 @@ class SmsInspectorNotifier extends StateNotifier<SmsInspectorState> {
 
     state = state.copyWith(text: text, isAnalyzing: true);
     await Future.delayed(const Duration(milliseconds: 300));
-    final analysis = _analyzeUseCase(trimmed, languageCode: languageCode);
+    final analysis = await _analyzeUseCase.callAsync(trimmed, languageCode: languageCode);
     state = state.copyWith(
       isAnalyzing: false,
       result: () => analysis,
