@@ -13,6 +13,11 @@ import 'face_scan_visualizer.dart';
 import 'forgot_password_sheet.dart';
 import '../utils/safe_state.dart';
 import 'shield_button.dart';
+import '../services/google_sign_in_service.dart';
+import '../services/apple_sign_in_service.dart';
+import 'google_sign_in_button.dart';
+import 'apple_sign_in_button.dart';
+import 'change_password_sheet.dart';
 
 /// Écran de reverrouillage de session après inactivité de plus de 5 minutes
 /// Supporte le déverrouillage prioritaire par biométrie stylisée (Face ID / Empreinte),
@@ -41,6 +46,7 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
   BiometricType? _primaryBiometricType;
   bool _isAuthenticatingBiometrics = false;
   bool _isLoadingPassword = false;
+  bool _isSsoLoading = false;
   bool _obscurePassword = true;
   String? _errorMessage;
   bool _hasPromptedBiometrics = false;
@@ -176,6 +182,66 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
       if (mounted) {
         setState(() => _isAuthenticatingBiometrics = false);
       }
+    }
+  }
+
+  Future<void> _unlockWithGoogle() async {
+    if (_isSsoLoading) return;
+    setState(() {
+      _isSsoLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final googleService = GoogleSignInService();
+      final result = await googleService.signInWithGoogle();
+      if (result.success && result.user != null) {
+        await SessionTimeoutService.instance.unlockSession();
+        AppHaptics.success();
+        if (mounted) {
+          widget.onUnlocked();
+        }
+      } else if (result.errorMessage != null && mounted) {
+        setState(() => _errorMessage = result.errorMessage);
+      }
+    } catch (e) {
+      if (mounted) {
+        final isEn = Localizations.localeOf(context).languageCode == 'en';
+        setState(() {
+          _errorMessage = isEn ? 'Google re-authentication failed.' : 'Échec de la validation Google.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _isSsoLoading = false);
+    }
+  }
+
+  Future<void> _unlockWithApple() async {
+    if (_isSsoLoading) return;
+    setState(() {
+      _isSsoLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final appleService = AppleSignInService();
+      final result = await appleService.signInWithApple();
+      if (result.success && result.user != null) {
+        await SessionTimeoutService.instance.unlockSession();
+        AppHaptics.success();
+        if (mounted) {
+          widget.onUnlocked();
+        }
+      } else if (result.errorMessage != null && mounted) {
+        setState(() => _errorMessage = result.errorMessage);
+      }
+    } catch (e) {
+      if (mounted) {
+        final isEn = Localizations.localeOf(context).languageCode == 'en';
+        setState(() {
+          _errorMessage = isEn ? 'Apple re-authentication failed.' : 'Échec de la validation Apple.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _isSsoLoading = false);
     }
   }
 
@@ -435,7 +501,9 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                           child: Text(
-                            isEn ? 'OR WITH PASSWORD' : 'OU AVEC MOT DE PASSE',
+                            widget.user.isSSOUser
+                                ? (isEn ? 'OR UNLOCK VIA ACCOUNT' : 'OU DÉVERROUILLER VIA COMPTE')
+                                : (isEn ? 'OR WITH PASSWORD' : 'OU AVEC MOT DE PASSE'),
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
@@ -475,51 +543,124 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
                     ),
                   ],
 
-                  // 2. Déverrouillage alternatif par Mot de passe
-                  TextField(
-                    controller: _passwordController,
-                    obscureText: _obscurePassword,
-                    enabled: !_isPasswordLockedOut && !_isLoadingPassword,
-                    decoration: InputDecoration(
-                      labelText: isEn ? 'Account Password' : 'Mot de passe du compte',
-                      prefixIcon: const Icon(Icons.lock_outline_rounded),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                          size: 20,
+                  // 2. Option de Déverrouillage SSO (Google / Apple)
+                  if (widget.user.isGoogleUser) ...[
+                    GoogleSignInButton(
+                      onPressed: _isSsoLoading ? null : _unlockWithGoogle,
+                      isLoading: _isSsoLoading,
+                      text: isEn ? 'Unlock with Google' : 'Déverrouiller avec Google',
+                      height: 48,
+                    ),
+                    const SizedBox(height: 12),
+                  ] else if (widget.user.isAppleUser) ...[
+                    AppleSignInButton(
+                      onPressed: _isSsoLoading ? null : _unlockWithApple,
+                      isLoading: _isSsoLoading,
+                      text: isEn ? 'Unlock with Apple' : 'Déverrouiller avec Apple',
+                      height: 48,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
+                  // 3. Déverrouillage alternatif par Mot de passe ou proposition de configuration
+                  if (widget.user.isPasswordSet) ...[
+                    TextField(
+                      controller: _passwordController,
+                      obscureText: _obscurePassword,
+                      enabled: !_isPasswordLockedOut && !_isLoadingPassword,
+                      decoration: InputDecoration(
+                        labelText: isEn ? 'Account Password' : 'Mot de passe du compte',
+                        prefixIcon: const Icon(Icons.lock_outline_rounded),
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                            size: 20,
+                          ),
+                          onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                         ),
-                        onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                      ),
+                      onSubmitted: (_) => _unlockWithPassword(),
+                    ),
+                    const SizedBox(height: 12),
+
+                    ShieldButton(
+                      onPressed: (_isLoadingPassword || _isPasswordLockedOut) ? null : _unlockWithPassword,
+                      isLoading: _isLoadingPassword,
+                      loadingLabel: isEn ? 'Unlocking session...' : 'Déverrouillage...',
+                      icon: Icon(_isPasswordLockedOut ? Icons.timer_outlined : Icons.lock_open_rounded, size: 18),
+                      label: _isPasswordLockedOut
+                          ? (isEn
+                              ? 'Locked — Retry in ${_lockoutRemainingSeconds}s'
+                              : 'Verrouillé — Réessayez dans ${_lockoutRemainingSeconds}s')
+                          : (isEn ? 'Unlock with Password' : 'Déverrouiller avec le mot de passe'),
+                      fullWidth: true,
+                      size: ShieldButtonSize.medium,
+                      variant: _isBiometricsAvailable ? ShieldButtonVariant.secondary : ShieldButtonVariant.primary,
+                    ),
+                    const SizedBox(height: 10),
+
+                    // Option Mot de passe oublié ?
+                    Center(
+                      child: ShieldButton.ghost(
+                        onPressed: _openForgotPasswordSheet,
+                        icon: const Icon(Icons.help_outline_rounded, size: 16),
+                        label: isEn ? 'Forgot password?' : 'Mot de passe oublié ?',
                       ),
                     ),
-                    onSubmitted: (_) => _unlockWithPassword(),
-                  ),
-                  const SizedBox(height: 12),
-
-                  ShieldButton(
-                    onPressed: (_isLoadingPassword || _isPasswordLockedOut) ? null : _unlockWithPassword,
-                    isLoading: _isLoadingPassword,
-                    loadingLabel: isEn ? 'Unlocking session...' : 'Déverrouillage...',
-                    icon: Icon(_isPasswordLockedOut ? Icons.timer_outlined : Icons.lock_open_rounded, size: 18),
-                    label: _isPasswordLockedOut
-                        ? (isEn
-                            ? 'Locked — Retry in ${_lockoutRemainingSeconds}s'
-                            : 'Verrouillé — Réessayez dans ${_lockoutRemainingSeconds}s')
-                        : (isEn ? 'Unlock with Password' : 'Déverrouiller avec le mot de passe'),
-                    fullWidth: true,
-                    size: ShieldButtonSize.medium,
-                    variant: _isBiometricsAvailable ? ShieldButtonVariant.secondary : ShieldButtonVariant.primary,
-                  ),
-                  const SizedBox(height: 10),
-
-                  // 3. Option Mot de passe oublié ?
-                  Center(
-                    child: ShieldButton.ghost(
-                      onPressed: _openForgotPasswordSheet,
-                      icon: const Icon(Icons.help_outline_rounded, size: 16),
-                      label: isEn ? 'Forgot password?' : 'Mot de passe oublié ?',
+                    const SizedBox(height: 10),
+                  ] else ...[
+                    // Compte SSO sans mot de passe maître : proposition de secours
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppTheme.cardBg(isDark),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppTheme.borderColor(isDark)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.shield_outlined, size: 16, color: AppTheme.primaryLightColor),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  isEn ? 'SSO Account • Password-Free' : 'Compte SSO sans mot de passe',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12.5,
+                                    color: isDark ? AppTheme.textPrimaryDark : AppTheme.textPrimaryLight,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            isEn
+                                ? 'You connected via Google/Apple. You can define an autonomous backup password anytime.'
+                                : 'Vous êtes connecté via un compte tiers. Vous pouvez configurer un mot de passe autonome de secours à tout moment.',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: isDark ? AppTheme.textSecondaryDark : AppTheme.textSecondaryLight,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          ShieldButton.secondary(
+                            onPressed: () {
+                              ChangePasswordSheet.show(context, isInitialSet: true);
+                            },
+                            icon: const Icon(Icons.key_rounded, size: 15),
+                            label: isEn ? 'Set Backup Password' : 'Définir un mot de passe de secours',
+                            size: ShieldButtonSize.compact,
+                            fullWidth: true,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
+                    const SizedBox(height: 10),
+                  ],
 
                   // 4. Déconnexion / Changer de compte
                   Center(

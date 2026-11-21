@@ -848,13 +848,25 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ListTile(
             dense: true,
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-            leading: const Icon(Icons.lock_reset_rounded, color: AppTheme.primaryLightColor, size: 20),
+            leading: Icon(
+              user.isPasswordSet ? Icons.lock_reset_rounded : Icons.key_rounded,
+              color: user.isPasswordSet ? AppTheme.primaryLightColor : AppTheme.accentOrange,
+              size: 20,
+            ),
             title: Text(
-              isEn ? 'Change Password' : 'Modifier mon mot de passe',
+              user.isPasswordSet
+                  ? (isEn ? 'Change Password' : 'Modifier mon mot de passe')
+                  : (isEn ? 'Set Backup Password' : 'Créer un mot de passe de secours'),
               style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppTheme.textPrimary(isDark)),
             ),
+            subtitle: !user.isPasswordSet
+                ? Text(
+                    isEn ? 'Direct sign-in without Google / Apple' : 'Permet de vous connecter sans compte tiers',
+                    style: TextStyle(fontSize: 11, color: AppTheme.textSecondary(isDark)),
+                  )
+                : null,
             trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 12, color: Colors.grey),
-            onTap: () => ChangePasswordSheet.show(context),
+            onTap: () => ChangePasswordSheet.show(context, isInitialSet: !user.isPasswordSet),
           ),
         ],
       );
