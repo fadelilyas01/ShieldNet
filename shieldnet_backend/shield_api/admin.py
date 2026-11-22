@@ -217,11 +217,10 @@ class AuditLogAdmin(ShieldNetModelAdmin):
     list_select_related = ('user',)
 
     def has_module_permission(self, request):
-        # Principe du moindre privilège : gestion des utilisateurs strictement réservée aux super-administrateurs (CWE-269)
-        return bool(request.user and request.user.is_active and request.user.is_superuser)
+        return bool(request.user and request.user.is_active and request.user.is_staff)
 
     def has_view_permission(self, request, obj=None):
-        return bool(request.user and request.user.is_active and request.user.is_superuser)
+        return bool(request.user and request.user.is_active and request.user.is_staff)
 
     def has_add_permission(self, request):
         # Journal d'audit WORM (Write Once, Read Many) inaltérable : aucun ajout manuel
@@ -298,7 +297,7 @@ class CustomUserAdmin(BaseUserAdmin):
     list_select_related = ('profile',)
 
     def has_module_permission(self, request):
-        # Principe du moindre privilège : gestion des utilisateurs strictement réservée aux super-administrateurs (CWE-269)
+        # Moindre privilège : gestion des utilisateurs strictement réservée aux super-administrateurs (CWE-269)
         return bool(request.user and request.user.is_active and request.user.is_superuser)
 
     def has_view_permission(self, request, obj=None):

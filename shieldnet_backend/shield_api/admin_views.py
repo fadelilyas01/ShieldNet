@@ -571,6 +571,7 @@ def admin_triage_dashboard_view(request):
 
 @staff_member_required
 @require_POST
+@throttle_operator_action(max_requests=60, window_seconds=60, prefix='ai_proposal_action')
 def admin_ai_proposal_action_view(request, proposal_id):
     """
     Validation humaine souveraine d'une recommandation IA (Human-in-the-Loop).

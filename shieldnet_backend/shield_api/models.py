@@ -216,6 +216,16 @@ class AuditLog(models.Model):
     def __str__(self):
         return f"[{self.source}] {self.action} par {self.user or 'Système'} ({self.created_at.strftime('%Y-%m-%d %H:%M')})"
 
+    def save(self, *args, **kwargs):
+        # Immuabilité WORM (Write Once, Read Many) : Interdiction formelle d'altérer un journal existant
+        if self.pk and not self._state.adding and AuditLog.objects.filter(pk=self.pk).exists():
+            raise PermissionError("WORM Violation: Un enregistrement du journal d'audit est strictement immuable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        # Immuabilité WORM : Interdiction formelle de supprimer un enregistrement d'audit
+        raise PermissionError("WORM Violation: La suppression d'un journal d'audit est formellement interdite.")
+
 
 class CountryChoices(models.TextChoices):
     CANADA = 'CA', 'Canada'

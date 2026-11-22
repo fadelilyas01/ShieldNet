@@ -1,7 +1,7 @@
 # ShieldNet — Protection Télécom Mobile & Respect de la Vie Privée
 
 [![CI/CD Pipeline](https://github.com/fadelilyas01/ShieldNet/actions/workflows/ci.yml/badge.svg)](https://github.com/fadelilyas01/ShieldNet/actions/workflows/ci.yml)
-[![Tests Passing](https://img.shields.io/badge/Tests-401%2F401%20Passed-brightgreen.svg)](https://github.com/fadelilyas01/ShieldNet)
+[![Tests Passing](https://img.shields.io/badge/Tests-412%2F412%20Passed-brightgreen.svg)](https://github.com/fadelilyas01/ShieldNet)
 [![Flutter](https://img.shields.io/badge/Flutter-3.27%2B-blue.svg?logo=flutter)](https://flutter.dev)
 [![Django](https://img.shields.io/badge/Django-5.x%20%7C%20DRF-092E20.svg?logo=django)](https://www.djangoproject.com)
 [![Telecom Latency](https://img.shields.io/badge/Latency%20p90-%3C%200.05%20ms-success.svg)](https://github.com/fadelilyas01/ShieldNet)
@@ -111,7 +111,7 @@ ShieldNet/
 ├── docker-compose.yml                # Environnement conteneurisé local (PostgreSQL, Redis, Backend)
 ├── railway.toml                      # Configuration de déploiement et sondes de santé Railway.app
 ├── start-dev.ps1                     # Script de démarrage rapide du serveur de développement et liaison ADB USB
-└── test-all.ps1                      # Script d'exécution globale des 401 tests et de l'analyse statique
+└── test-all.ps1                      # Script d'exécution globale des 412 tests et de l'analyse statique
 ```
 
 ---
@@ -182,11 +182,11 @@ flutter run
 
 ---
 
-## 7. Preuves de Qualité Logicielle & Tests Automatisés (401 Tests)
+## 7. Preuves de Qualité Logicielle & Tests Automatisés (412 Tests)
 
-Le projet maintient **401 tests automatisés à 100 % de réussite** ainsi qu'une analyse statique stricte sans aucun avertissement ni erreur :
+Le projet maintient **412 tests automatisés à 100 % de réussite** ainsi qu'une analyse statique stricte sans aucun avertissement ni erreur :
 
-- **210 tests Backend (`python manage.py test`)** : API REST, authentification JWT/OAuth/OTP, consensus citoyen, arbitrage IA, immunité institutionnelle, détection de spoofing, WAF embarqué, pièges honeypot, limitation de débit (throttling), idempotence, conformité Loi 25 et Sentry Zero-PII.
+- **221 tests Backend (`python manage.py test`)** : API REST, authentification JWT/OAuth/OTP, consensus citoyen, arbitrage IA, immunité institutionnelle, détection de spoofing, WAF embarqué, pièges honeypot, limitation de débit (throttling), immuabilité WORM des journaux d'audit, moindre privilège SOC / superuser, masquage des erreurs CWE-209, idempotence, conformité Loi 25 et Sentry Zero-PII.
 - **191 tests Mobile (`flutter test`)** : Filtrage d'appels natif, validation E.164/NANP, détection de *Neighbor Spoofing*, hachage HMAC-SHA256, benchmark sous les 0,05 ms, biométrie matérielle, cycle de vie sécurisé (Zero-Crash Lifecycle post-dispose), erreurs conviviales sans jargon et matrice **Zero-Overflow sur 72 scénarios d'écran et d'accessibilité (1.0x, 1.22x Mode Aînés, 1.40x)**.
 
 Exécuter toute la suite de validation en une seule commande :

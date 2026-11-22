@@ -2146,7 +2146,16 @@ class AdminReportDetailView(APIView):
     def delete(self, request, report_id):
         from django.shortcuts import get_object_or_404
         report = get_object_or_404(SpamReport, id=report_id)
+        target_hash = report.phone_hash
         report.delete()
+        source = 'MOBILE_ADMIN' if request.user.is_superuser else 'MOBILE_MANAGER'
+        AuditLog.objects.create(
+            user=request.user,
+            action=AuditLogAction.DELETE_REPORT,
+            details=f"Suppression du signalement ID {report_id} pour {target_hash[:10]}",
+            target_hash=target_hash,
+            source=source
+        )
         return Response({'success': True, 'message': 'Signalement supprimé avec succès.'})
 
 

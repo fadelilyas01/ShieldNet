@@ -2,7 +2,7 @@
 # ShieldNet - Script d'Execution & de Validation Globale des Tests
 # =====================================================================
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "  SHIELDNET - VALIDATION GLOBALE DES TESTS (401 TESTS)    " -ForegroundColor Cyan
+Write-Host "  SHIELDNET - VALIDATION GLOBALE DES TESTS (412 TESTS)    " -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host ""
 
@@ -10,13 +10,13 @@ $rootPath = $PSScriptRoot
 $backendPath = Join-Path $rootPath "shieldnet_backend"
 $mobilePath = Join-Path $rootPath "ShieldNet"
 
-# 1. Tests Backend Django (210 tests)
-Write-Host "[1/3] Execution des tests Django REST API (210 tests)..." -ForegroundColor Yellow
+# 1. Tests Backend Django (221 tests)
+Write-Host "[1/3] Execution des tests Django REST API (221 tests)..." -ForegroundColor Yellow
 $backendProcess = Start-Process python -ArgumentList "manage.py test" -WorkingDirectory $backendPath -NoNewWindow -Wait -PassThru
 $backendExit = $backendProcess.ExitCode
 
 if ($backendExit -eq 0) {
-    Write-Host "  -> Backend Django : SUCCES (210 tests reussis)" -ForegroundColor Green
+    Write-Host "  -> Backend Django : SUCCES (221 tests reussis)" -ForegroundColor Green
 } else {
     Write-Host "  -> Backend Django : ECHEC" -ForegroundColor Red
 }

@@ -442,6 +442,12 @@ if not DEBUG:
     CSRF_COOKIE_HTTPONLY = False
     CSRF_COOKIE_SAMESITE = 'Lax'
 
+# Durcissement de la politique de sessions web pour la console d'administration SOC (CWE-613 & OWASP ASVS)
+SESSION_COOKIE_AGE = int(os.environ.get('SESSION_COOKIE_AGE', '7200'))  # 2 heures max d'inactivité
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True                                   # Expiration immédiate à la fermeture du navigateur
+SESSION_SAVE_EVERY_REQUEST = True                                        # Fenêtre d'expiration glissante sur action active
+
+
 
 # Middleware d'en-tête de versioning et d'observabilité
 class APIVersionHeaderMiddleware:

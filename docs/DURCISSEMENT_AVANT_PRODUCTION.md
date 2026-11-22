@@ -22,6 +22,8 @@
 | 12 | Absence de contrôle d'intégrité de l'environnement d'exécution mobile | Élevée (OWASP M8) | Corrigé (`DeviceIntegrityService` asynchrone non-bloquant) | `device_integrity_service.dart`, `device_integrity_service_test.dart` |
 | 13 | Risque de saccade UI (jank) lors de l'analyse heuristique SMS lourde | Moyenne (UX/Perf) | Corrigé (Déchargement Isolate dédié via `compute`) | `sms_phishing_detector.dart`, `sms_phishing_detector_isolate_test.dart` |
 | 14 | Latence excessive à la connexion mobile (cascade de timeouts locaux) | Élevée (UX & Réseau) | Corrigé (Priorisation Railway + `.env` assets bundle + timeouts 5s/8s) | `pubspec.yaml`, `api_client.dart` |
+| 15 | Exceptions Sentry du cycle de vie mobile (déconnexion & démontage) | Élevée (Stabilité UI) | Corrigé (Gestion sécurisée des Notifiers Riverpod & `safePop`) | `safe_state.dart`, `auth_notifier.dart`, `activity_page.dart` |
+| 16 | Cloisonnement Gestionnaire Web, Journal d'Audit & Sessions SOC | Élevée (CWE-269, CWE-778) | Corrigé (Moindre privilège superuser, AuditLog WORM, sessions 2h, rate limit) | `admin.py`, `admin_views.py`, `admin_security.py`, `test_web_manager_hardening.py` |
 
 ## 2. Détail des correctifs
 
@@ -137,6 +139,24 @@ légitime ; pour un filtre d'appels, la sécurité de l'utilisateur prime sur le
   - Sécurisation de `safe_state.dart` avec vérification conjointe `if (mounted && context.mounted)` et utilisation prioritaire de `Localizations.maybeLocaleOf(context)`.
   - Inversion de l'ordre d'affichage des `SnackBars` et `Navigator.pop` dans `BiometricEnrollmentSheet`, `ForgotPasswordSheet`, `AuthBottomSheet` et `ActivityPage` : capture préalable des références `ScaffoldMessenger.maybeOf(context)` et fermeture sécurisée via `SafeContextExtension.safePop()`.
   - Protection conditionnelle `if (mounted)` sur 100% des appels `ref.invalidate(...)` dans les `RefreshIndicator` (`ActivityPage`, `DashboardPage`, `SettingsPage`, `AdminConsolePage`).
+
+### 2.14 Durcissement Web Admin, Ségrégation Gestionnaire (RBAC) & Sessions SOC (constat 16)
+- **Constats de sécurité Web SOC :**
+  1. La purge de maintenance (`trigger_purge_view`) était accessible à tout utilisateur `is_staff` (y compris un gestionnaire non-administrateur), risquant une suppression destructrice de la base.
+  2. `CustomUserAdmin` laissait la consultation de la liste des citoyens et administrateurs ouverte aux gestionnaires, violant le moindre privilège (CWE-269).
+  3. Le journal d'audit `AuditLogAdmin` autorisait formellement l'ajout et l'édition manuelle (`has_add_permission`, `has_change_permission`).
+  4. Les actions de modération Web (`sandbox_action_view`, `triage_action_view`, `trigger_consensus_view`) inscrivaient en dur `source='WEB_ADMIN'`, masquant les actions réelles effectuées par les gestionnaires (CWE-778).
+  5. Absence de limitation de débit sur les actions AJAX et exports CSV massifs (CWE-770).
+  6. Sessions web actives 14 jours par défaut (CWE-613).
+- **Remédiation complète :**
+  - **Moindre Privilège Strict (CWE-269) :** `trigger_purge_view` et `CustomUserAdmin` sont désormais strictement verrouillés et réservés aux super-administrateurs système (`request.user.is_superuser`).
+  - **Immuabilité WORM (Write Once, Read Many) :** `AuditLogAdmin` est configuré en lecture seule intégrale (`has_add_permission=False`, `has_change_permission=False`, `has_delete_permission=False`) et le modèle `AuditLog` bloque toute tentative de modification (`save()`) ou de suppression (`delete()`) d'instance au niveau de l'ORM avec levée immédiate de `PermissionError`.
+  - **Éradication des Fuites d'Informations Techniques (CWE-209) :** `shieldnet_exception_handler` intègre désormais `_sanitize_error_detail` qui masque systématiquement les chemins de fichiers absolus (`C:\...`, `/home/...`, `/app/...`) et neutralise les fragments SQL bruts en cas d'erreur de base de données.
+  - **Non-Répudiation & Traçabilité Forensique :** Attribution dynamique systématique de la source (`WEB_ADMIN` vs `WEB_MANAGER`, `MOBILE_ADMIN` vs `MOBILE_MANAGER`) et journalisation d'audit obligatoire lors de toute suppression de signalement (`AdminReportDetailView.delete`).
+  - **Throttling Opérateur :** Nouveau décorateur `@throttle_operator_action` appliquant une fenêtre glissante (60 actions/min sur le triage/sandbox, 10 exports CSV/min).
+  - **Durcissement des Sessions Web :** `SESSION_COOKIE_AGE = 7200` (2 heures max), `SESSION_EXPIRE_AT_BROWSER_CLOSE = True`, `SESSION_SAVE_EVERY_REQUEST = True`.
+- **Preuve par tests :** Validé à 100% par la suite dédiée `shield_api/tests/test_web_manager_hardening.py` (11 tests passants) et l'intégralité du backend (221 tests passants, 412 tests globaux).
+
 
 ## 3. Secrets exposés dans l'historique Git (constat 1)
 
