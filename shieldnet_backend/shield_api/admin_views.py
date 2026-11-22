@@ -305,6 +305,7 @@ def trigger_purge_view(request):
 
 @staff_member_required
 @require_POST
+@throttle_operator_action(max_requests=60, window_seconds=60, prefix='triage_action')
 def triage_action_view(request):
     """
     Exécute une action rapide de triage SOC sur un signalement en 1 clic :
@@ -327,6 +328,10 @@ def triage_action_view(request):
     if not report:
         return JsonResponse({'error': f'Signalement {report_id} introuvable.'}, status=404)
 
+    source = 'WEB_ADMIN' if request.user.is_superuser else 'WEB_MANAGER'
+    role_label = 'admin' if request.user.is_superuser else 'gestionnaire'
+    reason = 'manual_admin' if request.user.is_superuser else 'manual_manager'
+
     record, _ = BlacklistedNumber.objects.get_or_create(
         phone_hash=report.phone_hash,
         defaults={'category': report.category}
@@ -345,20 +350,20 @@ def triage_action_view(request):
             status=AIProposalStatusChoices.APPROVED,
             reviewed_by=request.user,
             reviewed_at=timezone.now(),
-            review_notes="Bloqué manuellement via l'interface de triage SOC.",
+            review_notes=f"Bloqué manuellement via l'interface de triage SOC par {role_label}.",
         )
         AuditLog.objects.create(
             user=request.user,
             action=AuditLogAction.APPROVE_BLOCK,
-            details=f"Signalement {report.id} escaladé en blocage d'urgence ({record.masked_number or record.phone_hash[:12]}).",
+            details=f"Signalement {report.id} escaladé en blocage d'urgence ({record.masked_number or record.phone_hash[:12]}) par {role_label}.",
             target_hash=record.phone_hash,
-            source='WEB_ADMIN'
+            source=source
         )
         msg = f"Menace {record.masked_number or record.phone_hash[:10]} confirmée et bloquée sur tout le réseau."
     elif action == 'dismiss_safe':
         record.is_blocked = False
         record.is_whitelisted = True
-        record.whitelist_reason = 'manual_admin'
+        record.whitelist_reason = reason
         record.risk_score = 0
         record.save()
         AIDecisionProposal.objects.filter(
@@ -368,23 +373,23 @@ def triage_action_view(request):
             status=AIProposalStatusChoices.REJECTED,
             reviewed_by=request.user,
             reviewed_at=timezone.now(),
-            review_notes="Blanchi et autorisé manuellement via l'interface de triage SOC.",
+            review_notes=f"Blanchi et autorisé manuellement via l'interface de triage SOC par {role_label}.",
         )
         AuditLog.objects.create(
             user=request.user,
             action=AuditLogAction.WHITELIST_UNBLOCK,
-            details=f"Signalement {report.id} réhabilité et autorisé (faux positif certifié par l'admin).",
+            details=f"Signalement {report.id} réhabilité et autorisé (faux positif certifié par {role_label}).",
             target_hash=record.phone_hash,
-            source='WEB_ADMIN'
+            source=source
         )
         msg = f"Numéro {record.masked_number or record.phone_hash[:10]} autorisé et réhabilité avec succès."
     else:  # flag_watch
         AuditLog.objects.create(
             user=request.user,
             action=AuditLogAction.MANUAL_ADD,
-            details=f"Signalement {report.id} placé sous surveillance accrue (statut sous observation).",
+            details=f"Signalement {report.id} placé sous surveillance accrue par {role_label}.",
             target_hash=record.phone_hash,
-            source='WEB_ADMIN'
+            source=source
         )
         msg = f"Numéro {record.masked_number or record.phone_hash[:10]} placé sous observation accrue."
 
