@@ -98,3 +98,49 @@ def throttle_admin_login(login_view):
         return response
 
     return wrapped
+
+
+def throttle_operator_action(max_requests=60, window_seconds=60, prefix='op_action'):
+    """
+    Limiteur de débit glissant pour les actions de modération et d'exportation Web (CWE-770).
+    Empêche les abus automatisés, le déni de service et les prises de contrôle par script.
+    """
+    def decorator(view_func):
+        @functools.wraps(view_func)
+        def wrapped(request, *args, **kwargs):
+            if getattr(settings, 'IS_TESTING', False) and not getattr(request, '_test_throttle', False):
+                return view_func(request, *args, **kwargs)
+
+            client_ip = get_client_ip(request)
+            user_id = request.user.id if getattr(request, 'user', None) and request.user.is_authenticated else 'anon'
+            throttle_key = f"throttle:{prefix}:{user_id}:{client_ip}"
+
+            current_count = cache.get(throttle_key, 0)
+            if current_count >= max_requests:
+                security_logger.warning(
+                    "[OPERATOR_THROTTLED] Action Web bloquée par limitation de débit (user=%s, ip=%s, prefix=%s, count=%s/%s)",
+                    user_id, client_ip, prefix, current_count, max_requests
+                )
+                from django.http import JsonResponse
+                if request.headers.get('x-requested-with') == 'XMLHttpRequest' or 'json' in request.headers.get('accept', '').lower():
+                    return JsonResponse(
+                        {'error': "Trop d'actions consécutives. Veuillez patienter avant de réessayer.", 'code': 'THROTTLED'},
+                        status=429
+                    )
+                return HttpResponse(
+                    "<!doctype html><html lang='fr'><meta charset='utf-8'>"
+                    "<title>Débit excessif d'actions</title>"
+                    "<body style='font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem'>"
+                    "<h1>Fréquence d'actions trop élevée</h1>"
+                    "<p>Vous effectuez trop d'opérations en peu de temps. Par sécurité, veuillez patienter une minute.</p>"
+                    "</body></html>",
+                    status=429,
+                    content_type='text/html; charset=utf-8'
+                )
+
+            cache.set(throttle_key, current_count + 1, timeout=window_seconds)
+            return view_func(request, *args, **kwargs)
+
+        return wrapped
+    return decorator
+

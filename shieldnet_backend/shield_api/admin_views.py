@@ -28,6 +28,7 @@ from .services import (
 )
 from .ai_engine import ShieldNetAIEngine
 from .throttles import get_client_ip
+from .admin_security import throttle_operator_action
 
 @staff_member_required
 @require_http_methods(["GET", "POST"])
@@ -121,10 +122,11 @@ def sandbox_check_view(request):
 
 @staff_member_required
 @require_POST
+@throttle_operator_action(max_requests=60, window_seconds=60, prefix='sandbox_action')
 def sandbox_action_view(request):
     """
     Exécute une action directe de modération (bloquer ou blanchir) depuis le simulateur.
-    Trace l'action dans le journal d'audit (AuditLog).
+    Trace l'action dans le journal d'audit (AuditLog) avec attribution dynamique (WEB_ADMIN / WEB_MANAGER).
     """
     try:
         data = json.loads(request.body.decode('utf-8'))
@@ -140,6 +142,10 @@ def sandbox_action_view(request):
     phone_hash = hash_phone_number(phone_number)
     masked = mask_phone_number(phone_number)
 
+    source = 'WEB_ADMIN' if request.user.is_superuser else 'WEB_MANAGER'
+    role_label = 'admin' if request.user.is_superuser else 'gestionnaire'
+    reason = 'manual_admin' if request.user.is_superuser else 'manual_manager'
+
     record, created = BlacklistedNumber.objects.get_or_create(
         phone_hash=phone_hash,
         defaults={'masked_number': masked, 'category': 'other'}
@@ -152,23 +158,23 @@ def sandbox_action_view(request):
         record.risk_score = max(record.risk_score, 85)
         record.save()
         audit_action = AuditLogAction.MANUAL_ADD if created else AuditLogAction.APPROVE_BLOCK
-        detail_msg = f"Numéro {masked} bloqué manuellement depuis le simulateur Web SOC."
+        detail_msg = f"Numéro {masked} bloqué manuellement depuis le simulateur Web SOC (décision {role_label})."
     else:  # whitelist
         record.is_blocked = False
         record.is_whitelisted = True
-        record.whitelist_reason = 'manual_admin'
+        record.whitelist_reason = reason
         record.risk_score = 0
         record.save()
         audit_action = AuditLogAction.WHITELIST_UNBLOCK
-        detail_msg = f"Numéro {masked} certifié conforme et autorisé depuis le simulateur Web SOC."
+        detail_msg = f"Numéro {masked} certifié conforme et autorisé depuis le simulateur Web SOC (décision {role_label})."
 
-    # Enregistrement d'audit inaltérable
+    # Enregistrement d'audit inaltérable avec attribution de rôle exacte (CWE-778)
     AuditLog.objects.create(
         user=request.user,
         action=audit_action,
         details=detail_msg,
         target_hash=phone_hash,
-        source='WEB_ADMIN'
+        source=source
     )
 
     return JsonResponse({

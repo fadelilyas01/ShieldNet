@@ -216,6 +216,25 @@ class AuditLogAdmin(ShieldNetModelAdmin):
     readonly_fields = ('id', 'user', 'action', 'details', 'target_hash', 'source', 'created_at')
     list_select_related = ('user',)
 
+    def has_module_permission(self, request):
+        # Principe du moindre privilège : gestion des utilisateurs strictement réservée aux super-administrateurs (CWE-269)
+        return bool(request.user and request.user.is_active and request.user.is_superuser)
+
+    def has_view_permission(self, request, obj=None):
+        return bool(request.user and request.user.is_active and request.user.is_superuser)
+
+    def has_add_permission(self, request):
+        # Journal d'audit WORM (Write Once, Read Many) inaltérable : aucun ajout manuel
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        # Journal d'audit WORM : aucune modification autorisée (CWE-778)
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        # Journal d'audit WORM : aucune suppression manuelle via l'admin
+        return False
+
     def user_display(self, obj):
         return obj.user.username if obj.user else 'Système'
     user_display.short_description = "Administrateur"
@@ -279,10 +298,11 @@ class CustomUserAdmin(BaseUserAdmin):
     list_select_related = ('profile',)
 
     def has_module_permission(self, request):
-        return bool(request.user and request.user.is_active and request.user.is_staff)
+        # Principe du moindre privilège : gestion des utilisateurs strictement réservée aux super-administrateurs (CWE-269)
+        return bool(request.user and request.user.is_active and request.user.is_superuser)
 
     def has_view_permission(self, request, obj=None):
-        return bool(request.user and request.user.is_active and request.user.is_staff)
+        return bool(request.user and request.user.is_active and request.user.is_superuser)
 
     def has_change_permission(self, request, obj=None):
         return bool(request.user and request.user.is_active and request.user.is_superuser)

@@ -194,12 +194,13 @@ class AIArbitrageProposalEngine:
             action_code = AuditLogAction.AI_PROPOSAL_APPROVED
             details = f"Approbation IA : Maintien sous veille active sur {proposal.phone_hash[:10]}."
 
+        log_source = 'WEB_ADMIN' if (user and getattr(user, 'is_superuser', False)) else 'WEB_MANAGER'
         AuditLog.objects.create(
             user=user if (user and user.is_authenticated) else None,
             action=action_code,
             details=details,
             target_hash=proposal.phone_hash,
-            source='WEB_ADMIN'
+            source=log_source
         )
         return True
 
@@ -221,11 +222,12 @@ class AIArbitrageProposalEngine:
         proposal.review_notes = notes
         proposal.save()
 
+        log_source = 'WEB_ADMIN' if (user and getattr(user, 'is_superuser', False)) else 'WEB_MANAGER'
         AuditLog.objects.create(
             user=user if (user and user.is_authenticated) else None,
             action=AuditLogAction.AI_PROPOSAL_REJECTED,
             details=f"Rejet d'arbitrage IA par l'opérateur pour {proposal.masked_number or proposal.phone_hash[:10]}. Notes : {notes}",
             target_hash=proposal.phone_hash,
-            source='WEB_ADMIN'
+            source=log_source
         )
         return True
