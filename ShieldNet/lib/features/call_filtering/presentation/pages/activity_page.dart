@@ -179,11 +179,12 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 onTap: () async {
+                  final messenger = ScaffoldMessenger.maybeOf(context);
                   Navigator.pop(ctx);
                   await Clipboard.setData(ClipboardData(text: rawNum));
                   HapticFeedback.lightImpact();
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    messenger?.showSnackBar(
                       SnackBar(
                         content: Text(isEn ? 'Number copied.' : 'Numéro copié.'),
                         behavior: SnackBarBehavior.floating,
@@ -201,6 +202,11 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
   }
 
   void _showOneTapReportModal(BuildContext context, String rawNumber) {
+    final l10n = AppLocalizations.of(context);
+    final isEn = (l10n?.localeName == 'en') || (Localizations.maybeLocaleOf(context)?.languageCode == 'en');
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final blacklistNotifier = ref.read(blacklistProvider.notifier);
+    final blacklistController = ref.read(blacklistControllerProvider.notifier);
     String selectedCategory = 'fraud';
     bool isSubmitting = false;
 
@@ -212,7 +218,6 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
-          final l10n = AppLocalizations.of(context);
           return Padding(
             padding: EdgeInsets.only(
               left: 24,
@@ -262,9 +267,6 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                         ? null
                         : () async {
                             setModalState(() => isSubmitting = true);
-                            final messenger = ScaffoldMessenger.maybeOf(context);
-                            final blacklistNotifier = ref.read(blacklistProvider.notifier);
-                            final blacklistController = ref.read(blacklistControllerProvider.notifier);
                             try {
                               final navigator = Navigator.maybeOf(ctx);
                               final result = await blacklistNotifier.reportSpam(
@@ -293,7 +295,6 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                                 },
                               );
                             } catch (e) {
-                              final isEn = (l10n?.localeName == 'en');
                               final friendly = UserFriendlyError.from(e, isEn: isEn);
                               messenger?.showSnackBar(
                                 SnackBar(content: Text(friendly.toToastString()), backgroundColor: AppTheme.accentRed),
@@ -303,7 +304,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                             }
                           },
                     isLoading: isSubmitting,
-                    loadingLabel: (l10n?.localeName == 'en') ? 'Blocking...' : 'Blocage en cours...',
+                    loadingLabel: isEn ? 'Blocking...' : 'Blocage en cours...',
                     icon: const Icon(Icons.block_rounded, size: 18),
                     label: l10n?.btnBlockThisNumber ?? 'Bloquer ce numéro',
                     fullWidth: true,
@@ -319,6 +320,11 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
   }
 
   void _showManualBlockModal(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isEn = (l10n?.localeName == 'en') || (Localizations.maybeLocaleOf(context)?.languageCode == 'en');
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final blacklistNotifier = ref.read(blacklistProvider.notifier);
+    final blacklistController = ref.read(blacklistControllerProvider.notifier);
     String selectedCategory = 'fraud';
     final numberController = TextEditingController();
     bool isSubmitting = false;
@@ -331,7 +337,6 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
-          final l10n = AppLocalizations.of(context);
           return Padding(
             padding: EdgeInsets.only(
               left: 24,
@@ -389,7 +394,6 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                         : () async {
                             final rawNumber = numberController.text.trim();
                             final digitCount = rawNumber.replaceAll(RegExp(r'\D'), '').length;
-                            final messenger = ScaffoldMessenger.maybeOf(context);
                             if (digitCount < 7) {
                               messenger?.showSnackBar(
                                 SnackBar(
@@ -401,8 +405,6 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                             }
 
                             setModalState(() => isSubmitting = true);
-                            final blacklistNotifier = ref.read(blacklistProvider.notifier);
-                            final blacklistController = ref.read(blacklistControllerProvider.notifier);
                             try {
                               final navigator = Navigator.maybeOf(ctx);
                               final result = await blacklistNotifier.reportSpam(
@@ -431,7 +433,6 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                                 },
                               );
                             } catch (e) {
-                              final isEn = (l10n?.localeName == 'en');
                               final friendly = UserFriendlyError.from(e, isEn: isEn);
                               messenger?.showSnackBar(
                                 SnackBar(content: Text(friendly.toToastString()), backgroundColor: AppTheme.accentRed),
@@ -441,7 +442,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                             }
                           },
                     isLoading: isSubmitting,
-                    loadingLabel: (l10n?.localeName == 'en') ? 'Blocking...' : 'Blocage en cours...',
+                    loadingLabel: isEn ? 'Blocking...' : 'Blocage en cours...',
                     icon: const Icon(Icons.block_rounded, size: 18),
                     label: l10n?.btnBlockThisNumber ?? 'Bloquer ce numéro',
                     fullWidth: true,
@@ -535,6 +536,8 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
   }
 
   void _showBlockedDetailsModal(BuildContext context, BlacklistedEntry item) {
+    final l10n = AppLocalizations.of(context);
+    final isEn = (l10n?.localeName == 'en') || (Localizations.maybeLocaleOf(context)?.languageCode == 'en');
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -542,8 +545,6 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) {
-        final l10n = AppLocalizations.of(context);
-        final isEn = (l10n?.localeName == 'en') || (Localizations.localeOf(context).languageCode == 'en');
         final catColor = _getCategoryColor(item.category);
         return SafeArea(
           child: Padding(
@@ -688,6 +689,10 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
 }
 
   void _showContestModal(BuildContext context, BlacklistedEntry item) {
+    final l10n = AppLocalizations.of(context);
+    final isEn = (l10n?.localeName == 'en') || (Localizations.maybeLocaleOf(context)?.languageCode == 'en');
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final blacklistNotifier = ref.read(blacklistProvider.notifier);
     String selectedReason = 'service';
     final commentController = TextEditingController();
     bool isSubmitting = false;
@@ -700,8 +705,6 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
-          final l10n = AppLocalizations.of(context);
-          final isEn = (l10n?.localeName == 'en') || (Localizations.localeOf(context).languageCode == 'en');
           return Padding(
             padding: EdgeInsets.only(
               left: 24,
@@ -775,12 +778,11 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                       ? null
                       : () async {
                           setModalState(() => isSubmitting = true);
-                          final messenger = ScaffoldMessenger.of(context);
-                          final nav = Navigator.of(ctx);
+                          final nav = Navigator.maybeOf(ctx);
 
                           try {
                             // Retrait réactif immédiat de la liste affichée
-                            ref.read(blacklistProvider.notifier).removeEntryLocally(item.phoneHash);
+                            blacklistNotifier.removeEntryLocally(item.phoneHash);
 
                             final res = await ApiService().submitSafeReport(
                               phoneHash: item.phoneHash,
@@ -789,7 +791,9 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                               comment: commentController.text.trim(),
                             );
 
-                            nav.pop();
+                            if (nav != null && nav.canPop()) {
+                              nav.pop();
+                            }
                             if (res != null) {
                               await CitizenImpactService.incrementReportsCount();
                               final isAutoWhitelisted = res['auto_whitelisted'] == true;
@@ -811,7 +815,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                                         : 'Numéro débloqué et autorisé !');
                               }
 
-                              messenger.showSnackBar(
+                              messenger?.showSnackBar(
                                 SnackBar(
                                   content: Text(toastMessage),
                                   backgroundColor: AppTheme.accentGreen,
@@ -819,7 +823,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                                 ),
                               );
                             } else {
-                              messenger.showSnackBar(
+                              messenger?.showSnackBar(
                                 SnackBar(
                                   content: Text(
                                     l10n?.disputeErrorToast ??
@@ -833,14 +837,18 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                               );
                             }
                           } catch (e) {
-                            nav.pop();
-                            messenger.showSnackBar(
+                            if (nav != null && nav.canPop()) {
+                              nav.pop();
+                            }
+                            messenger?.showSnackBar(
                               SnackBar(
                                 content: Text(isEn ? 'Error: $e' : 'Erreur: $e'),
                                 backgroundColor: AppTheme.accentRed,
                                 behavior: SnackBarBehavior.floating,
                               ),
                             );
+                          } finally {
+                            setModalState(() => isSubmitting = false);
                           }
                         },
                   child: isSubmitting
