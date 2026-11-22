@@ -198,10 +198,11 @@ def sanitize_csv_cell(val) -> str:
 
 @staff_member_required
 @require_GET
+@throttle_operator_action(max_requests=10, window_seconds=60, prefix='csv_export')
 def export_blacklist_csv_view(request):
     """
     Exporte la liste noire intégrale en format CSV pour intégration dans les systèmes PBX / Asterisk.
-    Sécurisé contre les injections de formules CSV (CWE-1236).
+    Sécurisé contre les injections de formules CSV (CWE-1236) et protégé contre le déni de service (CWE-770).
     """
     response = HttpResponse(content_type='text/csv; charset=utf-8')
     response['Content-Disposition'] = f'attachment; filename="shieldnet_blacklist_{timezone.now().strftime("%Y%m%d")}.csv"'
@@ -240,12 +241,16 @@ def export_blacklist_csv_view(request):
 
 @staff_member_required
 @require_POST
+@throttle_operator_action(max_requests=5, window_seconds=60, prefix='consensus_trigger')
 def trigger_consensus_view(request):
     """
     Exécute un balayage de consensus anti-faux positifs à travers l'ensemble de la base.
     """
     rehabilitated_count = 0
     analyzed_count = 0
+
+    source = 'WEB_ADMIN' if request.user.is_superuser else 'WEB_MANAGER'
+    role_label = 'admin' if request.user.is_superuser else 'gestionnaire'
 
     candidates = BlacklistedNumber.objects.filter(safe_reports_count__gt=0)
     for cand in candidates:
@@ -256,13 +261,13 @@ def trigger_consensus_view(request):
     AuditLog.objects.create(
         user=request.user,
         action=AuditLogAction.WHITELIST_UNBLOCK,
-        details=f"Balayage d'auto-consensus exécuté : {analyzed_count} numéros examinés, {rehabilitated_count} faux positifs réhabilités.",
-        source='WEB_ADMIN'
+        details=f"Balayage d'auto-consensus exécuté ({role_label}) : {analyzed_count} numéros examinés, {rehabilitated_count} faux positifs réhabilités.",
+        source=source
     )
 
     return JsonResponse({
         'success': True,
-        'message': f"Balayage de consensus terminé : {analyzed_count} numéros analysés, {rehabilitated_count} faux positif(s) réhabilité(s) avec succès.",
+        'message': f"Balayage de consensus terminé : {analyzed_count} numéros analysés, {rehabilitated_count} faux positif(s) réhabilité(s) avec succès ({role_label}).",
         'analyzed': analyzed_count,
         'rehabilitated': rehabilitated_count,
     })
@@ -272,13 +277,23 @@ def trigger_consensus_view(request):
 def trigger_purge_view(request):
     """
     Purge les données de signalements orphelines et obsolètes de plus de 30 jours.
+    Moindre privilège strict (CWE-269) : réservé exclusivement aux super-administrateurs système.
     """
+    if not (request.user and request.user.is_active and request.user.is_superuser):
+        return JsonResponse(
+            {
+                'error': 'Accès refusé : la purge de la base de données est strictement réservée aux super-administrateurs système (CWE-269).',
+                'code': 'SUPERUSER_REQUIRED'
+            },
+            status=403
+        )
+
     purged_count = DatabaseSanitizerService.purge_obsolete_and_unverified_junk()
 
     AuditLog.objects.create(
         user=request.user,
         action=AuditLogAction.PURGE_DATABASE,
-        details=f"Purge automatique de maintenance exécutée : {purged_count} entrées de signalements obsolètes supprimées.",
+        details=f"Purge automatique de maintenance exécutée par superuser : {purged_count} entrées de signalements obsolètes supprimées.",
         source='WEB_ADMIN'
     )
 
