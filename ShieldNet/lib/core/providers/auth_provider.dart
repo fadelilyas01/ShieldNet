@@ -31,6 +31,9 @@ class AuthNotifier extends StateNotifier<UserModel?> {
     SentryService.setUser(value);
   }
 
+  /// Profil utilisateur actuellement authentifié (accès sécurisé hors contexte Riverpod)
+  UserModel? get currentUser => state;
+
   Future<void> checkCurrentUser() async {
     final cached = await _authService.getCurrentUser();
     if (state == null && cached != null) {

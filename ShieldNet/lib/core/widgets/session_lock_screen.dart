@@ -187,7 +187,10 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
 
   Future<void> _unlockWithGoogle() async {
     if (_isSsoLoading) return;
-    setState(() {
+    final isEn = (mounted && context.mounted)
+        ? (Localizations.maybeLocaleOf(context)?.languageCode == 'en')
+        : false;
+    safeSetState(() {
       _isSsoLoading = true;
       _errorMessage = null;
     });
@@ -197,27 +200,29 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
       if (result.success && result.user != null) {
         await SessionTimeoutService.instance.unlockSession();
         AppHaptics.success();
-        if (mounted) {
+        if (mounted && context.mounted) {
           widget.onUnlocked();
         }
-      } else if (result.errorMessage != null && mounted) {
-        setState(() => _errorMessage = result.errorMessage);
+      } else if (result.errorMessage != null && mounted && context.mounted) {
+        safeSetState(() => _errorMessage = result.errorMessage);
       }
     } catch (e) {
-      if (mounted) {
-        final isEn = Localizations.localeOf(context).languageCode == 'en';
-        setState(() {
+      if (mounted && context.mounted) {
+        safeSetState(() {
           _errorMessage = isEn ? 'Google re-authentication failed.' : 'Échec de la validation Google.';
         });
       }
     } finally {
-      if (mounted) setState(() => _isSsoLoading = false);
+      if (mounted) safeSetState(() => _isSsoLoading = false);
     }
   }
 
   Future<void> _unlockWithApple() async {
     if (_isSsoLoading) return;
-    setState(() {
+    final isEn = (mounted && context.mounted)
+        ? (Localizations.maybeLocaleOf(context)?.languageCode == 'en')
+        : false;
+    safeSetState(() {
       _isSsoLoading = true;
       _errorMessage = null;
     });
@@ -227,27 +232,26 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
       if (result.success && result.user != null) {
         await SessionTimeoutService.instance.unlockSession();
         AppHaptics.success();
-        if (mounted) {
+        if (mounted && context.mounted) {
           widget.onUnlocked();
         }
-      } else if (result.errorMessage != null && mounted) {
-        setState(() => _errorMessage = result.errorMessage);
+      } else if (result.errorMessage != null && mounted && context.mounted) {
+        safeSetState(() => _errorMessage = result.errorMessage);
       }
     } catch (e) {
-      if (mounted) {
-        final isEn = Localizations.localeOf(context).languageCode == 'en';
-        setState(() {
+      if (mounted && context.mounted) {
+        safeSetState(() {
           _errorMessage = isEn ? 'Apple re-authentication failed.' : 'Échec de la validation Apple.';
         });
       }
     } finally {
-      if (mounted) setState(() => _isSsoLoading = false);
+      if (mounted) safeSetState(() => _isSsoLoading = false);
     }
   }
 
   void _startPasswordLockout() {
     _lockoutTimer?.cancel();
-    setState(() {
+    safeSetState(() {
       _lockoutRemainingSeconds = _lockoutDurationSeconds;
     });
     _lockoutTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -257,13 +261,13 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
       }
       if (_lockoutRemainingSeconds <= 1) {
         timer.cancel();
-        setState(() {
+        safeSetState(() {
           _lockoutRemainingSeconds = 0;
           _failedPasswordAttempts = 0;
           _errorMessage = null;
         });
       } else {
-        setState(() {
+        safeSetState(() {
           _lockoutRemainingSeconds--;
         });
       }
@@ -275,36 +279,40 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
     if (_isPasswordLockedOut) return;
 
     final password = _passwordController.text.trim();
-    final isEn = Localizations.localeOf(context).languageCode == 'en';
+    final isEn = (mounted && context.mounted)
+        ? (Localizations.maybeLocaleOf(context)?.languageCode == 'en')
+        : false;
 
     if (password.isEmpty) {
-      setState(() {
+      safeSetState(() {
         _errorMessage = isEn ? 'Please enter your password.' : 'Veuillez saisir votre mot de passe.';
       });
       return;
     }
 
-    setState(() {
+    final authNotifier = ref.read(authNotifierProvider.notifier);
+
+    safeSetState(() {
       _isLoadingPassword = true;
       _errorMessage = null;
     });
 
     try {
-      await ref.read(authNotifierProvider.notifier).login(widget.user.email, password);
+      await authNotifier.login(widget.user.email, password);
       _lockoutTimer?.cancel();
       _failedPasswordAttempts = 0;
       await SessionTimeoutService.instance.unlockSession();
       AppHaptics.success();
 
-      if (mounted) {
+      if (mounted && context.mounted) {
         widget.onUnlocked();
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && context.mounted) {
         AppHaptics.error();
         _failedPasswordAttempts++;
         if (_failedPasswordAttempts >= _maxPasswordAttempts) {
-          setState(() {
+          safeSetState(() {
             _isLoadingPassword = false;
             _errorMessage = isEn
                 ? 'Too many unsuccessful attempts. Password unlock is paused for $_lockoutDurationSeconds seconds.'
@@ -314,7 +322,7 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
         } else {
           final remaining = _maxPasswordAttempts - _failedPasswordAttempts;
           final rawMsg = e.toString().replaceAll('Exception: ', '');
-          setState(() {
+          safeSetState(() {
             _isLoadingPassword = false;
             _errorMessage = isEn
                 ? '$rawMsg ($remaining ${remaining == 1 ? 'attempt' : 'attempts'} left)'
@@ -338,8 +346,9 @@ class _SessionLockScreenState extends ConsumerState<SessionLockScreen> with Safe
 
   /// Déconnexion complète pour changer de compte
   Future<void> _handleLogout() async {
+    final authNotifier = ref.read(authNotifierProvider.notifier);
     await SessionTimeoutService.instance.unlockSession();
-    await ref.read(authNotifierProvider.notifier).logout();
+    await authNotifier.logout();
   }
 
   @override

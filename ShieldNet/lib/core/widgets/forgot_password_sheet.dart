@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/auth_provider.dart';
 import '../services/session_timeout_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/safe_state.dart';
 
 /// Boîte de dialogue et modale de réinitialisation de mot de passe oublié avec OTP
 class ForgotPasswordSheet extends ConsumerStatefulWidget {
@@ -38,7 +39,7 @@ class ForgotPasswordSheet extends ConsumerStatefulWidget {
   ConsumerState<ForgotPasswordSheet> createState() => _ForgotPasswordSheetState();
 }
 
-class _ForgotPasswordSheetState extends ConsumerState<ForgotPasswordSheet> {
+class _ForgotPasswordSheetState extends ConsumerState<ForgotPasswordSheet> with SafeState<ForgotPasswordSheet> {
   final _emailController = TextEditingController();
   final _codeController = TextEditingController();
   final _newPasswordController = TextEditingController();
@@ -94,10 +95,12 @@ class _ForgotPasswordSheetState extends ConsumerState<ForgotPasswordSheet> {
   /// Étape 1 : Envoi du code de vérification par email
   Future<void> _handleSendOtp() async {
     final email = _emailController.text.trim();
-    final isEn = Localizations.localeOf(context).languageCode == 'en';
+    final isEn = (mounted && context.mounted)
+        ? (Localizations.maybeLocaleOf(context)?.languageCode == 'en')
+        : false;
 
     if (email.isEmpty || !email.contains('@')) {
-      setState(() {
+      safeSetState(() {
         _errorMessage = isEn
             ? 'Please enter a valid email address.'
             : 'Veuillez renseigner une adresse courriel valide.';
@@ -105,16 +108,18 @@ class _ForgotPasswordSheetState extends ConsumerState<ForgotPasswordSheet> {
       return;
     }
 
-    setState(() {
+    final authNotifier = ref.read(authNotifierProvider.notifier);
+
+    safeSetState(() {
       _loading = true;
       _errorMessage = null;
       _successMessage = null;
     });
 
     try {
-      final msg = await ref.read(authNotifierProvider.notifier).sendPasswordResetOtp(email);
-      if (mounted) {
-        setState(() {
+      final msg = await authNotifier.sendPasswordResetOtp(email);
+      if (mounted && context.mounted) {
+        safeSetState(() {
           _loading = false;
           _codeSent = true;
           _successMessage = msg.isNotEmpty
@@ -124,8 +129,8 @@ class _ForgotPasswordSheetState extends ConsumerState<ForgotPasswordSheet> {
         _startCooldownTimer(30);
       }
     } catch (e) {
-      if (mounted) {
-        setState(() {
+      if (mounted && context.mounted) {
+        safeSetState(() {
           _loading = false;
           _errorMessage = e.toString().replaceAll('Exception: ', '');
         });
@@ -139,10 +144,16 @@ class _ForgotPasswordSheetState extends ConsumerState<ForgotPasswordSheet> {
     final code = _codeController.text.trim();
     final newPassword = _newPasswordController.text.trim();
     final confirmPassword = _confirmPasswordController.text.trim();
-    final isEn = Localizations.localeOf(context).languageCode == 'en';
+    final isEn = (mounted && context.mounted)
+        ? (Localizations.maybeLocaleOf(context)?.languageCode == 'en')
+        : false;
+
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final nav = Navigator.maybeOf(context);
+    final authNotifier = ref.read(authNotifierProvider.notifier);
 
     if (code.isEmpty || code.length < 4) {
-      setState(() {
+      safeSetState(() {
         _errorMessage = isEn
             ? 'Please enter the 6-digit code received by email.'
             : 'Veuillez saisir le code à 6 chiffres reçu par courriel.';
@@ -151,7 +162,7 @@ class _ForgotPasswordSheetState extends ConsumerState<ForgotPasswordSheet> {
     }
 
     if (newPassword.isEmpty || newPassword.length < 6) {
-      setState(() {
+      safeSetState(() {
         _errorMessage = isEn
             ? 'The password must be at least 6 characters long.'
             : 'Le nouveau mot de passe doit comporter au moins 6 caractères.';
@@ -160,7 +171,7 @@ class _ForgotPasswordSheetState extends ConsumerState<ForgotPasswordSheet> {
     }
 
     if (newPassword != confirmPassword) {
-      setState(() {
+      safeSetState(() {
         _errorMessage = isEn
             ? 'Passwords do not match.'
             : 'Les deux mots de passe ne correspondent pas.';
@@ -168,13 +179,13 @@ class _ForgotPasswordSheetState extends ConsumerState<ForgotPasswordSheet> {
       return;
     }
 
-    setState(() {
+    safeSetState(() {
       _loading = true;
       _errorMessage = null;
     });
 
     try {
-      await ref.read(authNotifierProvider.notifier).resetPasswordWithOtp(
+      await authNotifier.resetPasswordWithOtp(
             email: email,
             code: code,
             newPassword: newPassword,
@@ -183,10 +194,12 @@ class _ForgotPasswordSheetState extends ConsumerState<ForgotPasswordSheet> {
       // Déverrouiller immédiatement la session
       await SessionTimeoutService.instance.unlockSession();
 
-      if (mounted) {
-        Navigator.pop(context);
+      if (mounted && context.mounted) {
+        if (nav != null && nav.canPop()) {
+          nav.pop();
+        }
 
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger?.showSnackBar(
           SnackBar(
             content: Row(
               children: [
@@ -211,8 +224,8 @@ class _ForgotPasswordSheetState extends ConsumerState<ForgotPasswordSheet> {
         widget.onPasswordResetSuccess?.call();
       }
     } catch (e) {
-      if (mounted) {
-        setState(() {
+      if (mounted && context.mounted) {
+        safeSetState(() {
           _loading = false;
           _errorMessage = e.toString().replaceAll('Exception: ', '');
         });

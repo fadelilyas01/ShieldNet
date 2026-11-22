@@ -538,16 +538,19 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
       ),
       body: RefreshIndicator(
         onRefresh: () async {
+          final blacklistController = ref.read(blacklistControllerProvider.notifier);
           try {
-            await ref.read(blacklistControllerProvider.notifier).syncWithServer();
+            await blacklistController.syncWithServer();
           } catch (e) {
             AppLogger.log('[Dashboard] Erreur de synchronisation réseau: $e');
           }
           await _loadInterceptedMetrics();
-          ref.invalidate(citizenImpactProvider);
-          ref.invalidate(regionalThreatsProvider);
-          ref.invalidate(bloomFilterProvider);
-          ref.invalidate(offlineQueueCountProvider);
+          if (mounted) {
+            ref.invalidate(citizenImpactProvider);
+            ref.invalidate(regionalThreatsProvider);
+            ref.invalidate(bloomFilterProvider);
+            ref.invalidate(offlineQueueCountProvider);
+          }
         },
         child: ListView(
           padding: const EdgeInsets.only(left: 20.0, right: 20.0, top: 16.0, bottom: 110.0),
@@ -749,12 +752,13 @@ class _DashboardPageState extends ConsumerState<DashboardPage>
                   ref.read(protectionStatusProvider.notifier).toggleProtection();
                 },
                 onActivateProtection: () async {
-                  final activated = await ref.read(protectionStatusProvider.notifier).requestPermission();
+                  final protectionNotifier = ref.read(protectionStatusProvider.notifier);
+                  final activated = await protectionNotifier.requestPermission();
                   if (!context.mounted) return;
                   HapticFeedback.mediumImpact();
                   final successMsg = l10n?.protectionActiveSuccess ?? 'Protection ShieldNet activée avec succès !';
                   final permMsg = l10n?.protectionPermissionRequired ?? 'Veuillez accorder les autorisations pour activer la protection.';
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
                     SnackBar(
                       content: Row(
                         children: [

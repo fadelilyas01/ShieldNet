@@ -39,15 +39,19 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   Future<void> _flushOfflineQueue() async {
     setState(() => _isSyncing = true);
+    final blacklistController = ref.read(blacklistControllerProvider.notifier);
+    final messenger = ScaffoldMessenger.maybeOf(context);
     try {
       final res = await OfflineSyncService.instance.flushQueue();
-      ref.invalidate(offlineQueueCountProvider);
-      ref.invalidate(citizenImpactProvider);
-      await ref.read(blacklistControllerProvider.notifier).loadBlacklist();
       if (mounted) {
+        ref.invalidate(offlineQueueCountProvider);
+        ref.invalidate(citizenImpactProvider);
+      }
+      await blacklistController.loadBlacklist();
+      if (mounted && context.mounted) {
         setState(() => _isSyncing = false);
         final isEn = ref.read(localeProvider).languageCode == 'en';
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger?.showSnackBar(
           SnackBar(
             content: Text(
               res.hasWorkDone
@@ -63,10 +67,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         );
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && context.mounted) {
         setState(() => _isSyncing = false);
         final isEn = ref.read(localeProvider).languageCode == 'en';
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger?.showSnackBar(
           SnackBar(
             content: Text(isEn ? 'Sync error: $e' : 'Erreur synchronisation : $e'),
             backgroundColor: AppTheme.accentRed,
@@ -78,14 +82,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   Future<void> _syncNow([AppLocalizations? l10n]) async {
     setState(() => _isSyncing = true);
+    final blacklistController = ref.read(blacklistControllerProvider.notifier);
+    final messenger = ScaffoldMessenger.maybeOf(context);
     try {
       final count = await BackgroundSyncService.instance.syncNow();
-      await ref.read(blacklistControllerProvider.notifier).loadBlacklist();
-      ref.invalidate(offlineQueueCountProvider);
-      ref.invalidate(bloomFilterProvider);
-      ref.invalidate(citizenImpactProvider);
-
+      await blacklistController.loadBlacklist();
       if (mounted) {
+        ref.invalidate(offlineQueueCountProvider);
+        ref.invalidate(bloomFilterProvider);
+        ref.invalidate(citizenImpactProvider);
+      }
+
+      if (mounted && context.mounted) {
         setState(() => _isSyncing = false);
         final isEn = ref.read(localeProvider).languageCode == 'en';
         final String msg;
@@ -98,7 +106,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ? 'Protection up to date: your shields have the latest telecom rules.'
               : 'Protection à jour : vos règles de filtrage sont au niveau le plus récent.';
         }
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger?.showSnackBar(
           SnackBar(
             content: Text(msg),
             backgroundColor: AppTheme.accentGreen,
@@ -106,10 +114,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         );
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && context.mounted) {
         setState(() => _isSyncing = false);
         final isEn = ref.read(localeProvider).languageCode == 'en';
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger?.showSnackBar(
           SnackBar(
             content: Text(isEn ? 'Network error: $e' : 'Erreur de connexion : $e'),
             backgroundColor: AppTheme.accentRed,
@@ -251,7 +259,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
 
     if (confirmed == true && mounted) {
-      await ref.read(authNotifierProvider.notifier).logout();
+      final authNotifier = ref.read(authNotifierProvider.notifier);
+      await authNotifier.logout();
     }
   }
 

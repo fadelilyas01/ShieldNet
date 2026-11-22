@@ -263,9 +263,11 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                         : () async {
                             setModalState(() => isSubmitting = true);
                             final messenger = ScaffoldMessenger.maybeOf(context);
+                            final blacklistNotifier = ref.read(blacklistProvider.notifier);
+                            final blacklistController = ref.read(blacklistControllerProvider.notifier);
                             try {
                               final navigator = Navigator.maybeOf(ctx);
-                              final result = await ref.read(blacklistProvider.notifier).reportSpam(
+                              final result = await blacklistNotifier.reportSpam(
                                 rawPhoneNumber: rawNumber,
                                 category: selectedCategory,
                               );
@@ -281,7 +283,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                                 },
                                 (_) async {
                                   await CitizenImpactService.incrementReportsCount();
-                                  ref.read(blacklistControllerProvider.notifier).loadBlacklist();
+                                  blacklistController.loadBlacklist();
                                   messenger?.showSnackBar(
                                     SnackBar(
                                       content: Text(l10n?.reportSuccessMessage ?? 'Numéro bloqué et signalé avec succès.'),
@@ -399,9 +401,11 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                             }
 
                             setModalState(() => isSubmitting = true);
+                            final blacklistNotifier = ref.read(blacklistProvider.notifier);
+                            final blacklistController = ref.read(blacklistControllerProvider.notifier);
                             try {
                               final navigator = Navigator.maybeOf(ctx);
-                              final result = await ref.read(blacklistProvider.notifier).reportSpam(
+                              final result = await blacklistNotifier.reportSpam(
                                 rawPhoneNumber: rawNumber,
                                 category: selectedCategory,
                               );
@@ -417,7 +421,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                                 },
                                 (_) async {
                                   await CitizenImpactService.incrementReportsCount();
-                                  ref.read(blacklistControllerProvider.notifier).loadBlacklist();
+                                  blacklistController.loadBlacklist();
                                   messenger?.showSnackBar(
                                     SnackBar(
                                       content: Text(l10n?.reportSuccessMessage ?? 'Numéro bloqué et signalé avec succès.'),
@@ -619,10 +623,11 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                       ),
                       onPressed: () async {
-                        final messenger = ScaffoldMessenger.of(context);
+                        final messenger = ScaffoldMessenger.maybeOf(context);
+                        final blacklistController = ref.read(blacklistControllerProvider.notifier);
                         Navigator.pop(ctx);
-                        await ref.read(blacklistControllerProvider.notifier).unblockNumber(item.phoneHash);
-                        messenger.showSnackBar(
+                        await blacklistController.unblockNumber(item.phoneHash);
+                        messenger?.showSnackBar(
                           SnackBar(
                             content: Text(isEn ? 'Number unblocked for you.' : 'Numéro débloqué pour vous.'),
                             backgroundColor: AppTheme.accentGreen,
@@ -1017,19 +1022,22 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
 
   Future<void> _quickUnblockAndAuthorize(BuildContext context, String rawNum, String hash, bool isEn) async {
     HapticFeedback.mediumImpact();
+    final blacklistController = ref.read(blacklistControllerProvider.notifier);
+    final emergencyWhitelist = ref.read(emergencyWhitelistProvider.notifier);
+    final messenger = ScaffoldMessenger.maybeOf(context);
     try {
       if (hash.isNotEmpty) {
-        await ref.read(blacklistControllerProvider.notifier).unblockNumber(hash);
+        await blacklistController.unblockNumber(hash);
       }
       if (rawNum.isNotEmpty) {
-        await ref.read(emergencyWhitelistProvider.notifier).addContact(
+        await emergencyWhitelist.addContact(
               rawNumber: rawNum,
               label: isEn ? 'Authorized Caller' : 'Correspondant Autorisé',
             );
       }
-      await ref.read(blacklistControllerProvider.notifier).loadBlacklist();
+      await blacklistController.loadBlacklist();
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger?.showSnackBar(
           SnackBar(
             content: Row(
               children: [
@@ -1165,10 +1173,13 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
 
     return RefreshIndicator(
       onRefresh: () async {
+        final blacklistController = ref.read(blacklistControllerProvider.notifier);
         CallLogHelper.invalidateCache();
         await _loadCallHistory(requestPermission: true);
-        await ref.read(blacklistControllerProvider.notifier).loadBlacklist();
-        ref.invalidate(citizenImpactProvider);
+        await blacklistController.loadBlacklist();
+        if (mounted) {
+          ref.invalidate(citizenImpactProvider);
+        }
       },
       child: ListView.separated(
         padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 110),
@@ -1473,12 +1484,15 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
             Expanded(
               child: RefreshIndicator(
                 onRefresh: () async {
+                  final blacklistController = ref.read(blacklistControllerProvider.notifier);
                   try {
-                    await ref.read(blacklistControllerProvider.notifier).syncWithServer();
+                    await blacklistController.syncWithServer();
                   } catch (_) {}
-                  ref.invalidate(bloomFilterProvider);
-                  ref.invalidate(citizenImpactProvider);
-                  ref.invalidate(publicThreatIntelCountProvider);
+                  if (mounted) {
+                    ref.invalidate(bloomFilterProvider);
+                    ref.invalidate(citizenImpactProvider);
+                    ref.invalidate(publicThreatIntelCountProvider);
+                  }
                 },
                 child: filtered.isEmpty
                     ? ListView(
@@ -1602,9 +1616,10 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                                     tooltip: l10n?.unblockActionBtn ?? (isEn ? 'Unblock' : 'Débloquer'),
                                     onPressed: () async {
                                       HapticFeedback.lightImpact();
-                                      final messenger = ScaffoldMessenger.of(context);
-                                      await ref.read(blacklistControllerProvider.notifier).unblockNumber(item.phoneHash);
-                                      messenger.showSnackBar(
+                                      final messenger = ScaffoldMessenger.maybeOf(context);
+                                      final blacklistController = ref.read(blacklistControllerProvider.notifier);
+                                      await blacklistController.unblockNumber(item.phoneHash);
+                                      messenger?.showSnackBar(
                                         SnackBar(
                                           content: Text(l10n?.unblockSuccessToast ?? (isEn ? 'Number unblocked successfully.' : 'Numéro débloqué avec succès.')),
                                           backgroundColor: AppTheme.accentGreen,
@@ -1645,9 +1660,10 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                             ),
                             confirmDismiss: (direction) async {
                               HapticFeedback.mediumImpact();
-                              final messenger = ScaffoldMessenger.of(context);
-                              await ref.read(blacklistControllerProvider.notifier).unblockNumber(item.phoneHash);
-                              messenger.showSnackBar(
+                              final messenger = ScaffoldMessenger.maybeOf(context);
+                              final blacklistController = ref.read(blacklistControllerProvider.notifier);
+                              await blacklistController.unblockNumber(item.phoneHash);
+                              messenger?.showSnackBar(
                                 SnackBar(
                                   content: Text(l10n?.unblockSuccessToast ?? (isEn ? 'Number unblocked successfully.' : 'Numéro débloqué avec succès.')),
                                   backgroundColor: AppTheme.accentGreen,

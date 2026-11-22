@@ -78,29 +78,32 @@ class _AuthBottomSheetState extends ConsumerState<AuthBottomSheet> with SafeStat
   Future<void> _submit() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
-    final isEn = Localizations.localeOf(context).languageCode == 'en';
+    final isEn = (mounted && context.mounted)
+        ? (Localizations.maybeLocaleOf(context)?.languageCode == 'en')
+        : false;
 
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final nav = Navigator.maybeOf(context);
+    final authNotifier = ref.read(authNotifierProvider.notifier);
+    final currentRegion = ref.read(regionalComplianceProvider);
 
     if (email.isEmpty || password.isEmpty) {
-      setState(() => _errorMessage = isEn
+      safeSetState(() => _errorMessage = isEn
           ? 'Please enter both email and password.'
           : "Veuillez renseigner votre email et votre mot de passe.");
       return;
     }
 
-    setState(() {
+    safeSetState(() {
       _loading = true;
       _errorMessage = null;
     });
 
     try {
       if (_isLogin) {
-        await ref.read(authNotifierProvider.notifier).login(email, password);
+        await authNotifier.login(email, password);
       } else {
-        final currentRegion = ref.read(regionalComplianceProvider);
-        await ref.read(authNotifierProvider.notifier).register(
+        await authNotifier.register(
           email,
           password,
           name: _nameController.text.trim().isNotEmpty ? _nameController.text.trim() : null,
@@ -109,13 +112,15 @@ class _AuthBottomSheetState extends ConsumerState<AuthBottomSheet> with SafeStat
         );
       }
 
-      final user = ref.read(authNotifierProvider);
+      final user = authNotifier.currentUser;
       final isAdmin = user != null && user.canModerate;
 
-      if (mounted) {
-        navigator.pop();
+      if (mounted && context.mounted) {
+        if (nav != null && nav.canPop()) {
+          nav.pop();
+        }
 
-        messenger.showSnackBar(
+        messenger?.showSnackBar(
           SnackBar(
             content: Row(
               children: [
@@ -140,15 +145,19 @@ class _AuthBottomSheetState extends ConsumerState<AuthBottomSheet> with SafeStat
         );
 
         if (isAdmin) {
-          navigator.push(
-            MaterialPageRoute(builder: (_) => const AdminConsolePage()),
-          );
+          if (nav != null && nav.context.mounted) {
+            nav.push(
+              MaterialPageRoute(builder: (_) => const AdminConsolePage()),
+            );
+          }
         } else {
-          BiometricEnrollmentSheet.showIfEligible(navigator.context);
+          if (nav != null && nav.context.mounted) {
+            BiometricEnrollmentSheet.showIfEligible(nav.context);
+          }
         }
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && context.mounted) {
         final friendly = UserFriendlyError.from(e, isEn: isEn);
         safeSetState(() {
           _loading = false;
@@ -159,11 +168,14 @@ class _AuthBottomSheetState extends ConsumerState<AuthBottomSheet> with SafeStat
   }
 
   Future<void> _handleGoogleSignIn() async {
-    final isEn = Localizations.localeOf(context).languageCode == 'en';
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
+    final isEn = (mounted && context.mounted)
+        ? (Localizations.maybeLocaleOf(context)?.languageCode == 'en')
+        : false;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final nav = Navigator.maybeOf(context);
+    final authNotifier = ref.read(authNotifierProvider.notifier);
 
-    setState(() {
+    safeSetState(() {
       _loading = true;
       _errorMessage = null;
     });
@@ -173,14 +185,16 @@ class _AuthBottomSheetState extends ConsumerState<AuthBottomSheet> with SafeStat
       final result = await googleService.signInWithGoogle();
 
       if (result.success && result.user != null) {
-        await ref.read(authNotifierProvider.notifier).checkCurrentUser();
-        final user = ref.read(authNotifierProvider);
+        await authNotifier.checkCurrentUser();
+        final user = authNotifier.currentUser;
         final isAdmin = user != null && user.canModerate;
 
-        if (mounted) {
-          navigator.pop();
+        if (mounted && context.mounted) {
+          if (nav != null && nav.canPop()) {
+            nav.pop();
+          }
 
-          messenger.showSnackBar(
+          messenger?.showSnackBar(
             SnackBar(
               content: Row(
                 children: [
@@ -205,23 +219,27 @@ class _AuthBottomSheetState extends ConsumerState<AuthBottomSheet> with SafeStat
           );
 
           if (isAdmin) {
-            navigator.push(
-              MaterialPageRoute(builder: (_) => const AdminConsolePage()),
-            );
+            if (nav != null && nav.context.mounted) {
+              nav.push(
+                MaterialPageRoute(builder: (_) => const AdminConsolePage()),
+              );
+            }
           } else {
-            BiometricEnrollmentSheet.showIfEligible(navigator.context);
+            if (nav != null && nav.context.mounted) {
+              BiometricEnrollmentSheet.showIfEligible(nav.context);
+            }
           }
         }
       } else {
-        if (mounted) {
-          setState(() {
+        if (mounted && context.mounted) {
+          safeSetState(() {
             _loading = false;
             _errorMessage = result.errorMessage;
           });
         }
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && context.mounted) {
         final friendly = UserFriendlyError.from(e, isEn: isEn);
         safeSetState(() {
           _loading = false;
@@ -232,11 +250,14 @@ class _AuthBottomSheetState extends ConsumerState<AuthBottomSheet> with SafeStat
   }
 
   Future<void> _handleAppleSignIn() async {
-    final isEn = Localizations.localeOf(context).languageCode == 'en';
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
+    final isEn = (mounted && context.mounted)
+        ? (Localizations.maybeLocaleOf(context)?.languageCode == 'en')
+        : false;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final nav = Navigator.maybeOf(context);
+    final authNotifier = ref.read(authNotifierProvider.notifier);
 
-    setState(() {
+    safeSetState(() {
       _loading = true;
       _errorMessage = null;
     });
@@ -246,14 +267,16 @@ class _AuthBottomSheetState extends ConsumerState<AuthBottomSheet> with SafeStat
       final result = await appleService.signInWithApple();
 
       if (result.success && result.user != null) {
-        await ref.read(authNotifierProvider.notifier).checkCurrentUser();
-        final user = ref.read(authNotifierProvider);
+        await authNotifier.checkCurrentUser();
+        final user = authNotifier.currentUser;
         final isAdmin = user != null && user.canModerate;
 
-        if (mounted) {
-          navigator.pop();
+        if (mounted && context.mounted) {
+          if (nav != null && nav.canPop()) {
+            nav.pop();
+          }
 
-          messenger.showSnackBar(
+          messenger?.showSnackBar(
             SnackBar(
               content: Row(
                 children: [
@@ -276,23 +299,27 @@ class _AuthBottomSheetState extends ConsumerState<AuthBottomSheet> with SafeStat
           );
 
           if (isAdmin) {
-            navigator.push(
-              MaterialPageRoute(builder: (_) => const AdminConsolePage()),
-            );
+            if (nav != null && nav.context.mounted) {
+              nav.push(
+                MaterialPageRoute(builder: (_) => const AdminConsolePage()),
+              );
+            }
           } else {
-            BiometricEnrollmentSheet.showIfEligible(navigator.context);
+            if (nav != null && nav.context.mounted) {
+              BiometricEnrollmentSheet.showIfEligible(nav.context);
+            }
           }
         }
       } else {
-        if (mounted) {
-          setState(() {
+        if (mounted && context.mounted) {
+          safeSetState(() {
             _loading = false;
             _errorMessage = result.errorMessage;
           });
         }
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && context.mounted) {
         final friendly = UserFriendlyError.from(e, isEn: isEn);
         safeSetState(() {
           _loading = false;

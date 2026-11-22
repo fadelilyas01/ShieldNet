@@ -315,7 +315,8 @@ class SecurityScoreBoosterSheet extends ConsumerWidget {
                     : ElevatedButton(
                         onPressed: () async {
                           AppHaptics.selection();
-                          await ref.read(blacklistControllerProvider.notifier).syncWithServer();
+                          final blacklistController = ref.read(blacklistControllerProvider.notifier);
+                          await blacklistController.syncWithServer();
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppTheme.primaryColor,
@@ -373,7 +374,8 @@ class SecurityScoreBoosterSheet extends ConsumerWidget {
                     : ElevatedButton(
                         onPressed: () async {
                           AppHaptics.selection();
-                          await ref.read(protectionStatusProvider.notifier).requestPermission();
+                          final protectionNotifier = ref.read(protectionStatusProvider.notifier);
+                          await protectionNotifier.requestPermission();
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppTheme.accentRed,

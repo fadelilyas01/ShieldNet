@@ -117,14 +117,18 @@ class _AdminConsolePageState extends ConsumerState<AdminConsolePage> with Single
     final isEn = (l10n?.localeName == 'en') || (Localizations.localeOf(context).languageCode == 'en');
     try {
       final api = ref.read(apiServiceProvider);
+      final blacklistController = ref.read(blacklistControllerProvider.notifier);
+      final messenger = ScaffoldMessenger.maybeOf(context);
       final count = await api.syncBlacklistWithBackend(delta: delta);
       await DatabaseHelper.instance.checkpointWAL();
-      ref.invalidate(bloomFilterProvider);
-      ref.invalidate(citizenImpactProvider);
-      ref.invalidate(offlineQueueCountProvider);
-      await ref.read(blacklistControllerProvider.notifier).loadBlacklist();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ref.invalidate(bloomFilterProvider);
+        ref.invalidate(citizenImpactProvider);
+        ref.invalidate(offlineQueueCountProvider);
+      }
+      await blacklistController.loadBlacklist();
+      if (mounted && context.mounted) {
+        messenger?.showSnackBar(
           SnackBar(
             content: Text(delta
                 ? (isEn

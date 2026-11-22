@@ -161,14 +161,17 @@ class _AuthLockPageState extends ConsumerState<AuthLockPage> with SafeState<Auth
 
   Future<void> _handleDirectGoogleSignIn() async {
     safeSetState(() => _isGoogleLoading = true);
-    final isEn = mounted ? Localizations.localeOf(context).languageCode == 'en' : false;
+    final isEn = (mounted && context.mounted)
+        ? (Localizations.maybeLocaleOf(context)?.languageCode == 'en')
+        : false;
+    final authNotifier = ref.read(authNotifierProvider.notifier);
     try {
       final googleService = GoogleSignInService();
       final result = await googleService.signInWithGoogle();
 
       if (result.success && result.user != null) {
-        await ref.read(authNotifierProvider.notifier).checkCurrentUser();
-        if (mounted) {
+        await authNotifier.checkCurrentUser();
+        if (mounted && context.mounted) {
           safeShowSnackBar(
             SnackBar(
               content: Row(
@@ -190,7 +193,7 @@ class _AuthLockPageState extends ConsumerState<AuthLockPage> with SafeState<Auth
           // Proposer discrètement l'activation de la biométrie pour la prochaine fois
           BiometricEnrollmentSheet.showIfEligible(context);
         }
-      } else if (result.errorMessage != null && mounted) {
+      } else if (result.errorMessage != null && mounted && context.mounted) {
         safeShowSnackBar(
           SnackBar(
             content: Text(result.errorMessage!),
@@ -199,7 +202,7 @@ class _AuthLockPageState extends ConsumerState<AuthLockPage> with SafeState<Auth
         );
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && context.mounted) {
         final friendly = UserFriendlyError.from(e, isEn: isEn);
         safeShowSnackBar(
           SnackBar(
@@ -215,14 +218,17 @@ class _AuthLockPageState extends ConsumerState<AuthLockPage> with SafeState<Auth
 
   Future<void> _handleDirectAppleSignIn() async {
     safeSetState(() => _isAppleLoading = true);
-    final isEn = mounted ? Localizations.localeOf(context).languageCode == 'en' : false;
+    final isEn = (mounted && context.mounted)
+        ? (Localizations.maybeLocaleOf(context)?.languageCode == 'en')
+        : false;
+    final authNotifier = ref.read(authNotifierProvider.notifier);
     try {
       final appleService = AppleSignInService();
       final result = await appleService.signInWithApple();
 
       if (result.success && result.user != null) {
-        await ref.read(authNotifierProvider.notifier).checkCurrentUser();
-        if (mounted) {
+        await authNotifier.checkCurrentUser();
+        if (mounted && context.mounted) {
           safeShowSnackBar(
             SnackBar(
               content: Row(
@@ -244,7 +250,7 @@ class _AuthLockPageState extends ConsumerState<AuthLockPage> with SafeState<Auth
           // Proposer discrètement l'activation de la biométrie pour la prochaine fois
           BiometricEnrollmentSheet.showIfEligible(context);
         }
-      } else if (result.errorMessage != null && mounted) {
+      } else if (result.errorMessage != null && mounted && context.mounted) {
         safeShowSnackBar(
           SnackBar(
             content: Text(result.errorMessage!),
@@ -253,7 +259,7 @@ class _AuthLockPageState extends ConsumerState<AuthLockPage> with SafeState<Auth
         );
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && context.mounted) {
         final friendly = UserFriendlyError.from(e, isEn: isEn);
         safeShowSnackBar(
           SnackBar(

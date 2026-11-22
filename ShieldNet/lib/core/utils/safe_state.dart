@@ -29,11 +29,11 @@ mixin SafeState<T extends StatefulWidget> on State<T> {
       return result;
     } catch (e, stack) {
       AppLogger.log('[SafeState] Exception interceptée dans action asynchrone: $e\n$stack');
-      if (mounted) {
+      if (mounted && context.mounted) {
         if (onError != null) {
           onError(e);
         } else if (showToastOnError) {
-          final isEn = Localizations.localeOf(context).languageCode == 'en';
+          final isEn = Localizations.maybeLocaleOf(context)?.languageCode == 'en';
           final friendlyError = UserFriendlyError.from(e, isEn: isEn);
           safeShowSnackBar(
             SnackBar(
@@ -50,7 +50,7 @@ mixin SafeState<T extends StatefulWidget> on State<T> {
 
   /// Affiche un SnackBar de façon sécurisée (sans crash si le context est en cours de démontage)
   void safeShowSnackBar(SnackBar snackBar) {
-    if (!mounted) return;
+    if (!mounted || !context.mounted) return;
     try {
       final messenger = ScaffoldMessenger.maybeOf(context);
       messenger?.hideCurrentSnackBar();
@@ -62,7 +62,7 @@ mixin SafeState<T extends StatefulWidget> on State<T> {
 
   /// Ferme la boîte de dialogue ou la vue courante en toute sécurité
   void safePop<R>([R? result]) {
-    if (!mounted) return;
+    if (!mounted || !context.mounted) return;
     try {
       final nav = Navigator.maybeOf(context);
       if (nav != null && nav.canPop()) {
@@ -78,6 +78,7 @@ mixin SafeState<T extends StatefulWidget> on State<T> {
 extension SafeContextExtension on BuildContext {
   /// Affiche un SnackBar de façon fail-safe
   void safeShowSnackBar(SnackBar snackBar) {
+    if (!mounted) return;
     try {
       final messenger = ScaffoldMessenger.maybeOf(this);
       messenger?.hideCurrentSnackBar();
@@ -89,6 +90,7 @@ extension SafeContextExtension on BuildContext {
 
   /// Ferme la route courante si possible
   void safePop<T>([T? result]) {
+    if (!mounted) return;
     try {
       final nav = Navigator.maybeOf(this);
       if (nav != null && nav.canPop()) {

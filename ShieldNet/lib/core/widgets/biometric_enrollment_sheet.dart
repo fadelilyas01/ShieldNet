@@ -55,7 +55,12 @@ class _BiometricEnrollmentSheetState extends State<BiometricEnrollmentSheet> {
 
   Future<void> _enableBiometrics() async {
     setState(() => _isLoading = true);
-    final isEn = mounted ? Localizations.localeOf(context).languageCode == 'en' : false;
+    final isEn = (mounted && context.mounted)
+        ? (Localizations.maybeLocaleOf(context)?.languageCode == 'en')
+        : false;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final nav = Navigator.maybeOf(context);
+
     final status = await _biometricService.authenticateWithStatus(
       reason: isEn
           ? 'Confirm your fingerprint or Face ID to enable ShieldNet unlock'
@@ -69,9 +74,11 @@ class _BiometricEnrollmentSheetState extends State<BiometricEnrollmentSheet> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('shieldnet_biometric_enrolled_prompted', true);
 
-      if (mounted) {
-        Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
+      if (mounted && context.mounted) {
+        if (nav != null && nav.canPop()) {
+          nav.pop();
+        }
+        messenger?.showSnackBar(
           SnackBar(
             content: Row(
               children: [
@@ -99,9 +106,9 @@ class _BiometricEnrollmentSheetState extends State<BiometricEnrollmentSheet> {
         setState(() => _isLoading = false);
       }
     } else {
-      if (mounted) {
+      if (mounted && context.mounted) {
         setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger?.showSnackBar(
           SnackBar(
             content: Text(
               isEn
@@ -120,8 +127,11 @@ class _BiometricEnrollmentSheetState extends State<BiometricEnrollmentSheet> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('shieldnet_biometric_enrolled_prompted', true);
 
-    if (mounted) {
-      Navigator.pop(context);
+    if (mounted && context.mounted) {
+      final nav = Navigator.maybeOf(context);
+      if (nav != null && nav.canPop()) {
+        nav.pop();
+      }
       widget.onCompleted?.call();
     }
   }

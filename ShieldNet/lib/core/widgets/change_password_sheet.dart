@@ -217,13 +217,13 @@ class _ChangePasswordSheetState extends ConsumerState<ChangePasswordSheet> with 
         );
       }
 
-      if (mounted) {
-        setState(() {
+      if (mounted && context.mounted) {
+        safeSetState(() {
           _loading = false;
           _success = true;
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(
+        safeShowSnackBar(
           SnackBar(
             content: Row(
               children: [
@@ -245,8 +245,8 @@ class _ChangePasswordSheetState extends ConsumerState<ChangePasswordSheet> with 
         );
 
         await Future.delayed(const Duration(milliseconds: 1400));
-        if (mounted) {
-          Navigator.of(context).pop();
+        if (mounted && context.mounted) {
+          safePop();
         }
       }
     } catch (e) {
