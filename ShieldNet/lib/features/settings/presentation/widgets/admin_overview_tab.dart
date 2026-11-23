@@ -369,12 +369,12 @@ class AdminOverviewTab extends ConsumerWidget {
               const SizedBox(height: 12),
               Consumer(
                 builder: (context, ref, _) {
-                  final isAdmin = ref.watch(authNotifierProvider)?.isAdmin ?? false;
+                  final isSuperAdmin = ref.watch(authNotifierProvider)?.isSuperAdmin ?? false;
                   return Wrap(
                     spacing: 10,
                     runSpacing: 8,
                     children: [
-                      if (isAdmin)
+                      if (isSuperAdmin)
                         ElevatedButton.icon(
                           icon: const Icon(Icons.auto_delete_outlined, size: 18),
                           label: Text(isEn ? 'Purge Expired Data' : 'Purger les Données Expirées'),
