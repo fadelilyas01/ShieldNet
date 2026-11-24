@@ -32,12 +32,14 @@ class ShieldNetNotificationListenerService : NotificationListenerService() {
             "com.verizon.messaging.vzmsgs"
         )
 
-        // Expressions régulières de détection de phishing bancaire, postal et administratif
+        // Expressions régulières de détection de phishing bancaire, postal, péage et administratif
         private val SUSPICIOUS_PATTERNS = listOf(
-            Pattern.compile("(?i)(interac|desjardins|scotiabank|rbc|td|bmo|cibc|national[ -]?bank|zelle|venmo|chase|wellsfargo)"),
-            Pattern.compile("(?i)(remboursement|virement[ -]?en[ -]?attente|bloqu[eé]|suspendu|dépôt|fisc|arc|cra|revenu[ -]?qu[eé]bec|saaq|ramq|hydro[ -]?qu[eé]bec|usps|canadapost|postes[ -]?canada|purolator|fedex|ups|dhl)"),
-            Pattern.compile("(?i)(bit\\.ly|tinyurl\\.com|t\\.co|is\\.gd|rb\\.gy|cutt\\.ly|ow\\.ly|shorturl|\\.xyz|\\.top|\\.click|\\.club|\\.sbs|\\.rest|\\.online|\\.site)"),
-            Pattern.compile("(?i)(cliquez[ -]?ici|r[eé]clamez|connectez[ -]?vous|urgent|imm[eé]diat|amende|contravention|frais[ -]?de[ -]?douane|frais[ -]?de[ -]?port|colis|livraison|adresse[ -]?incorrecte)")
+            Pattern.compile("(?i)(interac|virement|e-transfer|etransfer|wire[ -]?transfer|desjardins|accesd|scotiabank|rbc|td|bmo|cibc|national[ -]?bank|zelle|venmo|cash[ -]?app|paypal|chase|wellsfargo|citibank)"),
+            Pattern.compile("(?i)(remboursement|refund|virement[ -]?en[ -]?attente|bloqu[eé]|suspendu|suspended|locked|restricted|dépôt|fisc|arc|cra|revenu[ -]?qu[eé]bec|saaq|ramq|hydro[ -]?qu[eé]bec|irs|medicare)"),
+            Pattern.compile("(?i)(peage|toll|407[ -]?etr|sunpass|ezpass|e-zpass|fastrak|txtag|amende|contravention|infraction)"),
+            Pattern.compile("(?i)(usps|canadapost|postes[ -]?canada|purolator|fedex|ups|dhl|colis|package|parcel|livraison|delivery|shipment|tracking|reschedule|failed[ -]?delivery)"),
+            Pattern.compile("(?i)(bit\\.ly|tinyurl\\.com|t\\.co|is\\.gd|rb\\.gy|cutt\\.ly|ow\\.ly|shorturl|\\.xyz|\\.top|\\.click|\\.club|\\.sbs|\\.rest|\\.online|\\.site|@)"),
+            Pattern.compile("(?i)(cliquez[ -]?ici|click[ -]?here|click[ -]?link|r[eé]clamez|claim|connectez[ -]?vous|urgent|imm[eé]diat|immediate|action[ -]?requise|action[ -]?required|24h|24[ -]?hours|frais[ -]?de[ -]?douane|customs[ -]?fee|delivery[ -]?fee|adresse[ -]?incorrecte)")
         )
     }
 

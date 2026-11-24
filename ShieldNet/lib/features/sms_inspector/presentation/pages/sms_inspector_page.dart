@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,6 +22,7 @@ class SmsInspectorPage extends ConsumerStatefulWidget {
 
 class _SmsInspectorPageState extends ConsumerState<SmsInspectorPage> with SafeState<SmsInspectorPage> {
   late TextEditingController _textController;
+  Timer? _debounceTimer;
 
   @override
   void initState() {
@@ -37,8 +39,24 @@ class _SmsInspectorPageState extends ConsumerState<SmsInspectorPage> with SafeSt
 
   @override
   void dispose() {
+    _debounceTimer?.cancel();
     _textController.dispose();
     super.dispose();
+  }
+
+  void _onTextChanged(String text) {
+    _debounceTimer?.cancel();
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) {
+      ref.read(smsInspectorProvider.notifier).clear();
+      return;
+    }
+    // Déclenchement réactif en temps réel après 300 ms d'inactivité de frappe
+    _debounceTimer = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) return;
+      final lang = Localizations.localeOf(context).languageCode;
+      ref.read(smsInspectorProvider.notifier).analyze(trimmed, languageCode: lang);
+    });
   }
 
   Future<void> _pasteFromClipboard() async {
@@ -73,6 +91,7 @@ class _SmsInspectorPageState extends ConsumerState<SmsInspectorPage> with SafeSt
   }
 
   void _clearAll() {
+    _debounceTimer?.cancel();
     HapticFeedback.selectionClick();
     _textController.clear();
     ref.read(smsInspectorProvider.notifier).clear();
@@ -182,6 +201,7 @@ class _SmsInspectorPageState extends ConsumerState<SmsInspectorPage> with SafeSt
                   controller: _textController,
                   maxLines: 5,
                   minLines: 3,
+                  onChanged: _onTextChanged,
                   decoration: InputDecoration(
                     hintText: l10n?.smsInspectorInputHint ?? 'Collez ici le texte du SMS suspect ou le message reçu...',
                     contentPadding: const EdgeInsets.all(16),
