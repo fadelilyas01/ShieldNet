@@ -141,26 +141,42 @@ def get_sentry_status() -> Dict[str, Any]:
     """Retourne l'état opérationnel actuel de Sentry pour supervision SOC."""
     try:
         import sentry_sdk
-        hub = sentry_sdk.Hub.current
-        client = hub.client
-        is_active = client is not None and bool(client.dsn)
+
+        # Support universel sentry-sdk 2.x (get_client) et rétrocompatibilité 1.x (Hub)
+        client = None
+        if hasattr(sentry_sdk, 'get_client'):
+            try:
+                client = sentry_sdk.get_client()
+            except Exception:
+                client = None
+        elif hasattr(sentry_sdk, 'Hub'):
+            try:
+                client = sentry_sdk.Hub.current.client
+            except Exception:
+                client = None
+
+        is_active = client is not None and bool(getattr(client, 'dsn', None))
         masked_dsn = ''
-        if client and client.dsn:
+        if client and getattr(client, 'dsn', None):
             raw_dsn = str(client.dsn)
             masked_dsn = raw_dsn[:12] + '...' + raw_dsn[-10:] if len(raw_dsn) > 22 else 'Configuré'
+
+        sdk_ver = getattr(sentry_sdk, 'VERSION', getattr(sentry_sdk, '__version__', '2.x'))
 
         return {
             'is_configured': bool(os.environ.get('SENTRY_DSN', '').strip()),
             'is_active': is_active,
             'dsn_masked': masked_dsn or 'Non configuré (Mode fail-secure)',
             'environment': os.environ.get('RAILWAY_ENVIRONMENT', 'production' if not os.environ.get('DEBUG', False) else 'development'),
-            'sdk_version': getattr(sentry_sdk, 'VERSION', getattr(sentry_sdk, '__version__', '2.x')),
+            'sdk_version': str(sdk_ver),
         }
     except Exception as e:
         return {
             'is_configured': False,
             'is_active': False,
             'dsn_masked': 'Erreur SDK',
+            'environment': os.environ.get('RAILWAY_ENVIRONMENT', 'development'),
+            'sdk_version': 'unknown',
             'error': str(e),
         }
 
