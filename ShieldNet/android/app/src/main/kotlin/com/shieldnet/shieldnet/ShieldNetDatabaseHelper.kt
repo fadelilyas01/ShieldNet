@@ -369,16 +369,107 @@ object ShieldNetDatabaseHelper {
         }
     }
 
+    // Buffer circulaire thread-safe en mémoire pour détecter les rafales de robocalls rotatifs (NPA-NXX)
+    private val recentUnknownPrefixes = java.util.concurrent.CopyOnWriteArrayList<Triple<String, String, Long>>()
+    private const val PREFIX_BURST_WINDOW_MS = 10 * 60 * 1000L // 10 minutes
+
+    /**
+     * Calcule l'empreinte anonymisée SHA-256 du préfixe NPA-NXX (6 premiers chiffres nord-américains).
+     * Aucune donnée nominative n'est conservée en clair.
+     */
+    fun extractNanpPrefixHash(rawNumber: String): String {
+        val cleaned = extractCleanPhone(rawNumber)
+        val digits = cleaned.replace(Regex("\\D"), "")
+        val ten = when {
+            digits.length == 10 -> digits
+            digits.length == 11 && digits.startsWith("1") -> digits.substring(1)
+            else -> return ""
+        }
+        return sha256Hex("npanxx:${ten.substring(0, 6)}")
+    }
+
+    /**
+     * Enregistre un appel inconnu de manière anonymisée et détecte une rafale de robocall rotatif
+     * (>= 2 numéros différents partageant le même préfixe NPA-NXX dans une fenêtre de 10 minutes).
+     */
+    fun recordAndDetectPrefixBurst(rawNumber: String, phoneHash: String): Boolean {
+        val prefixHash = extractNanpPrefixHash(rawNumber)
+        if (prefixHash.isEmpty() || phoneHash.isEmpty()) return false
+
+        val now = System.currentTimeMillis()
+        recentUnknownPrefixes.removeAll { now - it.third > PREFIX_BURST_WINDOW_MS }
+
+        val distinctRecentSamePrefix = recentUnknownPrefixes
+            .filter { it.first == prefixHash && it.second != phoneHash }
+            .map { it.second }
+            .toSet()
+
+        recentUnknownPrefixes.add(Triple(prefixHash, phoneHash, now))
+        while (recentUnknownPrefixes.size > 20) {
+            recentUnknownPrefixes.removeAt(0)
+        }
+
+        return distinctRecentSamePrefix.isNotEmpty()
+    }
+
+    /**
+     * Enregistre de manière anonymisée (zéro PII / Loi 25) la dernière décision de filtrage natif
+     * afin de fournir une transparence complète dans l'écran de diagnostic.
+     */
+    fun recordScreeningDecision(context: Context, blocked: Boolean, reason: String) {
+        try {
+            val prefs = context.getSharedPreferences("shieldnet_prefs", Context.MODE_PRIVATE)
+            val editor = prefs.edit()
+                .putString("last_screening_decision", if (blocked) "BLOCKED" else "ALLOWED")
+                .putString("last_screening_reason", reason)
+                .putLong("last_screening_ts", System.currentTimeMillis())
+            if (blocked) {
+                val currentCount = prefs.getInt("total_native_blocked_count", 0)
+                editor.putInt("total_native_blocked_count", currentCount + 1)
+            }
+            editor.apply()
+        } catch (_: Exception) {}
+    }
+
+    /**
+     * Évalue un numéro avec exactement la même hiérarchie de priorité que ShieldNetCallScreeningService
+     * (utilisé par le pont de diagnostic checkNumber).
+     */
+    fun evaluateNumberBlockStatus(context: Context, rawNumber: String): Boolean {
+        val cleaned = extractCleanPhone(rawNumber)
+        if (cleaned.isBlank()) return false
+        val cleanDigits = cleaned.replace(Regex("\\D"), "")
+        val shortCode = if (cleanDigits.length == 4 && cleanDigits.startsWith("1")) cleanDigits.substring(1) else cleanDigits
+        if (STANDARD_EMERGENCY_NUMBERS.contains(shortCode)) return false
+
+        val phoneHash = hashPhoneNumber(context, cleaned)
+        if (isRawNumberBlocked(context, cleaned) || isUserExplicitlyBlocked(context, phoneHash)) {
+            return true
+        }
+        if (isEmergencyNumber(context, cleaned, phoneHash)) {
+            return false
+        }
+        return phoneHash.isNotEmpty() && isNumberBlacklisted(context, phoneHash)
+    }
+
     /**
      * Diagnostic complet du pont SQLite pour l'écran de réglages Flutter
      */
     fun getBridgeDiagnostic(context: Context): Map<String, Any> {
+        val prefs = context.getSharedPreferences("shieldnet_prefs", Context.MODE_PRIVATE)
+        val lastDecision = prefs.getString("last_screening_decision", "NONE") ?: "NONE"
+        val lastReason = prefs.getString("last_screening_reason", "NONE") ?: "NONE"
+        val nativeBlockedCount = prefs.getInt("total_native_blocked_count", 0)
+
         val dbFile = findDatabaseFile(context)
         if (dbFile == null) {
             return mapOf(
                 "connected" to false,
                 "path" to "Introuvable",
                 "count" to 0,
+                "lastDecision" to lastDecision,
+                "lastReason" to lastReason,
+                "nativeBlockedCount" to nativeBlockedCount,
                 "message" to "Le fichier shieldnet_cache.db n'a pas encore été initialisé par Flutter."
             )
         }
@@ -405,6 +496,9 @@ object ShieldNetDatabaseHelper {
             "connected" to readable,
             "path" to dbFile.absolutePath,
             "count" to count,
+            "lastDecision" to lastDecision,
+            "lastReason" to lastReason,
+            "nativeBlockedCount" to nativeBlockedCount,
             "message" to if (readable) "Pont SQLite <-> Kotlin opérationnel ($count numéros)." else "Fichier trouvé mais illisible."
         )
     }

@@ -389,6 +389,7 @@ class ShieldNetCallScreeningService : CallScreeningService() {
             val isUserBlocked = ShieldNetDatabaseHelper.isUserExplicitlyBlocked(applicationContext, phoneHash)
             if (isRawBlocked || isUserBlocked) {
                 Log.w(TAG, "Appel rejeté immédiatement : Numéro bloqué personnellement par l'utilisateur (rawBlocked=$isRawBlocked, userBlocked=$isUserBlocked)")
+                ShieldNetDatabaseHelper.recordScreeningDecision(applicationContext, true, "USER_BLACKLIST")
                 val response = CallResponse.Builder()
                     .setDisallowCall(true)
                     .setRejectCall(true)
@@ -403,6 +404,7 @@ class ShieldNetCallScreeningService : CallScreeningService() {
             // 3. LISTE BLANCHE LOCALE : Contacts d'urgence personnalisés ou faux positifs communautaires blanchis
             if (ShieldNetDatabaseHelper.isEmergencyNumber(applicationContext, rawNumber, phoneHash)) {
                 Log.i(TAG, "Appel autorisé : Numéro présent dans la liste blanche locale d'urgence")
+                ShieldNetDatabaseHelper.recordScreeningDecision(applicationContext, false, "EMERGENCY_WHITELIST")
                 respondToCall(callDetails, CallResponse.Builder().build())
                 return
             }
@@ -411,6 +413,7 @@ class ShieldNetCallScreeningService : CallScreeningService() {
             val isHashBlocked = phoneHash.isNotEmpty() && ShieldNetDatabaseHelper.isNumberBlacklisted(applicationContext, phoneHash)
             if (isHashBlocked) {
                 Log.w(TAG, "Appel bloqué par la liste noire Threat Intel locale")
+                ShieldNetDatabaseHelper.recordScreeningDecision(applicationContext, true, "THREAT_INTEL")
                 val response = CallResponse.Builder()
                     .setDisallowCall(true)
                     .setRejectCall(true)
@@ -516,15 +519,25 @@ class ShieldNetCallScreeningService : CallScreeningService() {
                 heuristicScore += 25
             }
 
+            // Heuristique 4 : Rafale de robocall rotatif (plusieurs numéros inconnus du même préfixe NPA-NXX en < 10 min)
+            val isStirShakenPassed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                callDetails.callerNumberVerificationStatus == android.telecom.Connection.VERIFICATION_STATUS_PASSED
+            if (!isStirShakenPassed && ShieldNetDatabaseHelper.recordAndDetectPrefixBurst(rawNumber, phoneHash)) {
+                heuristicSignalsCount++
+                heuristicScore += 35
+            }
+
             // RÈGLE ANTI-FAUX POSITIFS :
             // Pour bloquer automatiquement (RISQUE ÉLEVÉ), il faut AU MOINS 2 signaux indépendants et un score >= 60.
             // Si un seul signal est présent (score entre 25 et 55), il s'agit d'un RISQUE INTERMÉDIAIRE :
             // On NE bloque PAS l'appel, on le laisse sonner pour ne pas priver l'utilisateur d'un appel légitime (livraison, médecin, voisin).
             if (heuristicSignalsCount >= 2 && heuristicScore >= 60) {
                 Log.w(TAG, "Appel bloqué : Multiples signaux heuristiques concordants ($heuristicSignalsCount signaux)")
+                ShieldNetDatabaseHelper.recordScreeningDecision(applicationContext, true, "HEURISTIC_MULTI_SIGNAL")
                 val response = CallResponse.Builder()
                     .setDisallowCall(true)
                     .setRejectCall(true)
+                    .setSilenceCall(true)
                     .setSkipCallLog(false)
                     .setSkipNotification(true)
                     .build()
@@ -534,11 +547,13 @@ class ShieldNetCallScreeningService : CallScreeningService() {
 
             if (heuristicSignalsCount == 1) {
                 Log.d(TAG, "Risque intermédiaire détecté : appel autorisé sans blocage pour prévenir un faux positif")
+                ShieldNetDatabaseHelper.recordScreeningDecision(applicationContext, false, "HEURISTIC_SINGLE_SIGNAL_ALLOWED")
                 respondToCall(callDetails, CallResponse.Builder().build())
                 return
             }
 
             Log.d(TAG, "Appel autorisé par l'analyse locale")
+            ShieldNetDatabaseHelper.recordScreeningDecision(applicationContext, false, "ALLOWED_CLEAN")
             respondToCall(callDetails, CallResponse.Builder().build())
         } catch (e: Exception) {
             // Fail-Safe robuste : En cas d'erreur imprévue ou d'absence de sel Keystore, ne jamais bloquer l'appel ni crasher le service OS

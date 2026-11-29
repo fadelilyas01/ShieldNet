@@ -66,8 +66,7 @@ class MainActivity : FlutterFragmentActivity() {
                 "checkNumber" -> {
                     val number = call.argument<String>("number")
                     if (number != null) {
-                        val hash = ShieldNetDatabaseHelper.hashPhoneNumber(applicationContext, number)
-                        val isBlocked = ShieldNetDatabaseHelper.isNumberBlacklisted(applicationContext, hash)
+                        val isBlocked = ShieldNetDatabaseHelper.evaluateNumberBlockStatus(applicationContext, number)
                         result.success(isBlocked)
                     } else {
                         result.error("INVALID_ARGUMENT", "number parameter is required", null)
