@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/database/database_helper.dart';
+import '../../../../core/security/crypto_utils.dart';
 import '../../domain/entities/blacklisted_entry.dart';
 import '../../domain/repositories/blacklist_repository.dart';
 import '../../domain/usecases/get_blacklist_usecase.dart';
@@ -62,16 +63,23 @@ class BlacklistNotifier extends StateNotifier<AsyncValue<List<BlacklistedEntry>>
 
   void _syncToNativeScreening(List<BlacklistedEntry> entries) async {
     try {
-      final numbersToSync = <int>[];
+      final itemsToSync = <dynamic>[];
       for (final e in entries) {
+        // 1. Toujours synchroniser le hash cryptographique (trouvé en O(1) par isNumberBlacklisted)
+        if (e.phoneHash.isNotEmpty) {
+          itemsToSync.add(e.phoneHash);
+        }
+        // 2. Si un numéro brut ou des chiffres complets non masqués sont présents
         final digits = e.maskedNumber.replaceAll(RegExp(r'\D'), '');
-        if (digits.length >= 7) {
+        if (!e.maskedNumber.contains('*') && digits.length >= 7) {
           final val = int.tryParse(digits);
-          if (val != null) numbersToSync.add(val);
+          if (val != null) itemsToSync.add(val);
+          itemsToSync.add(digits);
+          itemsToSync.add('+$digits');
         }
       }
-      if (numbersToSync.isNotEmpty) {
-        await CallScreeningService().syncBlockedNumbersToNative(numbersToSync);
+      if (itemsToSync.isNotEmpty) {
+        await CallScreeningService().syncBlockedNumbersToNative(itemsToSync);
         await CallScreeningService().reloadCallDirectoryExtension();
       }
     } catch (_) {}
@@ -111,6 +119,18 @@ class BlacklistNotifier extends StateNotifier<AsyncValue<List<BlacklistedEntry>>
       category: category,
       comment: comment,
     );
+
+    // Prise d'effet immédiate (0 ms) dans la mémoire partagée Android SharedPreferences
+    try {
+      final cleanDigits = rawPhoneNumber.replaceAll(RegExp(r'\D'), '');
+      final phoneHash = await CryptoUtils.hashPhoneNumberAsync(rawPhoneNumber);
+      await CallScreeningService().syncSingleBlockedNumber(
+        phoneHash: phoneHash,
+        rawNumber: cleanDigits,
+      );
+      await DatabaseHelper.instance.checkpointWAL();
+    } catch (_) {}
+
     result.fold(
       (_) {},
       (_) => loadBlacklist(),
@@ -128,6 +148,9 @@ class BlacklistNotifier extends StateNotifier<AsyncValue<List<BlacklistedEntry>>
   /// Débloque un numéro manuellement bloqué par l'utilisateur (réactivité 0ms et persistance SQLite)
   Future<bool> unblockNumber(String phoneHash) async {
     removeEntryLocally(phoneHash);
+    try {
+      await CallScreeningService().removeSingleBlockedNumber(phoneHash);
+    } catch (_) {}
     final success = await DatabaseHelper.instance.unblockUserNumber(phoneHash);
     return success;
   }

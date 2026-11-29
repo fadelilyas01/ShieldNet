@@ -88,7 +88,46 @@ class MainActivity : FlutterFragmentActivity() {
                         val numbersList = call.argument<List<Any>>("numbers") ?: emptyList()
                         val numberStrings = numbersList.map { it.toString().trim() }.filter { it.isNotEmpty() }.toSet()
                         val prefs = getSharedPreferences("shieldnet_prefs", Context.MODE_PRIVATE)
-                        prefs.edit().putStringSet("synced_blocked_numbers", numberStrings).apply()
+                        val existing = prefs.getStringSet("synced_blocked_numbers", null)?.toMutableSet() ?: mutableSetOf()
+                        existing.addAll(numberStrings)
+                        prefs.edit().putStringSet("synced_blocked_numbers", existing).apply()
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("SYNC_ERROR", e.message, null)
+                    }
+                }
+                "syncSingleBlockedNumber" -> {
+                    try {
+                        val phoneHash = call.argument<String>("phoneHash")?.trim()
+                        val rawNumber = call.argument<String>("rawNumber")?.trim()
+                        val prefs = getSharedPreferences("shieldnet_prefs", Context.MODE_PRIVATE)
+                        val existing = prefs.getStringSet("synced_blocked_numbers", null)?.toMutableSet() ?: mutableSetOf()
+                        if (!phoneHash.isNullOrEmpty()) {
+                            existing.add(phoneHash)
+                        }
+                        if (!rawNumber.isNullOrEmpty()) {
+                            val digits = rawNumber.replace(Regex("\\D"), "")
+                            if (digits.isNotEmpty()) {
+                                existing.add(digits)
+                                existing.add("+$digits")
+                                if (digits.length == 10) existing.add("1$digits")
+                            }
+                        }
+                        prefs.edit().putStringSet("synced_blocked_numbers", existing).apply()
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("SYNC_ERROR", e.message, null)
+                    }
+                }
+                "removeSingleBlockedNumber" -> {
+                    try {
+                        val phoneHash = call.argument<String>("phoneHash")?.trim()
+                        val prefs = getSharedPreferences("shieldnet_prefs", Context.MODE_PRIVATE)
+                        val existing = prefs.getStringSet("synced_blocked_numbers", null)?.toMutableSet()
+                        if (existing != null && !phoneHash.isNullOrEmpty()) {
+                            existing.remove(phoneHash)
+                            prefs.edit().putStringSet("synced_blocked_numbers", existing).apply()
+                        }
                         result.success(true)
                     } catch (e: Exception) {
                         result.error("SYNC_ERROR", e.message, null)

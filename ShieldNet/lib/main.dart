@@ -95,10 +95,7 @@ void main() async {
 
 /// Initialise les services lourds (SQLite, Keystore, WorkManager) en arrière-plan sans bloquer l'affichage
 Future<void> _initBackgroundServices() async {
-  // 1. Temporisation : laisser le premier rendu UI et les interactions démarrer sans latence (< 50ms)
-  await Future.delayed(const Duration(milliseconds: 2500));
-
-  // 2. Synchronisation sécurisée du sel cryptographique avec le Keystore Android
+  // 1. Synchronisation cryptographique immédiate avec le Keystore Android (0 ms)
   try {
     final salt = CryptoUtils.resolveSalt();
     if (salt.isNotEmpty) {
@@ -108,6 +105,9 @@ Future<void> _initBackgroundServices() async {
   } catch (e) {
     AppLogger.log("[Main] Sel Keystore non synchronisé: $e");
   }
+
+  // 2. Temporisation pour les workers différés
+  await Future.delayed(const Duration(milliseconds: 1000));
 
   // 3. Initialisation préventive du cache SQLite local
   try {

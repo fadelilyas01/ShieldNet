@@ -90,16 +90,50 @@ class CallScreeningService {
     }
   }
 
-  /// Synchronise les numéros bloqués vers l'extension native iOS CallKit / Android
-  Future<bool> syncBlockedNumbersToNative(List<int> numbers) async {
+  /// Synchronise les numéros et hashs bloqués vers l'extension native iOS CallKit / Android
+  Future<bool> syncBlockedNumbersToNative(List<dynamic> numbersOrHashes) async {
     try {
       final bool? success = await _channel.invokeMethod<bool>(
         'syncBlockedNumbersToExtension',
-        {'numbers': numbers},
+        {'numbers': numbersOrHashes},
       );
       return success ?? false;
     } catch (e) {
       AppLogger.log("Erreur synchronisation numéros natifs: $e");
+      return false;
+    }
+  }
+
+  /// Synchronise immédiatement un unique numéro bloqué (hash + chiffres) dans la mémoire partagée native
+  Future<bool> syncSingleBlockedNumber({
+    required String phoneHash,
+    String? rawNumber,
+  }) async {
+    try {
+      final bool? success = await _channel.invokeMethod<bool>(
+        'syncSingleBlockedNumber',
+        {
+          'phoneHash': phoneHash,
+          'rawNumber': rawNumber,
+        },
+      );
+      return success ?? false;
+    } catch (e) {
+      AppLogger.log("Erreur synchronisation numéro unique vers couche native: $e");
+      return false;
+    }
+  }
+
+  /// Retire immédiatement un numéro débloqué de la mémoire partagée native
+  Future<bool> removeSingleBlockedNumber(String phoneHash) async {
+    try {
+      final bool? success = await _channel.invokeMethod<bool>(
+        'removeSingleBlockedNumber',
+        {'phoneHash': phoneHash},
+      );
+      return success ?? false;
+    } catch (e) {
+      AppLogger.log("Erreur déblocage numéro couche native: $e");
       return false;
     }
   }
