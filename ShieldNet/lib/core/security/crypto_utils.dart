@@ -8,8 +8,18 @@ class CryptoUtils {
   /// Normalise un numéro de téléphone au format E.164 (ex. +18191234567)
   /// pour garantir que deux saisies différentes du même numéro produisent le même Hash.
   static String normalizePhoneNumber(String phoneNumber) {
-    // Ne garder que le '+' initial et les chiffres
-    final cleaned = phoneNumber.trim();
+    // Nettoyer les éventuels préfixes et suffixes réseau SIP / VoLTE / IMS (ex: ;phone-context=+1)
+    var cleaned = phoneNumber.trim();
+    if (cleaned.toLowerCase().startsWith('tel:')) {
+      cleaned = cleaned.substring(4).trim();
+    } else if (cleaned.toLowerCase().startsWith('sip:')) {
+      cleaned = cleaned.substring(4).trim();
+    }
+    final semiIdx = cleaned.indexOf(';');
+    if (semiIdx >= 0) cleaned = cleaned.substring(0, semiIdx).trim();
+    final atIdx = cleaned.indexOf('@');
+    if (atIdx >= 0) cleaned = cleaned.substring(0, atIdx).trim();
+
     final hasPlus = cleaned.startsWith('+');
     
     // Supprimer tout caractère non numérique

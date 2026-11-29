@@ -256,6 +256,21 @@ class DatabaseHelper {
     // Amorçage automatique des numéros de Threat Intelligence pré-identifiés
     await ensureThreatIntelSeeded(db);
 
+    // Réconciliation de cohérence : purger de la liste blanche non-critique tout numéro re-bloqué par l'utilisateur
+    try {
+      await db.execute('''
+        DELETE FROM emergency_whitelist
+        WHERE is_system_critical = 0
+          AND phone_hash IN (SELECT phone_hash FROM blacklist WHERE is_user_reported = 1)
+      ''');
+      await db.execute('''
+        UPDATE blacklist SET risk_score = 85
+        WHERE is_user_reported = 1 AND risk_score < 85
+      ''');
+    } catch (e) {
+      AppLogger.log('[DatabaseHelper] Réconciliation whitelist/blacklist ignorée: $e');
+    }
+
     return db;
   }
 
@@ -485,6 +500,14 @@ class DatabaseHelper {
       map,
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
+    // Si bloqué par l'utilisateur, révoquer toute immunité antérieure non-critique dans emergency_whitelist
+    if ((map['is_user_reported'] as int? ?? 0) == 1) {
+      await db.delete(
+        'emergency_whitelist',
+        where: 'phone_hash = ? AND is_system_critical = 0',
+        whereArgs: [number.phoneHash],
+      );
+    }
     await checkpointWAL();
   }
 
@@ -543,13 +566,18 @@ class DatabaseHelper {
     await checkpointWAL();
   }
 
-  /// Supprime une liste de numéros par leurs hashs (réconciliation des faux-positifs / déblocage admin)
+  /// Supprime une liste de numéros communautaires par leurs hashs (réconciliation des faux-positifs / déblocage admin).
+  /// Ne supprime JAMAIS un numéro bloqué personnellement par l'utilisateur (`is_user_reported = 1`).
   Future<int> deleteBatchBlacklistedNumbers(List<String> hashes) async {
     if (hashes.isEmpty) return 0;
     final db = await instance.database;
     final batch = db.batch();
     for (final hash in hashes) {
-      batch.delete('blacklist', where: 'phone_hash = ?', whereArgs: [hash]);
+      batch.delete(
+        'blacklist',
+        where: 'phone_hash = ? AND is_user_reported = 0',
+        whereArgs: [hash],
+      );
     }
     final results = await batch.commit(noResult: false);
     await checkpointWAL();
@@ -560,7 +588,7 @@ class DatabaseHelper {
   Future<void> checkpointWAL() async {
     try {
       final db = await instance.database;
-      await db.rawQuery('PRAGMA wal_checkpoint(FULL);');
+      await db.rawQuery('PRAGMA wal_checkpoint(TRUNCATE);');
     } catch (e) {
       AppLogger.log('[DatabaseHelper] WAL Checkpoint non supporté ou ignoré: $e');
     }

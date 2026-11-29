@@ -86,11 +86,22 @@ class MainActivity : FlutterFragmentActivity() {
                 "syncBlockedNumbersToExtension" -> {
                     try {
                         val numbersList = call.argument<List<Any>>("numbers") ?: emptyList()
-                        val numberStrings = numbersList.map { it.toString().trim() }.filter { it.isNotEmpty() }.toSet()
-                        val prefs = getSharedPreferences("shieldnet_prefs", Context.MODE_PRIVATE)
-                        val existing = prefs.getStringSet("synced_blocked_numbers", null)?.toMutableSet() ?: mutableSetOf()
-                        existing.addAll(numberStrings)
-                        prefs.edit().putStringSet("synced_blocked_numbers", existing).apply()
+                        val numberStrings = numbersList.map { it.toString().trim() }.filter { it.isNotEmpty() }
+                        val expanded = HashSet<String>()
+                        for (item in numberStrings) {
+                            if (item.length >= 32) {
+                                expanded.add(item)
+                            } else {
+                                val pHash = ShieldNetDatabaseHelper.hashPhoneNumber(applicationContext, item)
+                                for (v in ShieldNetDatabaseHelper.buildNumberVariants(item)) {
+                                    val vSha = ShieldNetDatabaseHelper.sha256Hex(v)
+                                    if (vSha.isNotEmpty() && pHash.isNotEmpty()) {
+                                        expanded.add("$pHash:$vSha")
+                                    }
+                                }
+                            }
+                        }
+                        persistBlockedSetAtomically(expanded, mergeWithExisting = true)
                         result.success(true)
                     } catch (e: Exception) {
                         result.error("SYNC_ERROR", e.message, null)
@@ -100,20 +111,19 @@ class MainActivity : FlutterFragmentActivity() {
                     try {
                         val phoneHash = call.argument<String>("phoneHash")?.trim()
                         val rawNumber = call.argument<String>("rawNumber")?.trim()
-                        val prefs = getSharedPreferences("shieldnet_prefs", Context.MODE_PRIVATE)
-                        val existing = prefs.getStringSet("synced_blocked_numbers", null)?.toMutableSet() ?: mutableSetOf()
+                        val additions = HashSet<String>()
                         if (!phoneHash.isNullOrEmpty()) {
-                            existing.add(phoneHash)
-                        }
-                        if (!rawNumber.isNullOrEmpty()) {
-                            val digits = rawNumber.replace(Regex("\\D"), "")
-                            if (digits.isNotEmpty()) {
-                                existing.add(digits)
-                                existing.add("+$digits")
-                                if (digits.length == 10) existing.add("1$digits")
+                            additions.add(phoneHash)
+                            if (!rawNumber.isNullOrEmpty()) {
+                                for (v in ShieldNetDatabaseHelper.buildNumberVariants(rawNumber)) {
+                                    val vSha = ShieldNetDatabaseHelper.sha256Hex(v)
+                                    if (vSha.isNotEmpty()) {
+                                        additions.add("$phoneHash:$vSha")
+                                    }
+                                }
                             }
                         }
-                        prefs.edit().putStringSet("synced_blocked_numbers", existing).apply()
+                        persistBlockedSetAtomically(additions, mergeWithExisting = true)
                         result.success(true)
                     } catch (e: Exception) {
                         result.error("SYNC_ERROR", e.message, null)
@@ -122,12 +132,8 @@ class MainActivity : FlutterFragmentActivity() {
                 "removeSingleBlockedNumber" -> {
                     try {
                         val phoneHash = call.argument<String>("phoneHash")?.trim()
-                        val prefs = getSharedPreferences("shieldnet_prefs", Context.MODE_PRIVATE)
-                        val existing = prefs.getStringSet("synced_blocked_numbers", null)?.toMutableSet()
-                        if (existing != null && !phoneHash.isNullOrEmpty()) {
-                            existing.remove(phoneHash)
-                            prefs.edit().putStringSet("synced_blocked_numbers", existing).apply()
-                        }
+                        val rawNumber = call.argument<String>("rawNumber")?.trim()
+                        removeBlockedEntryByHashOrRaw(phoneHash, rawNumber)
                         result.success(true)
                     } catch (e: Exception) {
                         result.error("SYNC_ERROR", e.message, null)
@@ -165,22 +171,19 @@ class MainActivity : FlutterFragmentActivity() {
                         ShieldNetDatabaseHelper.setCachedSalt(salt)
                         Thread {
                             try {
-                                val masterKey = MasterKey.Builder(applicationContext)
-                                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                                    .build()
-
-                                val sharedPreferences = EncryptedSharedPreferences.create(
-                                    applicationContext,
-                                    "shieldnet_secure_prefs",
-                                    masterKey,
-                                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-                                )
-
-                                sharedPreferences.edit().putString("crypto_salt", salt).apply()
+                                writeSaltToEncryptedPrefs(salt)
                                 runOnUiThread { result.success(true) }
                             } catch (e: Exception) {
-                                runOnUiThread { result.error("KEYSTORE_ERROR", e.message, null) }
+                                // Auto-réparation si le Keystore a invalidé l'ancien fichier XML après mise à jour
+                                try {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                                        applicationContext.deleteSharedPreferences("shieldnet_secure_prefs")
+                                    }
+                                    writeSaltToEncryptedPrefs(salt)
+                                    runOnUiThread { result.success(true) }
+                                } catch (retryEx: Exception) {
+                                    runOnUiThread { result.error("KEYSTORE_ERROR", retryEx.message, null) }
+                                }
                             }
                         }.start()
                     } else {
@@ -289,6 +292,89 @@ class MainActivity : FlutterFragmentActivity() {
                 }
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    private fun writeSaltToEncryptedPrefs(salt: String) {
+        val masterKey = MasterKey.Builder(applicationContext)
+            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+            .build()
+
+        val sharedPreferences = EncryptedSharedPreferences.create(
+            applicationContext,
+            "shieldnet_secure_prefs",
+            masterKey,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+
+        sharedPreferences.edit().putString("crypto_salt", salt).commit()
+    }
+
+    /**
+     * Contourne le bug connu de SharedPreferences.putStringSet sous Android en supprimant
+     * d'abord la clé puis en écrivant une nouvelle instance HashSet via commit() synchrone,
+     * à la fois dans le contexte standard et Direct-Boot (DeviceProtectedStorageContext).
+     */
+    private fun persistBlockedSetAtomically(items: Set<String>, mergeWithExisting: Boolean) {
+        if (items.isEmpty() && mergeWithExisting) return
+        val prefs = getSharedPreferences("shieldnet_prefs", Context.MODE_PRIVATE)
+        val updated = HashSet<String>()
+        if (mergeWithExisting) {
+            prefs.getStringSet("synced_blocked_numbers", null)?.forEach { existingItem ->
+                // Purger les anciens numéros en clair résiduels (< 32 caractères) pour conformité Loi 25 et cohérence déblocage
+                if (existingItem.length >= 32) {
+                    updated.add(existingItem)
+                }
+            }
+        }
+        updated.addAll(items)
+        prefs.edit().remove("synced_blocked_numbers").commit()
+        prefs.edit().putStringSet("synced_blocked_numbers", updated).commit()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                val dpContext = applicationContext.createDeviceProtectedStorageContext()
+                val dpPrefs = dpContext.getSharedPreferences("shieldnet_prefs", Context.MODE_PRIVATE)
+                dpPrefs.edit().remove("synced_blocked_numbers").commit()
+                dpPrefs.edit().putStringSet("synced_blocked_numbers", HashSet(updated)).commit()
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun removeBlockedEntryByHashOrRaw(phoneHash: String?, rawNumber: String?) {
+        val prefs = getSharedPreferences("shieldnet_prefs", Context.MODE_PRIVATE)
+        val existing = prefs.getStringSet("synced_blocked_numbers", null) ?: return
+        val rawVariants = if (!rawNumber.isNullOrEmpty()) {
+            ShieldNetDatabaseHelper.buildNumberVariants(rawNumber)
+        } else {
+            emptySet()
+        }
+        val rawDigests = rawVariants.mapNotNull { v -> ShieldNetDatabaseHelper.sha256Hex(v).takeIf { it.isNotEmpty() } }.toSet()
+
+        val updated = existing.filterTo(HashSet()) { entry ->
+            if (entry.length < 32) return@filterTo false // Purge anciens numéros bruts non hachés
+            if (!phoneHash.isNullOrEmpty() && (entry == phoneHash || entry.startsWith("$phoneHash:"))) {
+                return@filterTo false
+            }
+            if (rawVariants.contains(entry)) return@filterTo false
+            val sep = entry.indexOf(':')
+            if (sep > 0 && sep + 1 < entry.length && rawDigests.contains(entry.substring(sep + 1))) {
+                return@filterTo false
+            }
+            true
+        }
+
+        prefs.edit().remove("synced_blocked_numbers").commit()
+        prefs.edit().putStringSet("synced_blocked_numbers", updated).commit()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                val dpContext = applicationContext.createDeviceProtectedStorageContext()
+                val dpPrefs = dpContext.getSharedPreferences("shieldnet_prefs", Context.MODE_PRIVATE)
+                dpPrefs.edit().remove("synced_blocked_numbers").commit()
+                dpPrefs.edit().putStringSet("synced_blocked_numbers", HashSet(updated)).commit()
+            } catch (_: Exception) {}
         }
     }
 

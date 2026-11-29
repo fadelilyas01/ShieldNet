@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/providers/app_providers.dart';
 import '../../../../core/security/crypto_utils.dart';
 import '../../../../core/security/phone_number_validator.dart';
 import '../../../../core/widgets/shield_card.dart';
@@ -398,6 +399,10 @@ class _QuickNumberScannerCardState extends ConsumerState<QuickNumberScannerCard>
                       rawPhoneNumber: rawPhone,
                       category: 'fraud',
                     );
+                    final isRoleActive = await ref.read(callScreeningServiceProvider).isCallScreeningActive();
+                    if (!isRoleActive) {
+                      await ref.read(protectionStatusProvider.notifier).requestPermission();
+                    }
                     HapticFeedback.lightImpact();
                     setState(() {
                       _analysisResult = null;

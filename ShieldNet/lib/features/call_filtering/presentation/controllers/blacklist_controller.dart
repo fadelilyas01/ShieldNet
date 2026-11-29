@@ -114,27 +114,35 @@ class BlacklistNotifier extends StateNotifier<AsyncValue<List<BlacklistedEntry>>
     required String category,
     String? comment,
   }) async {
+    // 1. Prise d'effet immédiate (0 ms) dans SQLite + mémoire partagée Android AVANT tout appel réseau
+    try {
+      final phoneHash = await CryptoUtils.hashPhoneNumberAsync(rawPhoneNumber);
+      final masked = CryptoUtils.maskPhoneNumber(rawPhoneNumber);
+      await DatabaseHelper.instance.insertOrUpdateBlacklistedNumber(
+        BlacklistedNumber(
+          phoneHash: phoneHash,
+          maskedNumber: masked,
+          category: category,
+          riskScore: 85,
+          reportsCount: 1,
+          updatedAt: DateTime.now().toIso8601String(),
+          isUserReported: true,
+        ),
+      );
+      await CallScreeningService().syncSingleBlockedNumber(
+        phoneHash: phoneHash,
+        rawNumber: rawPhoneNumber,
+      );
+    } catch (_) {}
+
+    // 2. Synchronisation avec le serveur (ou file hors-ligne si réseau absent)
     final result = await _repository.submitSpamReport(
       rawPhoneNumber: rawPhoneNumber,
       category: category,
       comment: comment,
     );
 
-    // Prise d'effet immédiate (0 ms) dans la mémoire partagée Android SharedPreferences
-    try {
-      final cleanDigits = rawPhoneNumber.replaceAll(RegExp(r'\D'), '');
-      final phoneHash = await CryptoUtils.hashPhoneNumberAsync(rawPhoneNumber);
-      await CallScreeningService().syncSingleBlockedNumber(
-        phoneHash: phoneHash,
-        rawNumber: cleanDigits,
-      );
-      await DatabaseHelper.instance.checkpointWAL();
-    } catch (_) {}
-
-    result.fold(
-      (_) {},
-      (_) => loadBlacklist(),
-    );
+    await loadBlacklist();
     return result;
   }
 

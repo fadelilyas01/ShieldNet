@@ -330,8 +330,21 @@ class ShieldNetCallScreeningService : CallScreeningService() {
 
     override fun onScreenCall(callDetails: Call.Details) {
         try {
+            // Ne jamais filtrer ni bloquer un appel sortant émis par l'utilisateur
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                callDetails.callDirection == Call.Details.DIRECTION_OUTGOING
+            ) {
+                respondToCall(callDetails, CallResponse.Builder().build())
+                return
+            }
+
             val handle = callDetails.handle
-            val rawNumber = handle?.schemeSpecificPart?.trim()
+            val rawHandle = handle?.schemeSpecificPart?.trim()
+            val rawNumber = if (!rawHandle.isNullOrBlank()) {
+                ShieldNetDatabaseHelper.extractCleanPhone(rawHandle)
+            } else {
+                rawHandle
+            }
             val isHiddenOrAnonymous = rawNumber.isNullOrBlank() ||
                 rawNumber.equals("anonymous", ignoreCase = true) ||
                 rawNumber.equals("private", ignoreCase = true) ||
@@ -345,6 +358,7 @@ class ShieldNetCallScreeningService : CallScreeningService() {
                     val response = CallResponse.Builder()
                         .setDisallowCall(true)
                         .setRejectCall(true)
+                        .setSilenceCall(true)
                         .setSkipCallLog(false)
                         .setSkipNotification(false)
                         .build()
@@ -360,7 +374,7 @@ class ShieldNetCallScreeningService : CallScreeningService() {
             // PALIER 1 : COUPE-CIRCUIT ULTRA-RAPIDE EN MÉMOIRE VIVE (< 0.05 ms)
             // =========================================================================
 
-            // 1. IMMUNITÉ ABSOLUE : Urgences (911, 811, 988, 211, 311) et lignes d'État (ARC, Revenu Québec)
+            // 1. IMMUNITÉ ABSOLUE : Urgences officielles (911, 811, 988, 211, 311) et lignes d'État (ARC, Revenu Québec)
             if (isInstitutionalNumber(rawNumber)) {
                 Log.i(TAG, "Appel autorisé : Service officiel ou ligne d'urgence prioritaire")
                 respondToCall(callDetails, CallResponse.Builder().build())
@@ -370,22 +384,37 @@ class ShieldNetCallScreeningService : CallScreeningService() {
             // Calcul du hash cryptographique pour vérification locale
             val phoneHash = ShieldNetDatabaseHelper.hashPhoneNumber(applicationContext, rawNumber)
 
-            // 2. LISTE BLANCHE LOCALE : Immunité d'urgence ou faux positif blanchi
+            // 2. BLOCAGE EXPLICITE DE L'UTILISATEUR (Priorité absolue sur les anciens déblocages non-critiques et contacts)
+            val isRawBlocked = ShieldNetDatabaseHelper.isRawNumberBlocked(applicationContext, rawNumber)
+            val isUserBlocked = ShieldNetDatabaseHelper.isUserExplicitlyBlocked(applicationContext, phoneHash)
+            if (isRawBlocked || isUserBlocked) {
+                Log.w(TAG, "Appel rejeté immédiatement : Numéro bloqué personnellement par l'utilisateur (rawBlocked=$isRawBlocked, userBlocked=$isUserBlocked)")
+                val response = CallResponse.Builder()
+                    .setDisallowCall(true)
+                    .setRejectCall(true)
+                    .setSilenceCall(true)
+                    .setSkipCallLog(false)
+                    .setSkipNotification(true)
+                    .build()
+                respondToCall(callDetails, response)
+                return
+            }
+
+            // 3. LISTE BLANCHE LOCALE : Contacts d'urgence personnalisés ou faux positifs communautaires blanchis
             if (ShieldNetDatabaseHelper.isEmergencyNumber(applicationContext, rawNumber, phoneHash)) {
                 Log.i(TAG, "Appel autorisé : Numéro présent dans la liste blanche locale d'urgence")
                 respondToCall(callDetails, CallResponse.Builder().build())
                 return
             }
 
-            // 3. LISTE NOIRE LOCALE PRIORITAIRE : Si le numéro a été bloqué par l'utilisateur ou la communauté
-            // Doit impérativement précéder les contacts familiers (sécurité : un contact toxique bloqué doit l'être réellement)
+            // 4. LISTE NOIRE COMMUNAUTAIRE / THREAT INTEL : Numéros frauduleux synchronisés
             val isHashBlocked = phoneHash.isNotEmpty() && ShieldNetDatabaseHelper.isNumberBlacklisted(applicationContext, phoneHash)
-            val isRawBlocked = ShieldNetDatabaseHelper.isRawNumberBlocked(applicationContext, rawNumber)
-            if (isHashBlocked || isRawBlocked) {
-                Log.w(TAG, "Appel bloqué par la liste noire locale (hashBlocked: $isHashBlocked, rawBlocked: $isRawBlocked)")
+            if (isHashBlocked) {
+                Log.w(TAG, "Appel bloqué par la liste noire Threat Intel locale")
                 val response = CallResponse.Builder()
                     .setDisallowCall(true)
                     .setRejectCall(true)
+                    .setSilenceCall(true)
                     .setSkipCallLog(false)
                     .setSkipNotification(true)
                     .build()

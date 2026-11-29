@@ -286,6 +286,10 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                                 (_) async {
                                   await CitizenImpactService.incrementReportsCount();
                                   blacklistController.loadBlacklist();
+                                  final isRoleActive = await ref.read(callScreeningServiceProvider).isCallScreeningActive();
+                                  if (!isRoleActive) {
+                                    await ref.read(protectionStatusProvider.notifier).requestPermission();
+                                  }
                                   messenger?.showSnackBar(
                                     SnackBar(
                                       content: Text(l10n?.reportSuccessMessage ?? 'Numéro bloqué et signalé avec succès.'),
@@ -424,6 +428,10 @@ class _ActivityPageState extends ConsumerState<ActivityPage> with SingleTickerPr
                                 (_) async {
                                   await CitizenImpactService.incrementReportsCount();
                                   blacklistController.loadBlacklist();
+                                  final isRoleActive = await ref.read(callScreeningServiceProvider).isCallScreeningActive();
+                                  if (!isRoleActive) {
+                                    await ref.read(protectionStatusProvider.notifier).requestPermission();
+                                  }
                                   messenger?.showSnackBar(
                                     SnackBar(
                                       content: Text(l10n?.reportSuccessMessage ?? 'Numéro bloqué et signalé avec succès.'),

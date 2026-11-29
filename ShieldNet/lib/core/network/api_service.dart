@@ -162,13 +162,15 @@ class ApiService {
       
       if (response.statusCode == 201 || response.statusCode == 200) {
         final dataMap = response.data is Map ? response.data as Map : {};
+        final parsedRisk = SafeParser.intVal(dataMap['risk_score'], fallback: 85);
+        final effectiveRisk = parsedRisk < 85 ? 85 : parsedRisk;
         // Mettre à jour le cache local immédiatement
         await _databaseHelper.insertOrUpdateBlacklistedNumber(
           BlacklistedNumber(
             phoneHash: phoneHash,
             maskedNumber: maskedNumber,
             category: category,
-            riskScore: SafeParser.intVal(dataMap['risk_score'], fallback: 50),
+            riskScore: effectiveRisk,
             reportsCount: SafeParser.intVal(dataMap['reports_count'], fallback: 1),
             updatedAt: DateTime.now().toIso8601String(),
             isUserReported: true,

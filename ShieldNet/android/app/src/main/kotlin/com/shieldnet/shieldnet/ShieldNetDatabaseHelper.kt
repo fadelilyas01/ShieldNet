@@ -60,9 +60,10 @@ object ShieldNetDatabaseHelper {
 
     /**
      * Récupère le sel cryptographique depuis la RAM (<0.001ms) ou EncryptedSharedPreferences.
+     * Ne met jamais en cache un sel de repli afin de permettre la lecture du Keystore dès déverrouillage.
      */
     fun getCryptoSalt(context: Context): String {
-        cachedSalt?.let { return it }
+        cachedSalt?.takeIf { it.isNotEmpty() }?.let { return it }
 
         try {
             val masterKey = MasterKey.Builder(context)
@@ -86,32 +87,83 @@ object ShieldNetDatabaseHelper {
             Log.w(TAG, "Lecture Keystore impossible: ${e.message}")
         }
         val isDebuggable = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
-        val fallback = if (isDebuggable) {
+        return if (isDebuggable) {
             DEFAULT_SALT
         } else {
-            // Sel interne compilé garantissant la cohérence avec CryptoUtils.dart
-            // même en cas de réception d'appel avant l'ouverture de l'application Flutter
             "shieldnet_telecom_production_salt_2026"
         }
-        if (fallback.isNotEmpty()) {
-            cachedSalt = fallback
+    }
+
+    /**
+     * Extrait uniquement la portion téléphonique d'un identifiant Telecom / VoLTE / IMS.
+     * Élimine les suffixes opérateurs (ex: ";phone-context=+1" ou "@ims.mnc490.mcc302...")
+     * qui corrompraient l'extraction des chiffres sur Android 15-17 / Samsung One UI.
+     */
+    fun extractCleanPhone(rawInput: String): String {
+        var cleaned = rawInput.trim()
+        if (cleaned.startsWith("tel:", ignoreCase = true)) {
+            cleaned = cleaned.substring(4).trim()
+        } else if (cleaned.startsWith("sip:", ignoreCase = true)) {
+            cleaned = cleaned.substring(4).trim()
         }
-        return fallback
+        cleaned = cleaned.substringBefore(';').substringBefore('@').trim()
+        return cleaned
     }
 
     /**
      * Normalisation identique au format E.164 de CryptoUtils.dart
      */
     fun normalizePhoneNumber(rawNumber: String): String {
-        val trimmed = rawNumber.trim()
-        val hasPlus = trimmed.startsWith("+")
-        val digitsOnly = trimmed.replace(Regex("\\D"), "")
+        val cleaned = extractCleanPhone(rawNumber)
+        val hasPlus = cleaned.startsWith("+")
+        val digitsOnly = cleaned.replace(Regex("\\D"), "")
+        if (digitsOnly.isEmpty()) return ""
 
         return when {
             hasPlus -> "+$digitsOnly"
             digitsOnly.length == 10 -> "+1$digitsOnly"
             digitsOnly.length == 11 && digitsOnly.startsWith("1") -> "+$digitsOnly"
             else -> "+$digitsOnly"
+        }
+    }
+
+    /**
+     * Génère toutes les variantes canoniques d'un numéro pour comparaison rapide en mémoire partagée.
+     */
+    fun buildNumberVariants(rawNumber: String): Set<String> {
+        val cleaned = extractCleanPhone(rawNumber)
+        val digits = cleaned.replace(Regex("\\D"), "")
+        if (digits.isEmpty()) return emptySet()
+
+        val variants = mutableSetOf(digits, "+$digits")
+        if (digits.length == 10) {
+            variants.add("1$digits")
+            variants.add("+1$digits")
+        } else if (digits.length == 11 && digits.startsWith("1")) {
+            val ten = digits.substring(1)
+            variants.add(ten)
+            variants.add("+$ten")
+        }
+        return variants
+    }
+
+    /**
+     * Ouvre la base SQLite en mode compatible WAL (OPEN_READWRITE permet à SQLite Android
+     * de lire les transactions récentes présentes dans le fichier -wal/-shm).
+     */
+    private fun openSqliteWalSafe(dbFile: File): SQLiteDatabase {
+        return try {
+            SQLiteDatabase.openDatabase(
+                dbFile.absolutePath,
+                null,
+                SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.NO_LOCALIZED_COLLATORS
+            )
+        } catch (_: Exception) {
+            SQLiteDatabase.openDatabase(
+                dbFile.absolutePath,
+                null,
+                SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS
+            )
         }
     }
 
@@ -142,7 +194,9 @@ object ShieldNetDatabaseHelper {
      * Vérifie directement dans la mémoire partagée et la base SQLite locale si le hash est présent et actif
      */
     fun isNumberBlacklisted(context: Context, phoneHash: String): Boolean {
-        // 1. Vérification ultra-rapide en mémoire RAM / SharedPreferences
+        if (phoneHash.isBlank()) return false
+
+        // 1. Vérification ultra-rapide en mémoire RAM / SharedPreferences (standard + Direct Boot)
         try {
             val prefs = context.getSharedPreferences("shieldnet_prefs", Context.MODE_PRIVATE)
             val synced = prefs.getStringSet("synced_blocked_numbers", null)
@@ -150,20 +204,25 @@ object ShieldNetDatabaseHelper {
                 Log.d(TAG, "Correspondance trouvée dans le cache de filtrage synchronisé")
                 return true
             }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                val dpContext = context.createDeviceProtectedStorageContext()
+                val dpPrefs = dpContext.getSharedPreferences("shieldnet_prefs", Context.MODE_PRIVATE)
+                val dpSynced = dpPrefs.getStringSet("synced_blocked_numbers", null)
+                if (dpSynced != null && dpSynced.contains(phoneHash)) {
+                    Log.d(TAG, "Correspondance trouvée dans le cache Direct-Boot synchronisé")
+                    return true
+                }
+            }
         } catch (e: Exception) {
             Log.w(TAG, "Erreur lecture synced_blocked_numbers: ${e.message}")
         }
 
-        // 2. Vérification dans la base SQLite persistante
+        // 2. Vérification dans la base SQLite persistante (WAL-safe)
         val dbFile = findDatabaseFile(context) ?: return false
         var db: SQLiteDatabase? = null
 
         return try {
-            db = SQLiteDatabase.openDatabase(
-                dbFile.absolutePath,
-                null,
-                SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS
-            )
+            db = openSqliteWalSafe(dbFile)
 
             val cursor = db.query(
                 "blacklist",
@@ -186,25 +245,52 @@ object ShieldNetDatabaseHelper {
     }
 
     /**
+     * Calcule le SHA-256 hexadécimal d'une chaîne (utilisé pour indexer les variantes sans stocker de numéro en clair).
+     */
+    fun sha256Hex(input: String): String {
+        return try {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            val bytes = digest.digest(input.toByteArray(Charsets.UTF_8))
+            bytes.joinToString("") { "%02x".format(it) }
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    /**
      * Vérifie si un numéro brut ou ses variantes numériques (E.164, 10 chiffres, 11 chiffres)
-     * figurent dans la liste synchronisée nativement par Flutter.
+     * figurent dans la liste synchronisée nativement par Flutter (empreintes liées "$phoneHash:$sha256").
      */
     fun isRawNumberBlocked(context: Context, rawNumber: String): Boolean {
         try {
-            val digits = rawNumber.replace(Regex("\\D"), "")
-            if (digits.isEmpty()) return false
+            val variants = buildNumberVariants(rawNumber)
+            if (variants.isEmpty()) return false
+            val variantDigests = variants.mapNotNull { v -> sha256Hex(v).takeIf { it.isNotEmpty() } }.toSet()
+
+            fun matchesSet(set: Set<String>?): Boolean {
+                if (set.isNullOrEmpty()) return false
+                for (entry in set) {
+                    if (variants.contains(entry)) return true
+                    val sepIdx = entry.indexOf(':')
+                    if (sepIdx > 0 && sepIdx + 1 < entry.length) {
+                        val suffix = entry.substring(sepIdx + 1)
+                        if (variantDigests.contains(suffix)) return true
+                    }
+                }
+                return false
+            }
 
             val prefs = context.getSharedPreferences("shieldnet_prefs", Context.MODE_PRIVATE)
-            val synced = prefs.getStringSet("synced_blocked_numbers", null) ?: return false
+            if (matchesSet(prefs.getStringSet("synced_blocked_numbers", null))) {
+                return true
+            }
 
-            if (synced.contains(digits) || synced.contains("+$digits") || synced.contains(rawNumber.trim())) {
-                return true
-            }
-            if (digits.length == 10 && synced.contains("1$digits")) {
-                return true
-            }
-            if (digits.length == 11 && digits.startsWith("1") && synced.contains(digits.substring(1))) {
-                return true
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                val dpContext = context.createDeviceProtectedStorageContext()
+                val dpPrefs = dpContext.getSharedPreferences("shieldnet_prefs", Context.MODE_PRIVATE)
+                if (matchesSet(dpPrefs.getStringSet("synced_blocked_numbers", null))) {
+                    return true
+                }
             }
         } catch (e: Exception) {
             Log.w(TAG, "Erreur isRawNumberBlocked: ${e.message}")
@@ -215,27 +301,51 @@ object ShieldNetDatabaseHelper {
     private val STANDARD_EMERGENCY_NUMBERS = setOf("911", "112", "811", "988", "211", "311", "511")
 
     /**
+     * Vérifie si un numéro est explicitement marqué comme bloqué manuellement par l'utilisateur (is_user_reported = 1).
+     */
+    fun isUserExplicitlyBlocked(context: Context, phoneHash: String): Boolean {
+        if (phoneHash.isBlank()) return false
+        val dbFile = findDatabaseFile(context) ?: return false
+        var db: SQLiteDatabase? = null
+        return try {
+            db = openSqliteWalSafe(dbFile)
+            val cursor = db.query(
+                "blacklist",
+                arrayOf("phone_hash"),
+                "phone_hash = ? AND is_user_reported = 1",
+                arrayOf(phoneHash),
+                null, null, null
+            )
+            val found = cursor.count > 0
+            cursor.close()
+            found
+        } catch (_: Exception) {
+            false
+        } finally {
+            try { db?.close() } catch (_: Exception) {}
+        }
+    }
+
+    /**
      * Vérifie si un numéro est un service d'urgence critique ou un contact en liste blanche prioritaire
      */
     fun isEmergencyNumber(context: Context, rawNumber: String, phoneHash: String): Boolean {
-        var cleanDigits = rawNumber.replace(Regex("\\D"), "")
+        val cleaned = extractCleanPhone(rawNumber)
+        var cleanDigits = cleaned.replace(Regex("\\D"), "")
         if (cleanDigits.length == 4 && cleanDigits.startsWith("1")) {
             cleanDigits = cleanDigits.substring(1)
         }
-        if (STANDARD_EMERGENCY_NUMBERS.contains(cleanDigits) || STANDARD_EMERGENCY_NUMBERS.contains(rawNumber.trim())) {
-            Log.i(TAG, "Numéro identifié comme service d'urgence officiel nord-américain: $rawNumber")
+        if (STANDARD_EMERGENCY_NUMBERS.contains(cleanDigits) || STANDARD_EMERGENCY_NUMBERS.contains(cleaned)) {
+            Log.i(TAG, "Numéro identifié comme service d'urgence officiel nord-américain: $cleaned")
             return true
         }
 
+        if (phoneHash.isBlank()) return false
         val dbFile = findDatabaseFile(context) ?: return false
         var db: SQLiteDatabase? = null
 
         return try {
-            db = SQLiteDatabase.openDatabase(
-                dbFile.absolutePath,
-                null,
-                SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS
-            )
+            db = openSqliteWalSafe(dbFile)
 
             val cursor = db.query(
                 "emergency_whitelist",
@@ -278,11 +388,7 @@ object ShieldNetDatabaseHelper {
         var db: SQLiteDatabase? = null
 
         try {
-            db = SQLiteDatabase.openDatabase(
-                dbFile.absolutePath,
-                null,
-                SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS
-            )
+            db = openSqliteWalSafe(dbFile)
             val cursor = db.rawQuery("SELECT COUNT(*) FROM blacklist", null)
             if (cursor.moveToFirst()) {
                 count = cursor.getInt(0)
