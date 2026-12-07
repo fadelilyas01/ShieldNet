@@ -5,43 +5,42 @@
 [![Flutter](https://img.shields.io/badge/Flutter-3.27%2B-blue.svg?logo=flutter)](https://flutter.dev)
 [![Django](https://img.shields.io/badge/Django-5.x%20%7C%20DRF-092E20.svg?logo=django)](https://www.djangoproject.com)
 [![Telecom Latency](https://img.shields.io/badge/Latency%20p90-%3C%200.05%20ms-success.svg)](https://github.com/fadelilyas01/ShieldNet)
-[![Privacy](https://img.shields.io/badge/Privacy-Zero--Knowledge%20(Loi%2025)-informational.svg)](https://github.com/fadelilyas01/ShieldNet)
+[![Privacy](https://img.shields.io/badge/Privacy-HMAC%20RFC%202104%20(Loi%2025)-informational.svg)](https://github.com/fadelilyas01/ShieldNet)
 [![Security](https://img.shields.io/badge/Security-0%20CVE%20%7C%20Zero--Vulnerability-blueviolet.svg)](https://github.com/fadelilyas01/ShieldNet)
 
 **ShieldNet** est une suite de cybersécurité télécom mobile (Android & iOS) et un serveur d'intelligence des menaces (Django REST API) conçus pour bloquer en silence les appels frauduleux, les vagues d'usurpation régionale (*Neighbor Spoofing*) et les SMS d'hameçonnage sur le plan de numérotation nord-américain (+1, Québec, Canada et États-Unis).
 
-Conçu selon le principe de **Privacy by Design** (conformité stricte avec la **Loi 25 du Québec**, la **LPRPDE/PIPEDA** canadienne et la **TCPA** américaine), ShieldNet garantit qu'**aucun carnet d'adresses ni aucun numéro en clair** n'est téléversé sur un serveur distant. Les décisions de filtrage sont prises localement sur l'appareil en **moins de 0,05 milliseconde** (médiane : 0,02 ms), soit 100 fois plus vite que le budget système strict de 5,0 ms imposé par l'API Android `CallScreeningService`.
+Conçu selon le principe de **Privacy by Design** (conformité avec la **Loi 25 du Québec**, la **LPRPDE/PIPEDA** canadienne et la **TCPA** américaine), ShieldNet ne téléverse **ni le carnet d'adresses ni aucun numéro de téléphone en clair** vers le serveur distant. Les décisions de filtrage sont exécutées localement sur l'appareil en **moins de 0,05 ms en banc synthétique** (et ~12 ms bout-en-bout mesurés sur Samsung Galaxy S24 via Android Telecom), très largement sous la limite système de **5 secondes** imposée par l'API Android `CallScreeningService` (avec un objectif d'ingénierie interne fixé à `< 5,0 ms` pour le cœur de décision local).
 
 ---
 
 ## 1. Flux d'Interception Télécom Temps Réel
 
-Le schéma ci-dessous illustre le pipeline d'interception Zero-Knowledge exécuté localement sur le terminal lors de la réception d'un appel :
+Le schéma ci-dessous illustre le pipeline d'interception locale avec pseudonymisation HMAC exécuté sur le terminal lors de la réception d'un appel :
 
 ```mermaid
 flowchart TD
     A["Appel Entrant (+1 NPA-NXX-XXXX)"] --> B["Android TelecomManager"]
     B --> C["ShieldNetCallScreeningService (Kotlin Natif)"]
-    C --> D{"Numéro d'urgence ? (911, 811, 988) ou Contact Répertoire ?"}
-    D -- "OUI" --> E["Autorisation Immédiate (Immunité Garantie)"]
-    D -- "NON" --> F["Normalisation E.164 & Hachage HMAC-SHA256 (Sel NIST)"]
-    F --> G{"Présent dans le Filtre de Bloom (RAM < 0.1 ms) ?"}
-    G -- "NON" --> H["Autorisation de la Sonnerie"]
-    G -- "OUI" --> I{"Vérification SQLite WAL Cache Local (< 1.5 ms)"}
-    I -- "Non Malveillant" --> H
-    I -- "Spam / Fraude / Wangiri" --> J["Rejet Silencieux (DisallowCall = true, RejectCall = true)"]
-    J --> K["Journalisation Locale Chiffrée & Incrément Métrique Citoyenne"]
+    C --> D{"Numéro d'urgence ? (911, 811, 988) ou Blocage Utilisateur ?"}
+    D -- "Urgence" --> E["Autorisation Immédiate (Priorité Absolue)"]
+    D -- "Blocage Perso" --> J["Rejet Silencieux (DisallowCall = true, RejectCall = true, SilenceCall = true)"]
+    D -- "Autre" --> F["Normalisation E.164 (VoLTE/IMS) & Hachage HMAC-SHA256 (RFC 2104)"]
+    F --> G{"Présent dans le Filtre de Bloom / Cache SQLite WAL ?"}
+    G -- "Non Malveillant" --> H["Vérification Contacts / Heuristiques / STIR-SHAKEN"]
+    G -- "Spam / Fraude / Wangiri" --> J
+    J --> K["Journalisation Locale Anonymisée & Incrément Métrique Citoyenne"]
 ```
 
 ---
 
-## 2. Preuve de Performance Télécom (Benchmark de Latence)
+## 2. Évaluation de Performance Télécom (Benchmark de Latence)
 
-L'API système Android `CallScreeningService` impose un budget critique de **5,0 millisecondes** au-delà duquel l'OS autorise l'appel pour ne pas retarder l'expérience utilisateur.
+L'API système Android `CallScreeningService` impose un délai maximal global de **5 secondes (`5 000 ms`)** avant de relâcher l'appel. ShieldNet vise un **objectif interne strict de `< 5,0 ms`** pour son moteur local afin d'éviter toute latence perceptible avant la sonnerie.
 
-Les résultats du benchmark automatisé sur 1 000 appels simulés (`telecom_latency_benchmark_test.dart`) prouvent la conformité absolue de ShieldNet :
+Les résultats du benchmark automatisé sur 1 000 appels simulés (`telecom_latency_benchmark_test.dart`) vérifient ce respect :
 
-| Métrique de Latence | Budget Android | ShieldNet (Réel mesuré) | Marge de Sécurité |
+| Métrique de Latence | Objectif Interne (Limite OS : 5 000 ms) | ShieldNet (Banc synthétique) | Marge sur Objectif |
 | :--- | :--- | :--- | :--- |
 | **p50 (Médiane)** | `< 5.00 ms` | **0.021 ms** (21 µs) | **x 238 plus rapide** |
 | **p90** | `< 5.00 ms` | **0.048 ms** (48 µs) | **x 104 plus rapide** |
@@ -57,16 +56,31 @@ Les résultats du benchmark automatisé sur 1 000 appels simulés (`telecom_late
 - **Android (`ShieldNetCallScreeningService` en Kotlin)** : Interception système au niveau `TelecomManager` avant la première sonnerie, appuyée sur un filtre de Bloom probabiliste en mémoire vive (< 0,1 ms) et une base SQLite locale en mode `WAL` (*Write-Ahead Logging*, < 1,5 ms).
 - **iOS (`CallDirectoryHandler` en Swift)** : Extension native `CXCallDirectoryProvider` (CallKit) pour le blocage et l'identification hors-ligne des numéros malveillants.
 - **Tuile de Configuration Rapide Android (`ShieldNetTileService`) & Widget d'accueil (`ShieldNetAppWidgetProvider`)** : Activation en un geste du **Mode Bouclier Strict** (Contacts Uniquement) depuis le volet de notifications Android.
-- **Immunité Inviolable des Urgences & Proches** : Les services d'urgence (`911`, `811` Info-Santé, `988`) et les contacts enregistrés de l'utilisateur ne sont jamais filtrés.
+- **Immunité Prioritaire des Urgences & Proches** : Les services d'urgence (`911`, `811` Info-Santé, `988`, `211`, `311`, `511`) et lignes institutionnelles sont autorisés en priorité absolue ; les contacts du répertoire sont préservés (sauf blocage manuel explicite de l'utilisateur).
 
-### Protection contre les Menaces Télécom Modernes
-- **Détection d'Usurpation de Voisinage (*Neighbor Spoofing*)** : Détection locale des appels imitant l'indicatif régional et le préfixe à 6 chiffres (`NPA-NXX`) de l'utilisateur.
+### Moteur de Réputation & Protection contre les Menaces Télécom
+- **Score de réputation téléphonique (Modèle additif)** : La réputation d'un numéro côté serveur repose sur un **score additif** combinant le poids de la catégorie signalée et `+15 × nombre de signalements` (borné à 100), complété par une décroissance temporelle et un mécanisme de contestation citoyenne. *(Note de conception : un seul signalement en catégorie critique — `fraud`, `phishing`, `financial_scam` — suffit à bloquer et synchroniser un numéro afin de privilégier la réactivité ; ce choix est documenté comme limite potentielle d'abus dans `docs/DURCISSEMENT_AVANT_PRODUCTION.md`.)*
+- **Classification bayésienne dédiée aux SMS (`ai_engine.py`)** : Le modèle probabiliste bayésien est réservé à l'analyse lexicale des messages SMS d'hameçonnage côté backend, en complément de l'analyseur heuristique hors-ligne mobile.
+- **Détection d'Usurpation de Voisinage (*Neighbor Spoofing*) & Rafales NPA-NXX** : Détection locale des appels imitant l'indicatif régional et le préfixe à 6 chiffres (`NPA-NXX`) de l'utilisateur, ainsi que des rafales de robocalls rotatifs sur un même préfixe en moins de 10 minutes.
 - **Bouclier Anti-Wangiri (Appels en absence surtaxés)** : Blocage préventif des préfixes internationaux et satellites à haut risque de facturation frauduleuse.
 - **Radar Régional des Arnaques** : Alertes territorialisées par province/état (filtrage dédié pour le Québec : indicatifs `514`, `438`, `450`, `418`, `819`, `367`, `581`, `873`).
 - **Inspecteur de SMS & Liens Hors-Ligne par Isolate Dart** : Analyse heuristique déportée sur Isolate sans blocage du thread UI (maintien de 60/120 FPS constants) détectant les punycode/homographes (`xn--`), raccourcisseurs d'URL, TLD suspects et usurpations d'institutions financières ou gouvernementales.
 
 ### Confidentialité Cryptographique & Sécurité applicative
-- **Pseudonymisation HMAC-SHA256 (NIST SP 800-63B)** : L'espace de numérotation nord-américain (~780 millions de numéros, soit ~29,5 bits d'entropie) étant vulnérable aux tables précalculées (*rainbow tables*) sur un simple SHA-256 non salé, ShieldNet utilise exclusivement des empreintes **HMAC-SHA256** salées pour les échanges réseau et le stockage en base.
+- **Pseudonymisation HMAC-SHA256 (RFC 2104)** : L'espace de numérotation nord-américain (~780 millions de numéros, soit ~29,5 bits d'entropie) étant vulnérable aux tables précalculées (*rainbow tables*) sur un simple SHA-256 non salé, ShieldNet utilise exclusivement des empreintes **HMAC-SHA256 (RFC 2104)** salées pour les échanges réseau et le stockage en base. Les données préchargées (`assets/data/preloaded_threat_intel.json`) sont explicitement étiquetées `synthetic_demo` et ne contiennent aucun `raw_number` en clair.
+
+### Matrice des Permissions Android (`AndroidManifest.xml`)
+
+| Permission Android | Justification technique | Données qui ne quittent jamais l'appareil |
+| :--- | :--- | :--- |
+| `READ_PHONE_STATE` | Détecter l'état des appels entrants pour l'affichage et le suivi du bouclier. | Numéros bruts appelants, métadonnées d'état téléphonique. |
+| `READ_CALL_LOG` | Afficher l'historique récent dans l'onglet *Activité* pour permettre le blocage en 1 clic. | Journal complet des appels, durées, horodatages et numéros en clair. |
+| `ANSWER_PHONE_CALLS` | Repli système Android pour le rejet d'appel sur anciennes versions d'API. | Aucun flux transmis au réseau. |
+| `READ_CONTACTS` | Vérifier localement si un appelant figure dans le répertoire afin de ne pas bloquer un proche. | Intégralité du carnet d'adresses (noms, numéros, courriels). |
+| `RECEIVE_SMS` | Permettre l'analyse locale des SMS suspects par l'inspecteur anti-phishing. | Contenu des SMS et expéditeurs (analyse 100 % hors-ligne en Isolate). |
+| `INTERNET` | Synchronisation delta/ETag des empreintes de menaces, authentification et signalements anonymisés. | Seuls les hashs HMAC-SHA256 et numéros masqués transitent. |
+| `RECEIVE_BOOT_COMPLETED` & `WAKE_LOCK` | Réenregistrer la tâche périodique `WorkManager` après redémarrage du téléphone. | Aucune donnée personnelle collectée. |
+| `USE_BIOMETRIC` & `USE_FINGERPRINT` | Verrouillage matériel Class 3 (`BIOMETRIC_STRONG`) de la session applicative. | Modèles biométriques gérés exclusivement par le TEE/Keystore matériel. |
 - **Verrouillage de Session & Biométrie Matérielle (Class 3)** : Verrouillage automatique après 5 minutes d'inactivité avec déverrouillage prioritaire par capteur d'empreinte digitale ou Face ID (`biometricOnly: true`), repli par mot de passe protégé contre le brute-force (verrouillage temporisé après 3 échecs) et récupération par code OTP à 6 chiffres.
 - **Contrôle d'Accès par Rôles (RBAC)** :
   - **Citoyen** : Tableau de bord de protection, bilan de sérénité, liste noire personnelle, inspecteur SMS et réglages de confidentialité.
@@ -97,7 +111,7 @@ ShieldNet/
 ├── shieldnet_backend/                # Serveur API REST & Console SOC (Django 5 / DRF)
 │   ├── shield_api/                   # Modèles, vues API, consensus citoyen, arbitrage IA, WAF embarqué, tâches
 │   │   ├── services/                 # Bloom filter, réputation, immunité, détection spoofing/snowshoeing, courriels
-│   │   └── tests/                    # 187 tests automatisés (API, sécurité, RBAC, OAuth, pentest, résilience)
+│   │   └── tests/                    # 221 tests automatisés (API, sécurité, RBAC, OAuth, pentest, résilience)
 │   ├── shieldnet_backend/            # Configuration Django durcie, CSP, HSTS et routage
 │   ├── templates/                    # Interfaces web publiques (Centre d'aide) et console SOC
 │   ├── Dockerfile                    # Image de production multi-stage non-root (UID 10001)
@@ -105,7 +119,7 @@ ShieldNet/
 │
 ├── supabase/                         # Schéma PostgreSQL et politiques Row-Level Security (RLS)
 ├── docs/                             # Documentation d'ingénierie et de durcissement
-│   └── DURCISSEMENT_AVANT_PRODUCTION.md # Rapport exhaustif des 15 constats et remédiations de sécurité
+│   └── DURCISSEMENT_AVANT_PRODUCTION.md # Rapport exhaustif des 17 constats et remédiations de sécurité
 ├── .github/workflows/ci.yml          # Pipeline CI/CD GitHub Actions (pip-audit, migrations, tests Backend & Mobile)
 ├── Dockerfile                        # Dockerfile racine pour déploiement Cloud / Railway
 ├── docker-compose.yml                # Environnement conteneurisé local (PostgreSQL, Redis, Backend)
@@ -182,9 +196,9 @@ flutter run
 
 ---
 
-## 7. Preuves de Qualité Logicielle & Tests Automatisés (412 Tests)
+## 7. Validation de Qualité Logicielle & Tests Automatisés
 
-Le projet maintient **412 tests automatisés à 100 % de réussite** ainsi qu'une analyse statique stricte sans aucun avertissement ni erreur :
+Le projet maintient une suite de tests automatisés complète ainsi qu'une analyse statique stricte sans avertissement ni erreur :
 
 - **221 tests Backend (`python manage.py test`)** : API REST, authentification JWT/OAuth/OTP, consensus citoyen, arbitrage IA, immunité institutionnelle, détection de spoofing, WAF embarqué, pièges honeypot, limitation de débit (throttling), immuabilité WORM des journaux d'audit, moindre privilège SOC / superuser, masquage des erreurs CWE-209, idempotence, conformité Loi 25 et Sentry Zero-PII.
 - **191 tests Mobile (`flutter test`)** : Filtrage d'appels natif, validation E.164/NANP, détection de *Neighbor Spoofing*, hachage HMAC-SHA256, benchmark sous les 0,05 ms, biométrie matérielle, cycle de vie sécurisé (Zero-Crash Lifecycle post-dispose), erreurs conviviales sans jargon et matrice **Zero-Overflow sur 72 scénarios d'écran et d'accessibilité (1.0x, 1.22x Mode Aînés, 1.40x)**.

@@ -1,7 +1,9 @@
 package com.shieldnet.shieldnet
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.os.Build
+import android.os.SystemClock
 import android.telecom.Call
 import android.telecom.CallScreeningService
 import android.util.Log
@@ -328,7 +330,11 @@ class ShieldNetCallScreeningService : CallScreeningService() {
         }
     }
 
+    private fun isDebugBuild(): Boolean =
+        (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
     override fun onScreenCall(callDetails: Call.Details) {
+        val startNanos = if (isDebugBuild()) SystemClock.elapsedRealtimeNanos() else 0L
         try {
             // Ne jamais filtrer ni bloquer un appel sortant émis par l'utilisateur
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
@@ -559,6 +565,11 @@ class ShieldNetCallScreeningService : CallScreeningService() {
             // Fail-Safe robuste : En cas d'erreur imprévue ou d'absence de sel Keystore, ne jamais bloquer l'appel ni crasher le service OS
             Log.e(TAG, "Erreur inattendue dans onScreenCall (comportement fail-safe, appel autorisé): ${e.message}", e)
             respondToCall(callDetails, CallResponse.Builder().build())
+        } finally {
+            if (startNanos > 0L) {
+                val elapsedUs = (SystemClock.elapsedRealtimeNanos() - startNanos) / 1_000.0
+                Log.d(TAG, "[DEBUG_BENCH] onScreenCall_latency_us=%.2f".format(elapsedUs))
+            }
         }
     }
 }

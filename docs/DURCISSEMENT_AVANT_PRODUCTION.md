@@ -17,13 +17,14 @@
 | 7 | Connexion admin sans limitation de débit, `*.railway.app` autorisé | Élevée | Corrigé (verrouillage IP/compte + 2FA TOTP RFC 6238) | `admin_security.py`, `admin_2fa_views.py`, `totp.py`, `test_etag_and_2fa.py` |
 | 8 | Plantage Kotlin si le sel est absent (`SecretKeySpec` clé vide) | Moyenne (disponibilité) | Corrigé | `ShieldNetCallScreeningService.kt`, `ShieldNetDatabaseHelper.kt` |
 | 9 | Surconsommation bande passante & batterie en synchronisation | Moyenne (Green IT) | Corrigé (Cache conditionnel HTTP 304 ETag) | `views.py`, `api_service.dart`, `test_etag_and_2fa.py` |
-| 10 | Absence de mesures quantitatives du budget télécom (< 5 ms) | Élevée (Projet Synthèse) | Réalisé (Banc d'essais télécom p99 < 0.35 ms) | `benchmark_telecom_latency.py`, `telecom_latency_benchmark_test.dart` |
+| 10 | Absence de mesures quantitatives de latence télécom (objectif interne < 5 ms ; limite OS 5 s) | Élevée (Projet Synthèse) | Réalisé (Banc d'essais télécom p99 < 0.35 ms + instrumentation debug S24) | `benchmark_telecom_latency.py`, `telecom_latency_benchmark_test.dart` |
 | 11 | Exposition directe des tables Supabase via l'API PostgREST | Critique (CWE-284) | Corrigé (RLS forcé + révocation privilèges `anon`/`auth` + index B-Tree) | `20261106081000_enable_rls_and_restrict_permissions.sql`, `01_rls_security_test.sql` |
 | 12 | Absence de contrôle d'intégrité de l'environnement d'exécution mobile | Élevée (OWASP M8) | Corrigé (`DeviceIntegrityService` asynchrone non-bloquant) | `device_integrity_service.dart`, `device_integrity_service_test.dart` |
 | 13 | Risque de saccade UI (jank) lors de l'analyse heuristique SMS lourde | Moyenne (UX/Perf) | Corrigé (Déchargement Isolate dédié via `compute`) | `sms_phishing_detector.dart`, `sms_phishing_detector_isolate_test.dart` |
 | 14 | Latence excessive à la connexion mobile (cascade de timeouts locaux) | Élevée (UX & Réseau) | Corrigé (Priorisation Railway + `.env` assets bundle + timeouts 5s/8s) | `pubspec.yaml`, `api_client.dart` |
 | 15 | Exceptions Sentry du cycle de vie mobile (déconnexion & démontage) | Élevée (Stabilité UI) | Corrigé (Gestion sécurisée des Notifiers Riverpod & `safePop`) | `safe_state.dart`, `auth_notifier.dart`, `activity_page.dart` |
 | 16 | Cloisonnement Gestionnaire Web, Journal d'Audit & Sessions SOC | Élevée (CWE-269, CWE-778) | Corrigé (Moindre privilège superuser, AuditLog WORM, sessions 2h, rate limit) | `admin.py`, `admin_views.py`, `admin_security.py`, `test_web_manager_hardening.py` |
+| 17 | Conflit liste blanche / re-blocage, purge serveur, VoLTE/IMS & robocalls rotatifs | Élevée (Disponibilité & Loi 25) | Corrigé (Priorité blocage perso, empreintes liées sans PII, anti-rafale NPA-NXX) | `ShieldNetCallScreeningService.kt`, `database_helper.dart`, `call_blocking_invariants_test.dart` |
 
 ## 2. Détail des correctifs
 
@@ -73,7 +74,7 @@ Après :
 - `ALLOWED_HOSTS` ne contient plus `.railway.app` : seul le domaine exact injecté par Railway
   (`RAILWAY_PUBLIC_DOMAIN`) et les domaines du projet sont acceptés.
 - URL de l'admin non standard + honeypot sur `/admin/`.
-- **Double Authentification 2FA TOTP (RFC 6238 / NIST SP 800-63B) :**
+- **Double Authentification 2FA TOTP (RFC 6238) :**
   - Moteur cryptographique autonome dans `shield_api/totp.py` (CSPRNG 160 bits en Base32).
   - Comparaison en temps constant (`hmac.compare_digest` / CWE-208) pour éliminer les Timing Attacks.
   - Codes de secours à usage unique (Single-Use Backup Codes) hachés en SHA-256 (CWE-384).
@@ -93,13 +94,15 @@ légitime ; pour un filtre d'appels, la sécurité de l'utilisateur prime sur le
 - Côté mobile Flutter, `api_service.dart` intercepte le statut 304 et évite toute réécriture SQLite,
   réduisant la consommation de bande passante réseau de 100% et économisant la batterie de l'usager.
 
-### 2.8 Banc d'essais télécom & Respect du budget Android < 5 ms (constat 10)
+### 2.8 Banc d'essais télécom & Objectif de latence locale < 5 ms (constat 10)
 - Un banc d'essais expérimental a été formalisé via `benchmark_telecom_latency.py` (Python) et
-  `telecom_latency_benchmark_test.dart` (Dart Flutter).
+  `telecom_latency_benchmark_test.dart` (Dart Flutter), complété par une instrumentation debug
+  `SystemClock.elapsedRealtimeNanos()` dans `ShieldNetCallScreeningService.kt`.
 - Sur 1 000 appels synthétiques et 5 000 numéros en base, la latence médiane observée est de
   **0.0073 ms** (serveur) et **0.022 ms** (mobile), avec un $p99$ maximal de **0.320 ms**.
-- Le budget critique de 5.0 ms imposé par l'API Android `CallScreeningService` est respecté
-  à **100% sans aucun dépassement**, prouvant la faisabilité temps-réel de l'anonymisation HMAC-SHA256.
+- L'API Android `CallScreeningService` accorde une limite globale de **5 secondes (`5 000 ms`)** ;
+  notre objectif interne de `< 5,0 ms` pour le moteur de décision local est respecté à **100 %**,
+  confirmant la faisabilité temps-réel de la pseudonymisation HMAC-SHA256 (RFC 2104).
 
 ### 2.9 Durcissement RLS Supabase & Isolation PostgREST (constat 11)
 - **Constat :** L'API PostgREST exposait nativement les tables du schéma public, risquant des contournements d'authentification ou des fuites de données sans passer par le backend Django.
@@ -198,7 +201,11 @@ Conséquences :
   elle doivent être considérés comme publics ; la limitation de débit est la vraie protection.
 - **Le hachage des numéros est une pseudonymisation, pas une anonymisation.** L'espace des numéros
   nord-américains (~10^10) se parcourt rapidement : quiconque connaît le sel peut retrouver un
-  numéro à partir de son empreinte HMAC.
+  numéro à partir de son empreinte HMAC (RFC 2104).
+- **Seuil de blocage à un signalement en catégorie critique (décision de conception assumée) :**
+  Le modèle de réputation côté serveur utilise un **score additif** (`poids de catégorie + 15 × signalements`, borné à 100 ; le classifieur **bayésien** est réservé exclusivement à l'analyse des SMS dans `ai_engine.py`). Pour les catégories critiques (`fraud`, `phishing`, `financial_scam`), le poids initial fait qu'**un seul signalement suffit à classer et synchroniser un numéro** afin de stopper rapidement une campagne d'arnaque naissante. **Limite documentée :** ce choix expose à un risque de faux positif malveillant (signalement abusif d'un numéro légitime), mitigé par la liste blanche d'urgence locale, l'immunité des contacts du répertoire, la contestation citoyenne (`/api/v1/reports/safe/`) et le triage SOC. En déploiement grand public, ce seuil devra être relevé à un quorum de `≥ 3` signalements distincts avant diffusion globale.
+- **Données préchargées de démonstration :** Le fichier `ShieldNet/assets/data/preloaded_threat_intel.json` (259 entrées) est explicitement étiqueté `data_origin: "synthetic_demo"` (`is_synthetic: true`) et ne contient aucun `raw_number` en clair.
+- **Rotation des secrets (`HASH_SALT`) :** Toute rotation de `HASH_SALT` en production invalide les empreintes existantes dans `PhoneReputation` et SQLite local ; une telle rotation impose soit une réinitialisation contrôlée de la table `PhoneReputation`, soit une table de transition à double sel durant la fenêtre de migration.
 
 Pistes d'amélioration (hors périmètre du cours) :
 - remplacer la clé API statique par une attestation d'intégrité (Play Integrity API) ;
