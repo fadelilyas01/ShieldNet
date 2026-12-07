@@ -74,13 +74,9 @@ class CryptoUtils {
     if (kDebugMode) {
       return 'dev-local-hash-salt-test-do-not-use-in-prod';
     }
-    // Protection Zero-Crash en production (CWE-636) :
-    // Évite l'interruption brutale de l'application si le sel n'est pas fourni via --dart-define
-    const compiledFallback = String.fromEnvironment(
-      'FALLBACK_SALT',
-      defaultValue: 'shieldnet_telecom_production_salt_2026',
-    );
-    return compiledFallback;
+    // Fail-Secure en production (CWE-798) : aucun sel statique en dur n'est toléré en release.
+    // Le sel doit impérativement être fourni via --dart-define=HASH_SALT=... ou .env / Keystore.
+    return '';
   }
 
   static String hashPhoneNumber(String phoneNumber, {String? salt}) {

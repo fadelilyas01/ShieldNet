@@ -66,6 +66,7 @@ class MainActivity : FlutterFragmentActivity() {
                 }
                 timingsUs.sort()
                 val p50 = timingsUs[(iterations * 0.50).toInt().coerceAtMost(iterations - 1)]
+                val p90 = timingsUs[(iterations * 0.90).toInt().coerceAtMost(iterations - 1)]
                 val p95 = timingsUs[(iterations * 0.95).toInt().coerceAtMost(iterations - 1)]
                 val p99 = timingsUs[(iterations * 0.99).toInt().coerceAtMost(iterations - 1)]
                 val maxVal = timingsUs[iterations - 1]
@@ -73,8 +74,8 @@ class MainActivity : FlutterFragmentActivity() {
 
                 android.util.Log.i(
                     "ShieldNetBench",
-                    "S24_HARDWARE_BENCH N=$iterations | avg=%.3f ms | p50=%.3f ms (%.1f us) | p95=%.3f ms (%.1f us) | p99=%.3f ms (%.1f us) | max=%.3f ms"
-                        .format(avg / 1000.0, p50 / 1000.0, p50, p95 / 1000.0, p95, p99 / 1000.0, p99, maxVal / 1000.0)
+                    "S24_HARDWARE_BENCH N=$iterations | avg=%.3f ms | p50=%.3f ms | p90=%.3f ms | p95=%.3f ms | p99=%.3f ms | max=%.3f ms"
+                        .format(avg / 1000.0, p50 / 1000.0, p90 / 1000.0, p95 / 1000.0, p99 / 1000.0, maxVal / 1000.0)
                 )
             } catch (e: Exception) {
                 android.util.Log.e("ShieldNetBench", "Erreur benchmark matériel: ${e.message}", e)

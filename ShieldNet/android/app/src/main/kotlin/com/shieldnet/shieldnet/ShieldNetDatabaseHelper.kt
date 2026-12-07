@@ -90,7 +90,9 @@ object ShieldNetDatabaseHelper {
         return if (isDebuggable) {
             DEFAULT_SALT
         } else {
-            "shieldnet_telecom_production_salt_2026"
+            // Fail-Secure (CWE-798) : aucun sel de repli statique en release.
+            // Si le Keystore n'est pas encore initialisé, hashPhoneNumber() renvoie "" sans crash.
+            ""
         }
     }
 

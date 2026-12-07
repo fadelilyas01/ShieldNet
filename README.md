@@ -6,7 +6,7 @@
 [![Django](https://img.shields.io/badge/Django-5.x%20%7C%20DRF-092E20.svg?logo=django)](https://www.djangoproject.com)
 [![Telecom Latency](https://img.shields.io/badge/Latency%20p90-%3C%200.05%20ms-success.svg)](https://github.com/fadelilyas01/ShieldNet)
 [![Privacy](https://img.shields.io/badge/Privacy-HMAC%20RFC%202104%20(Loi%2025)-informational.svg)](https://github.com/fadelilyas01/ShieldNet)
-[![Security](https://img.shields.io/badge/Security-0%20CVE%20%7C%20Zero--Vulnerability-blueviolet.svg)](https://github.com/fadelilyas01/ShieldNet)
+[![Security](https://img.shields.io/badge/Security-Hardened%20(OWASP%20%2F%20CWE)-blueviolet.svg)](https://github.com/fadelilyas01/ShieldNet)
 
 **ShieldNet** est une suite de cybersécurité télécom mobile (Android & iOS) et un serveur d'intelligence des menaces (Django REST API) conçus pour bloquer en silence les appels frauduleux, les vagues d'usurpation régionale (*Neighbor Spoofing*) et les SMS d'hameçonnage sur le plan de numérotation nord-américain (+1, Québec, Canada et États-Unis).
 
@@ -26,8 +26,8 @@ flowchart TD
     D -- "Urgence" --> E["Autorisation Immédiate (Priorité Absolue)"]
     D -- "Blocage Perso" --> J["Rejet Silencieux (DisallowCall = true, RejectCall = true, SilenceCall = true)"]
     D -- "Autre" --> F["Normalisation E.164 (VoLTE/IMS) & Hachage HMAC-SHA256 (RFC 2104)"]
-    F --> G{"Présent dans le Filtre de Bloom / Cache SQLite WAL ?"}
-    G -- "Non Malveillant" --> H["Vérification Contacts / Heuristiques / STIR-SHAKEN"]
+    F --> G{"Présent dans le Cache Partagé / SQLite WAL Local ?"}
+    G -- "Non Malveillant" --> H["Vérification Liste Blanche / Contacts / Heuristiques / STIR-SHAKEN"]
     G -- "Spam / Fraude / Wangiri" --> J
     J --> K["Journalisation Locale Anonymisée & Incrément Métrique Citoyenne"]
 ```
@@ -52,8 +52,8 @@ Les résultats du benchmark automatisé sur 1 000 appels simulés (`telecom_late
 
 ## 3. Architecture & Fonctionnalités Clés
 
-### Filtrage Natif Temps Réel (< 0,05 ms) & Mode Hors-Ligne
-- **Android (`ShieldNetCallScreeningService` en Kotlin)** : Interception système au niveau `TelecomManager` avant la première sonnerie, appuyée sur un filtre de Bloom probabiliste en mémoire vive (< 0,1 ms) et une base SQLite locale en mode `WAL` (*Write-Ahead Logging*, < 1,5 ms).
+### Filtrage Natif Temps Réel & Mode Hors-Ligne
+- **Android (`ShieldNetCallScreeningService` en Kotlin)** : Interception système au niveau `TelecomManager` avant la première sonnerie, appuyée sur un cache mémoire partagé (`synced_blocked_numbers` sans numéro en clair) et une base SQLite locale en mode `WAL` (*Write-Ahead Logging*). Le filtre de Bloom probabiliste en mémoire vive est utilisé côté Flutter (`BlacklistRepositoryImpl`) pour accélérer les vérifications manuelles dans l'interface.
 - **iOS (`CallDirectoryHandler` en Swift)** : Extension native `CXCallDirectoryProvider` (CallKit) pour le blocage et l'identification hors-ligne des numéros malveillants.
 - **Tuile de Configuration Rapide Android (`ShieldNetTileService`) & Widget d'accueil (`ShieldNetAppWidgetProvider`)** : Activation en un geste du **Mode Bouclier Strict** (Contacts Uniquement) depuis le volet de notifications Android.
 - **Immunité Prioritaire des Urgences & Proches** : Les services d'urgence (`911`, `811` Info-Santé, `988`, `211`, `311`, `511`) et lignes institutionnelles sont autorisés en priorité absolue ; les contacts du répertoire sont préservés (sauf blocage manuel explicite de l'utilisateur).
@@ -181,7 +181,7 @@ flutter run
 
 | Méthode | Endpoint | Description |
 |---|---|---|
-| `POST` | `/api/v1/auth/register/` | Inscription utilisateur (courriel, mot de passe Argon2id, juridiction) |
+| `POST` | `/api/v1/auth/register/` | Inscription utilisateur (courriel, mot de passe PBKDF2-SHA256 Django 5, juridiction) |
 | `POST` | `/api/v1/auth/login/` | Connexion et émission de jetons JWT (Access + Refresh) |
 | `POST` | `/api/v1/auth/google/` & `/apple/` | Authentification OAuth2 Google et Sign in with Apple |
 | `POST` | `/api/v1/auth/email/send-otp/` | Envoi d'un code OTP à 6 chiffres par courriel (anti-brute force) |

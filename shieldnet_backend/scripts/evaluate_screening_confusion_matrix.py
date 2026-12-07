@@ -190,17 +190,20 @@ def build_datasets() -> Tuple[List[str], List[str], List[str], List[str], Set[st
         "+18002678097", "+18009598281", "+18002676299",
     ]
 
-    # 2. 100 appels légitimes réalistes (JAMAIS de NXX=555, JAMAIS dans le cache blacklist)
+    # 2. 200 appels légitimes réalistes (JAMAIS de NXX=555, JAMAIS dans le cache blacklist)
     valid_npas = ["514", "438", "418", "581", "450", "819", "873", "613", "416", "647"]
     valid_nxxs = ["234", "342", "478", "621", "739", "842", "913", "286", "394", "682"]
     legitimate: List[str] = []
     seen_legit: Set[str] = set()
-    # Inclure 10 voisins légitimes (même préfixe 819-342 que USER_PHONE) pour tester les faux positifs
-    for line in ["4182", "7295", "6048", "9317", "2851", "5409", "8173", "3624", "7940", "1586"]:
+    # Inclure 20 voisins légitimes (même préfixe 819-342 que USER_PHONE) pour tester les faux positifs
+    for line in [
+        "4182", "7295", "6048", "9317", "2851", "5409", "8173", "3624", "7940", "1586",
+        "4927", "8361", "2745", "6193", "9504", "3812", "7064", "5289", "1473", "8620",
+    ]:
         num = f"+1819342{line}"
         legitimate.append(num)
         seen_legit.add(num)
-    while len(legitimate) < 100:
+    while len(legitimate) < 200:
         npa = rng.choice(valid_npas)
         nxx = rng.choice(valid_nxxs)
         line = f"{rng.randint(1000, 9999)}"
@@ -210,10 +213,10 @@ def build_datasets() -> Tuple[List[str], List[str], List[str], List[str], Set[st
         legitimate.append(num)
         seen_legit.add(num)
 
-    # 3. 50 menaces connues (présentes dans le cache blacklist, disjointes des légitimes)
+    # 3. 100 menaces connues (présentes dans le cache blacklist, disjointes des légitimes)
     known_threats: List[str] = []
     blacklist_hashes: Set[str] = set()
-    while len(known_threats) < 50:
+    while len(known_threats) < 100:
         npa = rng.choice(valid_npas)
         nxx = rng.choice(["291", "384", "492", "715", "863"])
         line = f"{rng.randint(1000, 9999)}"
@@ -223,20 +226,27 @@ def build_datasets() -> Tuple[List[str], List[str], List[str], List[str], Set[st
         known_threats.append(num)
         blacklist_hashes.add(hmac_hash(num))
 
-    # 4. 50 menaces inconnues (HORS cache blacklist : Wangiri + spoofing/heuristiques combinées + robocalls furtifs)
+    # 4. 100 menaces inconnues (HORS cache blacklist : Wangiri + spoofing/heuristiques combinées + robocalls furtifs)
     unknown_threats: List[str] = []
-    # 15 Wangiri surtaxés
-    for prefix in ["247", "290", "881", "882", "883", "870", "676", "685", "674", "688", "232", "252", "220", "235", "387"]:
+    # 30 Wangiri surtaxés
+    wangiri_prefixes = ["247", "290", "881", "882", "883", "870", "676", "685", "674", "688", "232", "252", "220", "235", "387"]
+    for idx in range(30):
+        prefix = wangiri_prefixes[idx % len(wangiri_prefixes)]
         unknown_threats.append(f"+{prefix}{rng.randint(1000000, 9999999)}")
-    # 15 Formats NANP impossibles + motif VoIP/entropie
-    for i in range(15):
-        unknown_threats.append(f"+1514555{i % 10}{i % 10}{i % 10}{i % 10}")
-    # 10 Neighbor spoofing + motif arithmétique ou faible entropie
-    for suffix in ["1111", "2222", "3333", "4444", "5555", "1234", "4567", "6789", "9876", "8888"]:
+    # 30 Formats NANP impossibles + motif VoIP/entropie
+    for i in range(30):
+        d = i % 10
+        npa = valid_npas[i % len(valid_npas)]
+        unknown_threats.append(f"+1{npa}555{d}{d}{d}{d}")
+    # 20 Neighbor spoofing + motif arithmétique ou faible entropie
+    for suffix in [
+        "1111", "2222", "3333", "4444", "5555", "6666", "7777", "8888", "9999", "0000",
+        "1234", "2345", "3456", "4567", "5678", "6789", "9876", "8765", "7654", "6543",
+    ]:
         unknown_threats.append(f"+1819342{suffix}")
-    # 10 Robocalls furtifs (numéros ordinaires non encore signalés : faux négatifs attendus sans base serveur)
-    for line in ["4827", "9153", "6304", "2749", "8516", "3962", "7418", "5093", "1684", "9275"]:
-        unknown_threats.append(f"+1418629{line}")
+    # 20 Robocalls furtifs (numéros ordinaires non encore signalés : faux négatifs attendus sans base serveur)
+    for idx in range(20):
+        unknown_threats.append(f"+1418629{rng.randint(1000, 9999)}")
 
     return emergencies, legitimate, known_threats, unknown_threats, blacklist_hashes
 
@@ -294,7 +304,7 @@ def main() -> None:
         print(f"   Details FP : {fp_details}")
     print(f"3. Menaces connues en cache (N={len(known_threats)}) : TP={tp_known}, FN={fn_known} (Rappel={tp_known/len(known_threats)*100:.1f}%)")
     print(f"4. Menaces inconnues hors-cache (N={len(unknown_threats)}) : TP={tp_unknown}, FN={fn_unknown} (Rappel zero-day={tp_unknown/len(unknown_threats)*100:.1f}%)")
-    print("--- MATRICE DE CONFUSION GLOBALE (N=200) ---")
+    print(f"--- MATRICE DE CONFUSION GLOBALE (N={len(legitimate) + len(known_threats) + len(unknown_threats)}) ---")
     print(f"TP={tp} | FP={fp} | TN={tn} | FN={fn}")
     print(f"Precision={precision*100:.2f}% | Rappel={recall*100:.2f}% | F1={f1*100:.2f}% | Taux Faux Positifs={fpr*100:.2f}%")
 
