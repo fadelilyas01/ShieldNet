@@ -1,7 +1,7 @@
 # ShieldNet — Protection Télécom Mobile & Respect de la Vie Privée
 
 [![CI/CD Pipeline](https://github.com/fadelilyas01/ShieldNet/actions/workflows/ci.yml/badge.svg)](https://github.com/fadelilyas01/ShieldNet/actions/workflows/ci.yml)
-[![Tests Passing](https://img.shields.io/badge/Tests-421%2F421%20Passed-brightgreen.svg)](https://github.com/fadelilyas01/ShieldNet)
+[![Tests Passing](https://img.shields.io/badge/Tests-434%2F434%20Passed-brightgreen.svg)](https://github.com/fadelilyas01/ShieldNet)
 [![Flutter](https://img.shields.io/badge/Flutter-3.27%2B-blue.svg?logo=flutter)](https://flutter.dev)
 [![Django](https://img.shields.io/badge/Django-5.x%20%7C%20DRF-092E20.svg?logo=django)](https://www.djangoproject.com)
 [![Telecom Latency](https://img.shields.io/badge/Latency%20p90-%3C%200.05%20ms-success.svg)](https://github.com/fadelilyas01/ShieldNet)
@@ -10,7 +10,7 @@
 
 **ShieldNet** est une suite de cybersécurité télécom mobile (Android & iOS) et un serveur d'intelligence des menaces (Django REST API) conçus pour bloquer en silence les appels frauduleux, les vagues d'usurpation régionale (*Neighbor Spoofing*) et les SMS d'hameçonnage sur le plan de numérotation nord-américain (+1, Québec, Canada et États-Unis).
 
-Conçu selon le principe de **Privacy by Design** (conformité avec la **Loi 25 du Québec**, la **LPRPDE/PIPEDA** canadienne et la **TCPA** américaine), ShieldNet ne téléverse **ni le carnet d'adresses ni aucun numéro de téléphone en clair** vers le serveur distant. Les décisions de filtrage sont exécutées localement sur l'appareil en **moins de 0,05 ms en banc synthétique** (et ~12 ms bout-en-bout mesurés sur Samsung Galaxy S24 via Android Telecom), très largement sous la limite système de **5 secondes** imposée par l'API Android `CallScreeningService` (avec un objectif d'ingénierie interne fixé à `< 5,0 ms` pour le cœur de décision local).
+Conçu selon le principe de **Privacy by Design** (conformité avec la **Loi 25 du Québec**, la **LPRPDE/PIPEDA** canadienne et la **TCPA** américaine), ShieldNet ne téléverse **ni le carnet d'adresses ni aucun numéro de téléphone en clair** vers le serveur distant. Les décisions de filtrage sont exécutées localement sur l'appareil en **moins de 0,05 ms en banc synthétique** (et **14,2 ms** bout-en-bout mesurés sur Samsung Galaxy S24 via Android Telecom), très largement sous la limite système de **5 secondes** imposée par l'API Android `CallScreeningService` (avec un objectif d'ingénierie interne fixé à `< 5,0 ms` pour le cœur de décision local).
 
 ---
 
@@ -125,7 +125,7 @@ ShieldNet/
 ├── docker-compose.yml                # Environnement conteneurisé local (PostgreSQL, Redis, Backend)
 ├── railway.toml                      # Configuration de déploiement et sondes de santé Railway.app
 ├── start-dev.ps1                     # Script de démarrage rapide du serveur de développement et liaison ADB USB
-└── test-all.ps1                      # Script d'exécution globale des 421 tests et de l'analyse statique
+└── test-all.ps1                      # Script d'exécution globale des 434 tests et de l'analyse statique
 ```
 
 ---
@@ -202,6 +202,7 @@ Le projet maintient une suite de tests automatisés complète ainsi qu'une analy
 
 - **221 tests Backend (`python manage.py test`)** : API REST, authentification JWT/OAuth/OTP, consensus citoyen, arbitrage IA, immunité institutionnelle, détection de spoofing, WAF embarqué, pièges honeypot, limitation de débit (throttling), immuabilité WORM des journaux d'audit, moindre privilège SOC / superuser, masquage des erreurs CWE-209, idempotence, conformité Loi 25 et Sentry Zero-PII.
 - **200 tests Mobile (`flutter test`)** : Filtrage d'appels natif, invariants VoLTE/IMS & blocage atomique, validation E.164/NANP, détection de *Neighbor Spoofing*, hachage HMAC-SHA256, benchmark sous les 0,05 ms, biométrie matérielle, cycle de vie sécurisé (Zero-Crash Lifecycle post-dispose), erreurs conviviales sans jargon et matrice **Zero-Overflow sur 72 scénarios d'écran et d'accessibilité (1.0x, 1.22x Mode Aînés, 1.40x)**.
+- **13 tests Natifs Android Kotlin JVM (`gradlew :app:testDebugUnitTest`)** : Normalisation VoLTE/IMS, génération des variantes sans PII, confidentialité `CallScreeningService`, détection de rafales NPA-NXX et extensions sécurisées `SharedPreferences`.
 
 Exécuter toute la suite de validation en une seule commande :
 ```powershell
