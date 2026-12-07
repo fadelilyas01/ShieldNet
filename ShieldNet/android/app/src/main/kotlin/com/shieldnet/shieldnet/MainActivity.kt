@@ -23,6 +23,65 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingRoleResult: MethodChannel.Result? = null
     private val REQUEST_ROLE_CODE = 1001
 
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        maybeRunDebugLatencyBenchmark(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        maybeRunDebugLatencyBenchmark(intent)
+    }
+
+    /**
+     * Exécute un banc de latence matériel (N=250) sur le pipeline de filtrage local
+     * UNIQUEMENT en build debug lorsque l'extra d'intent `run_latency_bench=true` est fourni via ADB.
+     */
+    private fun maybeRunDebugLatencyBenchmark(intent: Intent?) {
+        val isDebug = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (!isDebug || intent?.getBooleanExtra("run_latency_bench", false) != true) return
+
+        Thread {
+            try {
+                // Warmup du Keystore et du fichier SQLite (5 passages hors mesure)
+                val samples = listOf(
+                    "+18198097469",
+                    "tel:+15142345678;phone-context=+1",
+                    "4386219842@ims.mnc490.mcc302.3gppnetwork.org",
+                    "+14187394812",
+                    "911"
+                )
+                repeat(5) { i ->
+                    ShieldNetDatabaseHelper.evaluateNumberBlockStatus(applicationContext, samples[i % samples.size])
+                }
+
+                val iterations = 250
+                val timingsUs = DoubleArray(iterations)
+                for (i in 0 until iterations) {
+                    val num = samples[i % samples.size]
+                    val t0 = android.os.SystemClock.elapsedRealtimeNanos()
+                    ShieldNetDatabaseHelper.evaluateNumberBlockStatus(applicationContext, num)
+                    val t1 = android.os.SystemClock.elapsedRealtimeNanos()
+                    timingsUs[i] = (t1 - t0) / 1_000.0
+                }
+                timingsUs.sort()
+                val p50 = timingsUs[(iterations * 0.50).toInt().coerceAtMost(iterations - 1)]
+                val p95 = timingsUs[(iterations * 0.95).toInt().coerceAtMost(iterations - 1)]
+                val p99 = timingsUs[(iterations * 0.99).toInt().coerceAtMost(iterations - 1)]
+                val maxVal = timingsUs[iterations - 1]
+                val avg = timingsUs.average()
+
+                android.util.Log.i(
+                    "ShieldNetBench",
+                    "S24_HARDWARE_BENCH N=$iterations | avg=%.3f ms | p50=%.3f ms (%.1f us) | p95=%.3f ms (%.1f us) | p99=%.3f ms (%.1f us) | max=%.3f ms"
+                        .format(avg / 1000.0, p50 / 1000.0, p50, p95 / 1000.0, p95, p99 / 1000.0, p99, maxVal / 1000.0)
+                )
+            } catch (e: Exception) {
+                android.util.Log.e("ShieldNetBench", "Erreur benchmark matériel: ${e.message}", e)
+            }
+        }.start()
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 

@@ -40,4 +40,32 @@ Dans une architecture de sécurité téléphonique mobile Android, le service sy
    Grâce à la prise en charge de l'en-tête `If-None-Match`, un terminal mobile déjà synchronisé ne télécharge aucun octet lors des cycles de rafraîchissement d'arrière-plan, préservant ainsi l'autonomie de la batterie et réduisant les coûts de bande passante réseau.
 
 ---
-*Rapport généré automatiquement par le banc d'essais `shieldnet_backend/scripts/benchmark_telecom_latency.py`.*
+
+## 4. Mesures Matérielles Réelles sur Samsung Galaxy S24 (`SM-S921W`, Android 17 / API 37)
+
+Afin de confronter le banc synthétique à la réalité d'un terminal physique (incluant normalisation VoLTE/IMS, hachage HMAC-SHA256 RFC 2104 et ouverture/lecture/fermeture SQLite WAL sur stockage flash), **250 passages** ont été exécutés directement sur le Galaxy S24 via `SystemClock.elapsedRealtimeNanos()` (`MainActivity.kt` / tag `ShieldNetBench`) :
+
+| Métrique Matérielle (Galaxy S24, $N = 250$) | Valeur Mesurée Réelle | Limite OS Android (`CallScreeningService`) |
+| :--- | :---: | :---: |
+| **Moyenne (`avg`)** | **2,382 ms** | `5 000 ms` (5 s) |
+| **Médiane (`p50`)** | **2,945 ms** (`2 944,6 µs`) | `5 000 ms` (5 s) |
+| **95ᵉ percentile (`p95`)** | **5,026 ms** (`5 026,1 µs`) | `5 000 ms` (5 s) |
+| **99ᵉ percentile (`p99`)** | **8,238 ms** (`8 237,8 µs`) | `5 000 ms` (5 s) |
+| **Maximum observé (`max`)** | **10,553 ms** | `5 000 ms` (5 s) |
+| **Empreinte disque SQLite locale** | **148 Ko** (`116 Ko` `.db` + `32 Ko` `-shm` + `0 o` `-wal`) | Négligeable |
+| **Consommation batterie (`dumpsys batterystats`, 4h31)** | **1,03 mAh** (`0,026 %` de 3 900 mAh / `0,095 %` du drain) | Négligeable |
+
+---
+
+## 5. Matrice de Confusion (Jeux Séparés du Cache, Sans Numéros `555` Légitimes)
+
+Résultats produits par `shieldnet_backend/scripts/evaluate_screening_confusion_matrix.py` (aucun chevauchement entre le cache blacklist et les appels légitimes ; aucun numéro `555` dans le jeu légitime ; urgences rapportées séparément) :
+
+- **Urgences & lignes d'État (rapportées à part, $N = 10$)** : `0 / 10` bloqués (`0,0 %`).
+- **Appels légitimes hors-cache ($N = 100$, dont 10 voisins même `NPA-NXX`)** : `TN = 100`, `FP = 0` (**Taux de faux positifs = `0,00 %`**).
+- **Menaces connues en cache ($N = 50$)** : `TP = 50`, `FN = 0` (**Rappel = `100,0 %`**).
+- **Menaces inconnues hors-cache *zero-day* ($N = 50$)** : `TP = 30`, `FN = 20` (**Rappel *zero-day* = `60,0 %`**).
+- **Matrice globale ($N = 200$)** : `TP = 80`, `FP = 0`, `TN = 100`, `FN = 20` → **Précision = `100,00 %`**, **Rappel = `80,00 %`**, **F1 = `88,89 %`**, **FPR = `0,00 %`**.
+
+---
+*Rapport complété avec les mesures matérielles réelles Galaxy S24 (`ShieldNetBench`) et `evaluate_screening_confusion_matrix.py`.*
