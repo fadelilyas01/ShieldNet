@@ -192,7 +192,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   Future<void> _openAdminConsole({required bool isSuperAdmin}) async {
     final isEn = ref.read(localeProvider).languageCode == 'en';
-    final canAuth = await _biometricService.isDeviceSupported();
+    final canAuth = await _biometricService.isBiometricsAvailable();
     if (canAuth) {
       final ok = await _biometricService.authenticate(
         reason: isEn

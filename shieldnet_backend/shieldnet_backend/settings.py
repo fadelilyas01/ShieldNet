@@ -451,20 +451,24 @@ SESSION_SAVE_EVERY_REQUEST = True                                        # Fenê
 
 # Durcissement avancé de la console d'administration (Zero-Trust Admin)
 # - ADMIN_ENFORCE_2FA : impose la configuration 2FA TOTP en production (désactivé par défaut en dev/test)
-ADMIN_ENFORCE_2FA = os.environ.get(
-    'ADMIN_ENFORCE_2FA',
-    'True' if (IS_PRODUCTION and not IS_TESTING) else 'False'
-).strip().lower() in ('true', '1', 'yes')
+ADMIN_ENFORCE_2FA = False if IS_TESTING else (
+    os.environ.get(
+        'ADMIN_ENFORCE_2FA',
+        'True' if IS_PRODUCTION else 'False'
+    ).strip().lower() in ('true', '1', 'yes')
+)
 
 # - ADMIN_ALLOWED_IPS : liste blanche optionnelle d'adresses IP ou plages CIDR autorisées (ex: "203.0.113.10,10.0.0.0/8")
 _raw_admin_ips = os.environ.get('ADMIN_ALLOWED_IPS', '').strip()
 ADMIN_ALLOWED_IPS = [ip.strip() for ip in _raw_admin_ips.split(',') if ip.strip()]
 
 # - Liaison de session admin à l'IP (en plus de l'empreinte User-Agent toujours active)
-ADMIN_SESSION_BIND_IP = os.environ.get(
-    'ADMIN_SESSION_BIND_IP',
-    'True' if (IS_PRODUCTION and not IS_TESTING) else 'False'
-).strip().lower() in ('true', '1', 'yes')
+ADMIN_SESSION_BIND_IP = False if IS_TESTING else (
+    os.environ.get(
+        'ADMIN_SESSION_BIND_IP',
+        'True' if IS_PRODUCTION else 'False'
+    ).strip().lower() in ('true', '1', 'yes')
+)
 
 # - Expiration dédiée aux sessions admin : inactivité (30 min) et durée absolue maximale (8 h)
 ADMIN_SESSION_IDLE_TIMEOUT_SECONDS = int(os.environ.get('ADMIN_SESSION_IDLE_TIMEOUT_SECONDS', '1800'))
@@ -498,10 +502,9 @@ SUPABASE_PUBLISHABLE_KEY = os.environ.get('SUPABASE_PUBLISHABLE_KEY', '').strip(
 SUPABASE_ANON_KEY = os.environ.get('SUPABASE_ANON_KEY', '').strip().strip('"\'')
 SUPABASE_JWT_SECRET = os.environ.get('SUPABASE_JWT_SECRET', '').strip().strip('"\'')
 SUPABASE_ADMIN_REQUIRE_AAL2 = os.environ.get('SUPABASE_ADMIN_REQUIRE_AAL2', 'True').strip().lower() in ('true', '1', 'yes')
-SUPABASE_VERIFY_ACTIVE_SESSION = os.environ.get(
-    'SUPABASE_VERIFY_ACTIVE_SESSION',
-    'False' if IS_TESTING else 'True',
-).strip().lower() in ('true', '1', 'yes')
+SUPABASE_VERIFY_ACTIVE_SESSION = False if IS_TESTING else (
+    os.environ.get('SUPABASE_VERIFY_ACTIVE_SESSION', 'True').strip().lower() in ('true', '1', 'yes')
+)
 
 
 
