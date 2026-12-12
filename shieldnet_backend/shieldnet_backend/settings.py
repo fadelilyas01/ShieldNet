@@ -371,10 +371,12 @@ REST_FRAMEWORK = {
 }
 
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(hours=2),  # Durcissement sécurité : 2h au lieu de 7 jours (CWE-613)
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=30),
+    # Durcissement rotation & durée de vie courte des jetons (Global Rule #6 / CWE-613)
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=int(os.environ.get('JWT_ACCESS_TOKEN_MINUTES', '15'))),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=int(os.environ.get('JWT_REFRESH_TOKEN_DAYS', '7'))),
     'ROTATE_REFRESH_TOKENS': True,
     'BLACKLIST_AFTER_ROTATION': True,
+    'UPDATE_LAST_LOGIN': True,
 }
 
 SPECTACULAR_SETTINGS = {
@@ -447,6 +449,60 @@ SESSION_COOKIE_AGE = int(os.environ.get('SESSION_COOKIE_AGE', '7200'))  # 2 heur
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True                                   # Expiration immédiate à la fermeture du navigateur
 SESSION_SAVE_EVERY_REQUEST = True                                        # Fenêtre d'expiration glissante sur action active
 
+# Durcissement avancé de la console d'administration (Zero-Trust Admin)
+# - ADMIN_ENFORCE_2FA : impose la configuration 2FA TOTP en production (désactivé par défaut en dev/test)
+ADMIN_ENFORCE_2FA = os.environ.get(
+    'ADMIN_ENFORCE_2FA',
+    'True' if (IS_PRODUCTION and not IS_TESTING) else 'False'
+).strip().lower() in ('true', '1', 'yes')
+
+# - ADMIN_ALLOWED_IPS : liste blanche optionnelle d'adresses IP ou plages CIDR autorisées (ex: "203.0.113.10,10.0.0.0/8")
+_raw_admin_ips = os.environ.get('ADMIN_ALLOWED_IPS', '').strip()
+ADMIN_ALLOWED_IPS = [ip.strip() for ip in _raw_admin_ips.split(',') if ip.strip()]
+
+# - Liaison de session admin à l'IP (en plus de l'empreinte User-Agent toujours active)
+ADMIN_SESSION_BIND_IP = os.environ.get(
+    'ADMIN_SESSION_BIND_IP',
+    'True' if (IS_PRODUCTION and not IS_TESTING) else 'False'
+).strip().lower() in ('true', '1', 'yes')
+
+# - Expiration dédiée aux sessions admin : inactivité (30 min) et durée absolue maximale (8 h)
+ADMIN_SESSION_IDLE_TIMEOUT_SECONDS = int(os.environ.get('ADMIN_SESSION_IDLE_TIMEOUT_SECONDS', '1800'))
+ADMIN_SESSION_MAX_AGE_SECONDS = int(os.environ.get('ADMIN_SESSION_MAX_AGE_SECONDS', '28800'))
+
+# - Clé dédiée optionnelle pour le chiffrement au repos des secrets TOTP (dérivation HMAC-SHA256 de SECRET_KEY sinon)
+TOTP_ENCRYPTION_KEY = os.environ.get('TOTP_ENCRYPTION_KEY', '').strip().strip('"\'')
+
+# - Configuration de la section Soutien & Financement Communautaire (100% Gratuit, zéro secret en dur)
+DONATION_MONTHLY_GOAL_CAD = int(os.environ.get('DONATION_MONTHLY_GOAL_CAD', '60'))
+DONATION_MONTHLY_RAISED_CAD = int(os.environ.get('DONATION_MONTHLY_RAISED_CAD', '0'))
+DONATION_STRIPE_URL = os.environ.get('DONATION_STRIPE_URL', '').strip().strip('"\'')
+DONATION_STRIPE_TIER_SMALL_URL = os.environ.get('DONATION_STRIPE_TIER_SMALL_URL', '').strip().strip('"\'')
+DONATION_STRIPE_TIER_MEDIUM_URL = os.environ.get('DONATION_STRIPE_TIER_MEDIUM_URL', '').strip().strip('"\'')
+DONATION_STRIPE_TIER_LARGE_URL = os.environ.get('DONATION_STRIPE_TIER_LARGE_URL', '').strip().strip('"\'')
+DONATION_KOFI_URL = os.environ.get('DONATION_KOFI_URL', '').strip().strip('"\'')
+DONATION_GITHUB_SPONSORS_URL = os.environ.get('DONATION_GITHUB_SPONSORS_URL', '').strip().strip('"\'')
+DONATION_SUPPORTERS_COUNT = int(os.environ.get('DONATION_SUPPORTERS_COUNT', '0'))
+
+# - Stripe Checkout (Apple Pay, Google Pay & Carte) — zéro secret en dur (CWE-798)
+STRIPE_SECRET_KEY = os.environ.get('STRIPE_SECRET_KEY', '').strip().strip('"\'')
+STRIPE_WEBHOOK_SECRET = os.environ.get('STRIPE_WEBHOOK_SECRET', '').strip().strip('"\'')
+APPLE_PAY_DOMAIN_ASSOCIATION = os.environ.get('APPLE_PAY_DOMAIN_ASSOCIATION', '').strip()
+
+# - Alertes d'incidents de sécurité SOC (Webhook Slack / Discord / Teams HTTPS uniquement)
+SECURITY_ALERT_WEBHOOK_URL = os.environ.get('SECURITY_ALERT_WEBHOOK_URL', '').strip().strip('"\'')
+
+# - Configuration Supabase Auth Zero-Trust pour Admin & Manager (JWKS / AAL2 / Vérification de session)
+SUPABASE_URL = os.environ.get('SUPABASE_URL', '').strip().strip('"\'').rstrip('/')
+SUPABASE_PUBLISHABLE_KEY = os.environ.get('SUPABASE_PUBLISHABLE_KEY', '').strip().strip('"\'')
+SUPABASE_ANON_KEY = os.environ.get('SUPABASE_ANON_KEY', '').strip().strip('"\'')
+SUPABASE_JWT_SECRET = os.environ.get('SUPABASE_JWT_SECRET', '').strip().strip('"\'')
+SUPABASE_ADMIN_REQUIRE_AAL2 = os.environ.get('SUPABASE_ADMIN_REQUIRE_AAL2', 'True').strip().lower() in ('true', '1', 'yes')
+SUPABASE_VERIFY_ACTIVE_SESSION = os.environ.get(
+    'SUPABASE_VERIFY_ACTIVE_SESSION',
+    'False' if IS_TESTING else 'True',
+).strip().lower() in ('true', '1', 'yes')
+
 
 
 # Middleware d'en-tête de versioning et d'observabilité
@@ -468,6 +524,7 @@ class APIVersionHeaderMiddleware:
                 "connect-src 'self'; "
                 "object-src 'none'; "
                 "base-uri 'self'; "
+                "form-action 'self'; "
                 "frame-ancestors 'none';"
             )
         if not response.has_header('Permissions-Policy'):
@@ -476,6 +533,10 @@ class APIVersionHeaderMiddleware:
             response['X-Content-Type-Options'] = 'nosniff'
         if not response.has_header('Referrer-Policy'):
             response['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+        # Suppression des en-têtes de fingerprinting serveur (CWE-200)
+        for fingerprint_header in ('Server', 'X-Powered-By'):
+            if response.has_header(fingerprint_header):
+                del response[fingerprint_header]
         return response
 
 

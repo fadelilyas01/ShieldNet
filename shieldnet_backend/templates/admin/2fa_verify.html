@@ -143,7 +143,7 @@
         <a href="{% url 'admin:logout' %}">Revenir à l'écran de connexion</a>
       </div>
     {% else %}
-      <form method="POST" action="{% url 'admin-2fa-verify' %}">
+      <form method="POST" action="{% url 'admin-2fa-verify' %}" id="twofa-verify-form">
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ next }}">
         <div class="form-group">
@@ -155,13 +155,31 @@
             maxlength="8"
             placeholder="000000"
             autocomplete="one-time-code"
+            autocapitalize="characters"
+            spellcheck="false"
             inputmode="numeric"
             autofocus
             required
           >
         </div>
-        <button type="submit" class="btn-submit">Valider l'accès sécurisé</button>
+        <button type="submit" class="btn-submit" id="twofa-submit-btn">Valider l'accès sécurisé</button>
       </form>
+      <script>
+        (function () {
+          var form = document.getElementById('twofa-verify-form');
+          var btn = document.getElementById('twofa-submit-btn');
+          if (form && btn) {
+            form.addEventListener('submit', function () {
+              if (!btn.disabled) {
+                btn.disabled = true;
+                btn.style.opacity = '0.75';
+                btn.style.cursor = 'not-allowed';
+                btn.textContent = 'Vérification en cours...';
+              }
+            });
+          }
+        })();
+      </script>
 
       <div class="footer-actions">
         <span>Connecté en tant que <strong>{{ user.username }}</strong></span>

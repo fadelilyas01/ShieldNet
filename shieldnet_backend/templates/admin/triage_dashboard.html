@@ -172,11 +172,21 @@
     </form>
   </div>
 
+  <!-- Barre d'actions en masse (raccourcis : B bloquer, W autoriser) -->
+  <div id="bulk-action-bar" style="display:none;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 16px;margin-bottom:14px;border-radius:10px;background:rgba(37,99,235,0.12);border:1px solid rgba(59,130,246,0.35);">
+    <span style="font-size:13px;font-weight:700;"><span id="bulk-selected-count">0</span> signalement(s) sélectionné(s) <span style="font-weight:400;opacity:0.8;">(Raccourcis : B = Bloquer, W = Autoriser)</span></span>
+    <div style="display:flex;gap:8px;">
+      <button type="button" class="triage-action-btn triage-btn-block" onclick="executeBulkTriage('escalate_block')">Bloquer la sélection</button>
+      <button type="button" class="triage-action-btn triage-btn-whitelist" onclick="executeBulkTriage('dismiss_safe')">Autoriser la sélection</button>
+    </div>
+  </div>
+
   <!-- Tableau Principal de Triage -->
   <div class="triage-panel">
     <table class="triage-table">
       <thead>
         <tr>
+          <th style="width:36px;"><input type="checkbox" id="select-all-triage" aria-label="Tout sélectionner" onchange="toggleAllTriageSelection(this.checked)"></th>
           <th>Horodatage</th>
           <th>Empreinte SHA-256</th>
           <th>Catégorie</th>
@@ -188,6 +198,7 @@
       <tbody>
         {% for item in triage_items %}
         <tr id="triage-row-{{ item.report.id }}">
+          <td><input type="checkbox" class="triage-select-cb" value="{{ item.report.id }}" aria-label="Sélectionner le signalement" onchange="updateBulkSelectionBar()"></td>
           <td class="mono" style="font-size: 11px;">
             {{ item.report.created_at|date:"d/m/Y H:i" }}
           </td>
@@ -244,7 +255,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="6">
+          <td colspan="7">
             <div class="soc-empty-state" style="padding: 40px 16px;">
               <div class="soc-empty-icon-wrap">
                 <i data-lucide="inbox" style="width:24px;height:24px;color:var(--text-muted);"></i>
@@ -309,6 +320,52 @@ function copyTextToClipboard(text, btn) {
     copyToClipboard(text, btn);
   }
 }
+
+function getSelectedTriageIds() {
+  return Array.from(document.querySelectorAll('.triage-select-cb:checked')).map(cb => cb.value);
+}
+
+function updateBulkSelectionBar() {
+  const ids = getSelectedTriageIds();
+  const bar = document.getElementById('bulk-action-bar');
+  const countEl = document.getElementById('bulk-selected-count');
+  if (bar && countEl) {
+    countEl.textContent = String(ids.length);
+    bar.style.display = ids.length > 0 ? 'flex' : 'none';
+  }
+}
+
+function toggleAllTriageSelection(checked) {
+  document.querySelectorAll('.triage-select-cb').forEach(cb => { cb.checked = checked; });
+  updateBulkSelectionBar();
+}
+
+function executeBulkTriage(action) {
+  const ids = getSelectedTriageIds();
+  if (!ids.length) return;
+  fetch("{% url 'admin-triage-bulk' %}", {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': getCookie('csrftoken'),
+      'Accept': 'application/json'
+    },
+    body: JSON.stringify({ report_ids: ids, action: action })
+  })
+    .then(r => r.json())
+    .then(data => {
+      if (data.success) window.location.reload();
+    })
+    .catch(() => {});
+}
+
+document.addEventListener('keydown', function (e) {
+  const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+  if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+  if (getSelectedTriageIds().length === 0) return;
+  if (e.key === 'b' || e.key === 'B') executeBulkTriage('escalate_block');
+  if (e.key === 'w' || e.key === 'W') executeBulkTriage('dismiss_safe');
+});
 
 function executeTriage(reportId, action) {
   const row = document.getElementById(`triage-row-${reportId}`);

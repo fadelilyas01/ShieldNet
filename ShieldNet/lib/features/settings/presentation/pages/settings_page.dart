@@ -21,6 +21,7 @@ import '../../../../core/services/biometric_service.dart';
 import 'legal_compliance_page.dart';
 import 'security_settings_page.dart';
 import 'preferences_page.dart';
+import 'support_mission_page.dart';
 import 'system_tools_page.dart';
 import '../../../call_filtering/presentation/controllers/blacklist_controller.dart';
 
@@ -191,16 +192,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   Future<void> _openAdminConsole({required bool isSuperAdmin}) async {
     final isEn = ref.read(localeProvider).languageCode == 'en';
-    final biometricEnabled = await _biometricService.isBiometricEnabled();
-    if (biometricEnabled) {
+    final canAuth = await _biometricService.isDeviceSupported();
+    if (canAuth) {
       final ok = await _biometricService.authenticate(
         reason: isEn
             ? (isSuperAdmin
-                ? 'Biometric authentication required to access Administration Console'
-                : 'Biometric authentication required to access Moderation Console')
+                ? 'Biometric or device passcode required for Administration Console'
+                : 'Biometric or device passcode required for Moderation Console')
             : (isSuperAdmin
-                ? 'Authentification biométrique requise pour accéder à la Console Admin'
-                : 'Authentification biométrique requise pour accéder à la Console de Modération'),
+                ? 'Vérification biométrique ou code appareil requis pour la Console Admin'
+                : 'Vérification biométrique ou code appareil requis pour la Console de Modération'),
       );
       if (!ok) return;
     }
@@ -596,6 +597,41 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             cardBg: cardBg,
             borderColor: borderColor,
             children: [
+              // Soutenir ShieldNet (Dons volontaires & transparence)
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentGreen.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.volunteer_activism_rounded, color: AppTheme.accentGreen, size: 22),
+                ),
+                title: Text(
+                  isEn ? 'Support ShieldNet' : 'Soutenir ShieldNet',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: AppTheme.textPrimary(isDark),
+                  ),
+                ),
+                subtitle: Text(
+                  isEn
+                      ? 'Keep ShieldNet 100% free, independent & ad-free'
+                      : 'Garder ShieldNet 100 % gratuit, indépendant et sans pub',
+                  style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(isDark)),
+                ),
+                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const SupportMissionPage()),
+                  );
+                },
+              ),
+              Divider(height: 1, indent: 56, color: borderColor),
+
               // Centre d'aide & FAQ
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),

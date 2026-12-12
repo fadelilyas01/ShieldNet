@@ -39,6 +39,9 @@
       <button class="soc-tab-btn" role="tab" aria-selected="false" aria-controls="tab-compliance" id="tab-btn-compliance" onclick="switchSocTab('compliance')">
         Conformité Régionale (CA / US)
       </button>
+      <button class="soc-tab-btn" role="tab" aria-selected="false" aria-controls="tab-security" id="tab-btn-security" onclick="switchSocTab('security')">
+        Sécurité SOC &amp; Financement
+      </button>
     </nav>
   </header>
 
@@ -285,6 +288,92 @@
     </div>
   </section>
 
+  <!-- =====================================================================
+       ONGLET 4 : SÉCURITÉ SOC, SESSIONS, WAF & FINANCEMENT VÉRIFIÉ
+       ===================================================================== -->
+  <section id="tab-security" class="soc-tab-pane" role="tabpanel" aria-labelledby="tab-btn-security">
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <div class="metric-header"><span class="metric-label">Couverture 2FA Opérateurs</span></div>
+        <div class="metric-value font-tabular">{{ staff_with_2fa|default:"0" }} / {{ staff_total|default:"0" }}</div>
+        <div class="metric-hint">Comptes staff protégés par TOTP chiffré</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-header"><span class="metric-label">Durée Jetons JWT Mobile</span></div>
+        <div class="metric-value font-tabular">15 min</div>
+        <div class="metric-hint">Rotation &amp; liste noire active (Refresh 7j)</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-header"><span class="metric-label">Soutien Vérifié (Mois)</span></div>
+        <div class="metric-value font-tabular text-success">{{ monthly_support_cad|default:"0.00" }} $</div>
+        <div class="metric-hint">{{ monthly_support_count|default:"0" }} contribution(s) scellées SHA-256</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-header"><span class="metric-label">Contrôle Sessions</span></div>
+        <div style="margin-top: 8px;">
+          <button type="button" class="btn-senior btn-senior-secondary" id="btn-revoke-sessions" onclick="revokeOtherSessions()" style="width:100%;justify-content:center;">
+            Déconnecter mes autres appareils
+          </button>
+        </div>
+        <div class="metric-hint" id="revoke-sessions-status">Révoque Web + JWT mobiles actifs</div>
+      </div>
+    </div>
+
+    <div class="tables-dual-grid" style="margin-top: 16px;">
+      <div class="surface-card">
+        <div class="surface-header">
+          <div>
+            <h2 class="surface-title">Alertes &amp; Incidents Sécurité Récents</h2>
+            <p class="surface-subtitle">Brute-force, Honeypot /admin/, IP refusées et révocations de session</p>
+          </div>
+        </div>
+        {% if recent_security_incidents %}
+          <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:10px;">
+            {% for inc in recent_security_incidents %}
+              <li style="padding:10px 12px;border-radius:8px;border:1px solid var(--border-color);font-size:12.5px;">
+                <strong>{{ inc.get_action_display }}</strong> &bull; <span style="color:var(--text-muted);">{{ inc.created_at|date:"d/m H:i" }}</span>
+                <div style="color:var(--text-secondary);margin-top:3px;">{{ inc.details }}</div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p style="color:var(--text-muted);font-size:13px;">Aucun incident critique récent — posture nominale.</p>
+        {% endif %}
+      </div>
+
+      <div class="surface-card">
+        <div class="surface-header">
+          <div>
+            <h2 class="surface-title">Pare-Feu WAF &amp; Contributions WORM</h2>
+            <p class="surface-subtitle">Gestion de la quarantaine IP et registre financier scellé</p>
+          </div>
+        </div>
+
+        {% if request.user.is_superuser %}
+          <form id="waf-unjail-form" onsubmit="submitWafUnjail(event)" style="display:flex;gap:8px;margin-bottom:16px;">
+            <input type="text" id="waf-ip-input" placeholder="Adresse IP à libérer (ex: 203.0.113.10)" required style="flex:1;padding:8px 12px;border-radius:8px;border:1px solid var(--border-color);background:var(--bg-surface);color:var(--text-primary);font-size:13px;">
+            <button type="submit" class="btn-senior btn-senior-primary" id="waf-unjail-btn">Débloquer IP</button>
+          </form>
+          <div id="waf-unjail-feedback" style="font-size:12.5px;margin-bottom:14px;color:var(--text-secondary);"></div>
+        {% endif %}
+
+        <h3 style="font-size:13px;font-weight:700;margin-bottom:8px;">Dernières Contributions Vérifiées (WORM)</h3>
+        {% if recent_support_txs %}
+          <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px;">
+            {% for tx in recent_support_txs %}
+              <li style="padding:8px 10px;border-radius:8px;border:1px solid var(--border-color);font-size:12px;display:flex;justify-content:space-between;align-items:center;">
+                <span><strong>{{ tx.tier_id|upper }}</strong> &bull; {{ tx.created_at|date:"d/m H:i" }}</span>
+                <span class="font-tabular" style="color:#10b981;font-weight:700;">{{ tx.amount_cents|floatformat:0 }} cts {{ tx.currency }} &bull; <code>{{ tx.integrity_seal|slice:":10" }}…</code></span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p style="color:var(--text-muted);font-size:12.5px;">Aucune contribution enregistrée pour le moment.</p>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
 </div>
 
 <!-- Script de Gestion des Onglets et des Graphiques -->
@@ -426,5 +515,57 @@ function updateChartsForTheme(isLight) {
 window.addEventListener('shieldnet-theme-changed', function(e) {
   updateChartsForTheme(e.detail.isLight);
 });
+
+function getCsrfToken() {
+  const m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : '';
+}
+
+function revokeOtherSessions() {
+  const btn = document.getElementById('btn-revoke-sessions');
+  const statusEl = document.getElementById('revoke-sessions-status');
+  if (!btn || btn.disabled) return;
+  btn.disabled = true;
+  btn.textContent = 'Révocation sécurisée...';
+  fetch('{% url "admin-revoke-sessions" %}', {
+    method: 'POST',
+    headers: { 'X-CSRFToken': getCsrfToken(), 'Accept': 'application/json' }
+  })
+    .then(r => r.json())
+    .then(data => {
+      if (statusEl) statusEl.textContent = data.message || 'Sessions révoquées.';
+      btn.textContent = 'Autres appareils déconnectés';
+    })
+    .catch(() => {
+      if (statusEl) statusEl.textContent = 'Erreur réseau. Veuillez réessayer.';
+      btn.disabled = false;
+      btn.textContent = 'Déconnecter mes autres appareils';
+    });
+}
+
+function submitWafUnjail(e) {
+  e.preventDefault();
+  const input = document.getElementById('waf-ip-input');
+  const btn = document.getElementById('waf-unjail-btn');
+  const fb = document.getElementById('waf-unjail-feedback');
+  if (!input || !btn || btn.disabled) return;
+  btn.disabled = true;
+  fetch('{% url "admin-waf-unjail" %}', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': getCsrfToken(),
+      'Accept': 'application/json'
+    },
+    body: JSON.stringify({ ip_address: input.value.trim() })
+  })
+    .then(r => r.json())
+    .then(data => {
+      if (fb) fb.textContent = data.message || data.error || 'Terminé.';
+      if (data.success) input.value = '';
+    })
+    .catch(() => { if (fb) fb.textContent = 'Impossible de contacter le serveur.'; })
+    .finally(() => { btn.disabled = false; });
+}
 </script>
 {% endblock %}

@@ -28,10 +28,21 @@ _USER_PREFIX = 'admin_login_fail:user:'
 
 def _limits():
     return (
-        int(getattr(settings, 'ADMIN_LOGIN_MAX_FAILURES_PER_IP', 5)),
-        int(getattr(settings, 'ADMIN_LOGIN_MAX_FAILURES_PER_USER', 10)),
+        int(getattr(settings, 'ADMIN_LOGIN_MAX_FAILURES_PER_IP', 3)),
+        int(getattr(settings, 'ADMIN_LOGIN_MAX_FAILURES_PER_USER', 5)),
         int(getattr(settings, 'ADMIN_LOGIN_LOCKOUT_SECONDS', 900)),
     )
+
+
+def _increment_counter(key: str, timeout: int) -> int:
+    """Incrémente atomiquement un compteur dans le cache (évite les conditions de course)."""
+    if cache.add(key, 1, timeout=timeout):
+        return 1
+    try:
+        return int(cache.incr(key))
+    except ValueError:
+        cache.set(key, 1, timeout=timeout)
+        return 1
 
 
 def _user_key(username):
@@ -40,18 +51,36 @@ def _user_key(username):
     return f"{_USER_PREFIX}{digest}"
 
 
-def _locked_response():
-    return HttpResponse(
+def _locked_response(lockout_seconds: int = 900):
+    minutes = max(1, lockout_seconds // 60)
+    response = HttpResponse(
         "<!doctype html><html lang='fr'><meta charset='utf-8'>"
         "<title>Connexion temporairement bloquée</title>"
         "<body style='font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem'>"
         "<h1>Connexion temporairement bloquée</h1>"
         "<p>Trop de tentatives de connexion ont échoué. Aucune donnée n'a été modifiée.</p>"
-        "<p>Patientez 15 minutes avant de réessayer, ou contactez un autre administrateur.</p>"
+        f"<p>Patientez {minutes} minutes avant de réessayer, ou contactez un autre administrateur.</p>"
         "</body></html>",
         status=429,
         content_type='text/html; charset=utf-8',
     )
+    response['Retry-After'] = str(lockout_seconds)
+    return response
+
+
+def _record_login_audit(user, action, details):
+    try:
+        from .models import AuditLog
+        is_auth = bool(user and getattr(user, 'is_authenticated', False))
+        source = 'WEB_ADMIN' if (is_auth and user.is_superuser) else ('WEB_MANAGER' if is_auth else 'WEB_SECURITY')
+        AuditLog.objects.create(
+            user=user if is_auth else None,
+            action=action,
+            details=details,
+            source=source,
+        )
+    except Exception as exc:
+        security_logger.warning("Impossible de consigner l'audit de connexion admin: %s", exc)
 
 
 def throttle_admin_login(login_view):
@@ -59,6 +88,7 @@ def throttle_admin_login(login_view):
 
     @functools.wraps(login_view)
     def wrapped(request, *args, **kwargs):
+        from .models import AuditLogAction
         max_ip, max_user, lockout = _limits()
         client_ip = get_client_ip(request)
         ip_key = f"{_IP_PREFIX}{client_ip}"
@@ -68,32 +98,52 @@ def throttle_admin_login(login_view):
             username = str(request.POST.get('username', ''))[:150]
         user_key = _user_key(username) if username else None
 
-        ip_failures = cache.get(ip_key, 0)
-        user_failures = cache.get(user_key, 0) if user_key else 0
+        ip_failures = int(cache.get(ip_key, 0))
+        user_failures = int(cache.get(user_key, 0)) if user_key else 0
 
         if ip_failures >= max_ip or user_failures >= max_user:
             security_logger.warning(
                 "[ADMIN_LOGIN_LOCKED] Tentative bloquée (ip=%s, echecs_ip=%s, echecs_compte=%s)",
                 client_ip, ip_failures, user_failures,
             )
-            return _locked_response()
+            audit_flag_key = f"admin_login_locked_audit:{client_ip}"
+            if cache.add(audit_flag_key, True, timeout=lockout):
+                _record_login_audit(
+                    None,
+                    AuditLogAction.ADMIN_LOGIN_LOCKED,
+                    f"Verrouillage anti-force brute sur la console admin (ip={client_ip}, echecs_ip={ip_failures}, echecs_compte={user_failures}).",
+                )
+                from .security_alerts import dispatch_security_alert
+                dispatch_security_alert(
+                    'ADMIN_LOGIN_LOCKED',
+                    f"Verrouillage anti-force brute console admin (ip={client_ip}, echecs={ip_failures}).",
+                    severity='HIGH',
+                )
+            return _locked_response(lockout)
 
         response = login_view(request, *args, **kwargs)
 
         if request.method == 'POST':
             if response.status_code in (301, 302, 303):
-                # Connexion réussie : remise à zéro des compteurs
+                # Connexion réussie : remise à zéro des compteurs et journalisation WORM
                 cache.delete(ip_key)
                 if user_key:
                     cache.delete(user_key)
+                authed_user = getattr(request, 'user', None)
+                if authed_user and authed_user.is_authenticated:
+                    _record_login_audit(
+                        authed_user,
+                        AuditLogAction.ADMIN_LOGIN_SUCCESS,
+                        f"Connexion primaire réussie sur la console admin pour {authed_user.username} (ip={client_ip}).",
+                    )
             elif response.status_code == 200:
-                # Formulaire réaffiché = identifiants refusés
-                cache.set(ip_key, ip_failures + 1, timeout=lockout)
+                # Formulaire réaffiché = identifiants refusés (incrément atomique)
+                new_ip_failures = _increment_counter(ip_key, lockout)
                 if user_key:
-                    cache.set(user_key, user_failures + 1, timeout=lockout)
+                    _increment_counter(user_key, lockout)
                 security_logger.warning(
                     "[ADMIN_LOGIN_FAILED] Echec de connexion admin (ip=%s, tentative=%s/%s)",
-                    client_ip, ip_failures + 1, max_ip,
+                    client_ip, new_ip_failures, max_ip,
                 )
         return response
 

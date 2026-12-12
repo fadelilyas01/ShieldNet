@@ -2375,3 +2375,62 @@ class VerifyEmailOTPView(APIView):
             }
         }, status=status.HTTP_200_OK)
 
+
+class AdminWafUnjailAPIView(APIView):
+    """
+    POST /api/v1/admin/waf/unjail/ : Libère une IP de la quarantaine WAF depuis la console mobile.
+    Strictement réservé aux super-administrateurs (CWE-269).
+    """
+    permission_classes = [permissions.IsAuthenticated, IsAdminOnlyUser]
+
+    def post(self, request):
+        import ipaddress
+        from .middleware import EmbeddedWAFMiddleware
+
+        raw_ip = str(request.data.get('ip_address', '')).strip()
+        try:
+            validated_ip = str(ipaddress.ip_address(raw_ip))
+        except ValueError:
+            return Response(
+                {'error': 'Adresse IP invalide.', 'code': 'INVALID_IP'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        was_jailed = EmbeddedWAFMiddleware.unjail_ip(validated_ip)
+        AuditLog.objects.create(
+            user=request.user,
+            action=AuditLogAction.WHITELIST_UNBLOCK,
+            details=f"Déblocage WAF mobile demandé pour l'IP {validated_ip} (en quarantaine : {'oui' if was_jailed else 'non'}).",
+            source='MOBILE_ADMIN',
+        )
+        return Response({
+            'success': True,
+            'ip_address': validated_ip,
+            'was_jailed': was_jailed,
+            'message': f"IP {validated_ip} libérée de quarantaine WAF." if was_jailed else f"IP {validated_ip} n'était pas en quarantaine.",
+        }, status=status.HTTP_200_OK)
+
+
+class RevokeAllSessionsAPIView(APIView):
+    """
+    POST /api/v1/auth/sessions/revoke-all/ : Révoque tous les jetons JWT Refresh actifs
+    de l'utilisateur connecté (« Déconnecter tous mes appareils », CWE-613).
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        revoked_count = revoke_all_refresh_tokens_for_user(request.user)
+        if request.user.is_staff or request.user.is_superuser:
+            source = 'MOBILE_ADMIN' if request.user.is_superuser else 'MOBILE_MANAGER'
+            AuditLog.objects.create(
+                user=request.user,
+                action=AuditLogAction.ADMIN_SESSION_REVOKED,
+                details=f"Révocation globale de {revoked_count} jeton(s) JWT depuis le mobile par {request.user.username}.",
+                source=source,
+            )
+        return Response({
+            'success': True,
+            'revoked_tokens': revoked_count,
+            'message': f"{revoked_count} session(s) mobile(s) révoquée(s) avec succès.",
+        }, status=status.HTTP_200_OK)
+

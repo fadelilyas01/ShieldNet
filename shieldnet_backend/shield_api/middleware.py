@@ -1,10 +1,14 @@
 import uuid
 import json
+import hashlib
+import ipaddress
 import logging
 import contextvars
 import re
+import time
 import urllib.parse
 from django.conf import settings
+from django.contrib.auth import logout
 from django.core.cache import cache
 from django.http import HttpResponse, HttpResponseForbidden, HttpResponseNotFound
 from django.utils.deprecation import MiddlewareMixin
@@ -60,10 +64,32 @@ class EmbeddedWAFMiddleware(MiddlewareMixin):
         'fuzzdb', 'havij', 'pangolin', 'hydra'
     )
 
-    # Injections patterns (Path traversal, extreme XSS / SQLi fragments)
+    # Signatures haute confiance : Path Traversal, XSS, SQLi (classique & blind), SSTI, JNDI
     SUSPICIOUS_QUERY_PATTERNS = re.compile(
-        r'(\.\./|\.\.\\|%2e%2e|<script|javascript:|union\s+select|exec\s*\(|waitfor\s+delay)',
+        r'(\.\./|\.\.\\|%2e%2e|%00|\x00|'
+        r'<script|javascript:|onerror\s*=|onload\s*=|'
+        r'union\s+(?:all\s+)?select|'
+        r'information_schema\.|pg_sleep\s*\(|benchmark\s*\(|sleep\s*\(\s*\d|'
+        r'waitfor\s+delay|xp_cmdshell|load_file\s*\(|into\s+outfile|'
+        r"'\s+or\s+'?1'?\s*=\s*'?1|"
+        r'\$\{jndi:)',
         re.IGNORECASE
+    )
+
+    # Signatures haute confiance pour les corps POST/PUT/PATCH (zéro faux positif sur mots de passe)
+    SUSPICIOUS_BODY_PATTERNS = re.compile(
+        r'(\x00|<script\b|javascript:|'
+        r'union\s+(?:all\s+)?select\b|'
+        r'information_schema\.|pg_sleep\s*\(|benchmark\s*\(|waitfor\s+delay|'
+        r'xp_cmdshell|load_file\s*\(|into\s+outfile|'
+        r"'\s+or\s+'?1'?\s*=\s*'?1\s*(?:--|#)|"
+        r'\$\{jndi:)',
+        re.IGNORECASE
+    )
+
+    # Routes de webhooks signés cryptographiquement (le corps brut est vérifié par HMAC)
+    BODY_INSPECT_EXEMPT_PREFIXES = (
+        '/api/v1/support/webhook/',
     )
 
     def process_request(self, request):
@@ -112,12 +138,17 @@ class EmbeddedWAFMiddleware(MiddlewareMixin):
                 content_type="application/json"
             )
 
-        # 4. Query String Injection Inspection (with URL decoding)
+        # 4. Query String & Double-Encoding / Null-Byte Inspection
         raw_query = request.META.get('QUERY_STRING', '')
         if raw_query:
-            decoded_query = urllib.parse.unquote_plus(raw_query)
-            if self.SUSPICIOUS_QUERY_PATTERNS.search(decoded_query) or self.SUSPICIOUS_QUERY_PATTERNS.search(raw_query):
-                self._record_strike(client_ip, reason="Suspicious payload in query string")
+            decoded_once = urllib.parse.unquote_plus(raw_query)
+            decoded_twice = urllib.parse.unquote_plus(decoded_once)
+            if (
+                self.SUSPICIOUS_QUERY_PATTERNS.search(raw_query)
+                or self.SUSPICIOUS_QUERY_PATTERNS.search(decoded_once)
+                or self.SUSPICIOUS_QUERY_PATTERNS.search(decoded_twice)
+            ):
+                self._record_strike(client_ip, reason="Suspicious SQLi/XSS payload in query string")
                 return HttpResponseForbidden(
                     json.dumps({
                         "error": "Paramètres non autorisés détectés.",
@@ -125,6 +156,27 @@ class EmbeddedWAFMiddleware(MiddlewareMixin):
                     }),
                     content_type="application/json"
                 )
+
+        # 5. Request Body Inspection (POST / PUT / PATCH) contre SQLi, XSS, JNDI & Null-Byte
+        if (
+            request.method in ('POST', 'PUT', 'PATCH')
+            and not any(request.path.startswith(p) for p in self.BODY_INSPECT_EXEMPT_PREFIXES)
+        ):
+            raw_body = request.body or b''
+            if 0 < len(raw_body) <= 65536:
+                try:
+                    body_text = raw_body.decode('utf-8', errors='ignore')
+                    if self.SUSPICIOUS_BODY_PATTERNS.search(body_text):
+                        self._record_strike(client_ip, reason=f"Suspicious SQLi/XSS payload in body on {request.path[:40]}")
+                        return HttpResponseForbidden(
+                            json.dumps({
+                                "error": "Contenu non autorisé détecté par le pare-feu applicatif.",
+                                "code": "WAF_INJECTION_DETECTED"
+                            }),
+                            content_type="application/json"
+                        )
+                except Exception:
+                    pass
 
         return None
 
@@ -274,31 +326,101 @@ class IdempotencyMiddleware(MiddlewareMixin):
 
 class AdminTwoFactorMiddleware(MiddlewareMixin):
     """
-    Contrôle d'accès Zero-Trust avec Double Authentification TOTP (CWE-287 & NIST SP 800-63B).
-    Intercepte tout accès aux routes d'administration et aux opérations SOC Django :
-    - Si l'administrateur (staff / superuser) a activé le 2FA, la validation du jeton TOTP
-      ou d'un code de secours est strictement obligatoire pour la session active.
-    - Tant que le 2FA n'est pas validé pour la session, l'accès à toute ressource admin est bloqué.
+    Contrôle d'accès Zero-Trust complet pour la console d'administration Django :
+    1. Filtrage IP strict par liste blanche CIDR optionnelle (ADMIN_ALLOWED_IPS / CWE-284).
+    2. Liaison contextuelle de session (empreinte User-Agent + IP optionnelle / CWE-384) :
+       révoque immédiatement la session en cas de détection de vol de cookie.
+    3. Expiration absolue et d'inactivité dédiée aux sessions admin (CWE-613).
+    4. Double Authentification TOTP obligatoire (CWE-287 & NIST SP 800-63B) avec blocage
+       strict de tout accès non vérifié à /2fa/setup/ si le 2FA est déjà actif.
+    5. En-têtes anti-cache (Cache-Control: no-store), anti-indexation (X-Robots-Tag)
+       et isolation Cross-Origin (COOP/CORP) sur toutes les réponses admin (CWE-525).
     """
 
-    def process_request(self, request):
-        admin_slug = getattr(settings, 'DJANGO_ADMIN_URL', 'shield-ops-gateway').strip('/')
-        if not admin_slug:
-            admin_slug = 'shield-ops-gateway'
+    @staticmethod
+    def _admin_slug():
+        slug = getattr(settings, 'DJANGO_ADMIN_URL', 'shield-ops-gateway').strip('/')
+        return slug or 'shield-ops-gateway'
 
+    @staticmethod
+    def _is_ip_allowed(client_ip: str, allowed_entries) -> bool:
+        """Validation IP typée stricte via le module standard ipaddress (zéro filtrage textuel)."""
+        if not allowed_entries:
+            return True
+        try:
+            addr = ipaddress.ip_address(client_ip)
+        except ValueError:
+            return False
+        for entry in allowed_entries:
+            cleaned = str(entry).strip()
+            if not cleaned:
+                continue
+            try:
+                if '/' in cleaned:
+                    if addr in ipaddress.ip_network(cleaned, strict=False):
+                        return True
+                else:
+                    if addr == ipaddress.ip_address(cleaned):
+                        return True
+            except ValueError:
+                continue
+        return False
+
+    @staticmethod
+    def _record_security_audit(user, action, details):
+        try:
+            from shield_api.models import AuditLog
+            AuditLog.objects.create(
+                user=user if (user and user.is_authenticated) else None,
+                action=action,
+                details=details,
+                source='WEB_ADMIN' if (user and user.is_authenticated and user.is_superuser) else 'WEB_SECURITY',
+            )
+        except Exception as exc:
+            security_logger.warning("Impossible de consigner l'événement de sécurité admin: %s", exc)
+
+    def process_request(self, request):
+        admin_slug = self._admin_slug()
         admin_prefix = f"/{admin_slug}/"
         if not request.path.startswith(admin_prefix):
             return None
 
-        # Chemins exemptés (connexion initiale, déconnexion, vérification & configuration 2FA)
-        exempt_paths = (
+        client_ip = get_client_ip(request)
+
+        # 1. Filtrage IP par liste blanche CIDR (si configuré via ADMIN_ALLOWED_IPS)
+        allowed_ips = getattr(settings, 'ADMIN_ALLOWED_IPS', None)
+        if allowed_ips and not self._is_ip_allowed(client_ip, allowed_ips):
+            security_logger.warning(
+                "[ADMIN_IP_DENIED] Accès console admin refusé pour IP non autorisée : %s sur %s",
+                client_ip, request.path,
+            )
+            audit_throttle_key = f"admin_ip_denied_audit:{client_ip}"
+            if cache.add(audit_throttle_key, True, timeout=300):
+                from shield_api.models import AuditLogAction
+                self._record_security_audit(
+                    getattr(request, 'user', None),
+                    AuditLogAction.ADMIN_IP_DENIED,
+                    f"Tentative d'accès console admin bloquée depuis IP non autorisée ({client_ip}) sur {request.path[:120]}.",
+                )
+            return HttpResponseForbidden(
+                "<!doctype html><html lang='fr'><meta charset='utf-8'>"
+                "<title>Accès non autorisé</title>"
+                "<body style='font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem'>"
+                "<h1>Accès restreint</h1>"
+                "<p>Votre adresse réseau n'est pas autorisée à accéder à la console d'administration.</p>"
+                "<p>Connectez-vous via le réseau d'administration autorisé ou contactez un super-administrateur.</p>"
+                "</body></html>",
+                content_type='text/html; charset=utf-8',
+            )
+
+        # Chemins toujours exemptés (connexion initiale, déconnexion, échange SSO Supabase, ressources i18n)
+        always_exempt = (
             f"/{admin_slug}/login/",
             f"/{admin_slug}/logout/",
-            f"/{admin_slug}/2fa/verify/",
-            f"/{admin_slug}/2fa/setup/",
+            f"/{admin_slug}/auth/supabase/exchange/",
             f"/{admin_slug}/jsi18n/",
         )
-        if any(request.path.startswith(p) for p in exempt_paths):
+        if any(request.path.startswith(p) for p in always_exempt):
             return None
 
         user = getattr(request, 'user', None)
@@ -306,23 +428,82 @@ class AdminTwoFactorMiddleware(MiddlewareMixin):
             return None
 
         if user.is_staff or user.is_superuser:
+            from django.shortcuts import redirect
+            from django.urls import reverse
+            from shield_api.models import AuditLogAction
+
+            now = int(time.time())
+
+            # 2. Liaison contextuelle de session (User-Agent + IP optionnelle) — Anti-Session Hijacking (CWE-384)
+            ua_raw = request.META.get('HTTP_USER_AGENT', '') or ''
+            ua_hash = hashlib.sha256(ua_raw.encode('utf-8')).hexdigest()
+            stored_ua_hash = request.session.get('admin_session_ua_hash')
+            stored_ip = request.session.get('admin_session_ip')
+            bind_ip = getattr(settings, 'ADMIN_SESSION_BIND_IP', False)
+
+            if stored_ua_hash is None:
+                request.session['admin_session_ua_hash'] = ua_hash
+                request.session['admin_session_ip'] = client_ip
+                request.session['admin_session_started_at'] = now
+                request.session['admin_session_last_seen'] = now
+            else:
+                ua_mismatch = stored_ua_hash != ua_hash
+                ip_mismatch = bool(bind_ip and stored_ip and stored_ip != client_ip)
+                if ua_mismatch or ip_mismatch:
+                    reason = "changement de navigateur (User-Agent)" if ua_mismatch else f"changement d'adresse IP ({stored_ip} -> {client_ip})"
+                    security_logger.warning(
+                        "[ADMIN_SESSION_HIJACK_DETECTED] Révocation immédiate de la session de %s : %s",
+                        user.username, reason,
+                    )
+                    self._record_security_audit(
+                        user,
+                        AuditLogAction.ADMIN_SESSION_REVOKED,
+                        f"Session administrateur révoquée automatiquement pour {user.username} ({reason}).",
+                    )
+                    from shield_api.security_alerts import dispatch_security_alert
+                    dispatch_security_alert(
+                        'ADMIN_SESSION_HIJACK_DETECTED',
+                        f"Session admin révoquée automatiquement pour {user.username} ({reason}).",
+                        severity='CRITICAL',
+                    )
+                    logout(request)
+                    return redirect(f"/{admin_slug}/login/?security_logout=1")
+
+                # 3. Expiration d'inactivité et durée de vie absolue maximale (CWE-613)
+                idle_timeout = int(getattr(settings, 'ADMIN_SESSION_IDLE_TIMEOUT_SECONDS', 1800))
+                max_age = int(getattr(settings, 'ADMIN_SESSION_MAX_AGE_SECONDS', 28800))
+                started_at = int(request.session.get('admin_session_started_at', now))
+                last_seen = int(request.session.get('admin_session_last_seen', now))
+
+                if (now - last_seen) > idle_timeout or (now - started_at) > max_age:
+                    security_logger.info(
+                        "[ADMIN_SESSION_EXPIRED] Session expirée pour %s (inactivité=%ss, durée=%ss)",
+                        user.username, now - last_seen, now - started_at,
+                    )
+                    logout(request)
+                    return redirect(f"/{admin_slug}/login/?session_expired=1")
+
+                request.session['admin_session_last_seen'] = now
+
+            # 4. Vérification 2FA TOTP (avec protection stricte de /2fa/setup/ contre tout écrasement)
+            if request.path.startswith(f"/{admin_slug}/2fa/verify/"):
+                return None
+
             profile = getattr(user, 'profile', None)
-            is_2fa_enabled = profile and profile.is_two_factor_enabled
+            is_2fa_enabled = bool(profile and profile.is_two_factor_enabled)
             enforce_all = getattr(settings, 'ADMIN_ENFORCE_2FA', False)
 
             if is_2fa_enabled:
                 verified_user_id = request.session.get('admin_2fa_verified_user_id')
                 if verified_user_id != user.id:
-                    from django.shortcuts import redirect
-                    from django.urls import reverse
                     try:
                         verify_url = reverse('admin-2fa-verify')
                     except Exception:
                         verify_url = f"/{admin_slug}/2fa/verify/"
                     return redirect(f"{verify_url}?next={urllib.parse.quote(request.get_full_path())}")
             elif enforce_all:
-                from django.shortcuts import redirect
-                from django.urls import reverse
+                if request.path.startswith(f"/{admin_slug}/2fa/setup/"):
+                    return None
                 try:
                     setup_url = reverse('admin-2fa-setup')
                 except Exception:
@@ -330,4 +511,19 @@ class AdminTwoFactorMiddleware(MiddlewareMixin):
                 return redirect(f"{setup_url}?next={urllib.parse.quote(request.get_full_path())}")
 
         return None
+
+    def process_response(self, request, response):
+        """
+        Injecte des en-têtes stricts anti-cache, anti-indexation et d'isolation
+        Cross-Origin sur toutes les pages de la console d'administration (CWE-525).
+        """
+        admin_slug = self._admin_slug()
+        if request.path.startswith(f"/{admin_slug}/"):
+            response['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0, private'
+            response['Pragma'] = 'no-cache'
+            response['Expires'] = '0'
+            response['X-Robots-Tag'] = 'noindex, nofollow, noarchive'
+            response['Cross-Origin-Opener-Policy'] = 'same-origin'
+            response['Cross-Origin-Resource-Policy'] = 'same-origin'
+        return response
 

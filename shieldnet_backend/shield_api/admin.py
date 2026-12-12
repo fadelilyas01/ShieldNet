@@ -10,6 +10,7 @@ from .models import (
     AuditLogAction,
     UserProfile,
     AIDecisionProposal,
+    SupportTransaction,
 )
 
 admin.site.site_header = "ShieldNet — Administration"
@@ -252,6 +253,14 @@ class AuditLogAdmin(ShieldNetModelAdmin):
             'DELETE_NUMBER': '#D97706',
             'DELETE_REPORT': '#9333EA',
             'PURGE_DATABASE': '#475569',
+            'ADMIN_LOGIN_SUCCESS': '#059669',
+            'ADMIN_LOGIN_LOCKED': '#DC2626',
+            'ADMIN_2FA_ENABLED': '#2563EB',
+            'ADMIN_2FA_DISABLED': '#D97706',
+            'ADMIN_SESSION_REVOKED': '#B91C1C',
+            'ADMIN_IP_DENIED': '#991B1B',
+            'SUPPORT_PAYMENT_VERIFIED': '#10B981',
+            'HONEYPOT_TRIGGERED': '#7C3AED',
         }
         color = colors.get(obj.action, '#475569')
         return format_html(
@@ -289,6 +298,9 @@ class UserProfileInline(admin.StackedInline):
     verbose_name = 'Profil Régional'
     verbose_name_plural = 'Profil Régional ShieldNet'
     fk_name = 'user'
+    # Sécurité (CWE-312 / CWE-287) : ne jamais exposer les secrets TOTP ou codes de secours dans les formulaires admin
+    exclude = ('two_factor_secret', 'two_factor_backup_codes')
+    readonly_fields = ('is_two_factor_enabled',)
 
 class CustomUserAdmin(BaseUserAdmin):
     inlines = (UserProfileInline,)
@@ -347,10 +359,29 @@ admin.site.register(User, CustomUserAdmin)
 
 @admin.register(UserProfile)
 class UserProfileAdmin(ShieldNetModelAdmin):
-    list_display = ('user', 'country_badge', 'province_or_state_badge', 'norm_badge', 'updated_at')
-    list_filter = ('country', 'province_or_state')
+    list_display = ('user', 'country_badge', 'province_or_state_badge', 'norm_badge', 'is_two_factor_enabled', 'updated_at')
+    list_filter = ('country', 'province_or_state', 'is_two_factor_enabled')
     search_fields = ('user__username', 'user__email', 'province_or_state')
     list_select_related = ('user',)
+    # Sécurité (CWE-312 / CWE-269) : masquer les secrets 2FA et empêcher la désactivation directe du 2FA via l'ORM admin
+    exclude = ('two_factor_secret', 'two_factor_backup_codes')
+    readonly_fields = ('is_two_factor_enabled', 'created_at', 'updated_at')
+
+    def has_module_permission(self, request):
+        # Moindre privilège : profils utilisateurs strictement réservés aux super-administrateurs (CWE-269)
+        return bool(request.user and request.user.is_active and request.user.is_superuser)
+
+    def has_view_permission(self, request, obj=None):
+        return bool(request.user and request.user.is_active and request.user.is_superuser)
+
+    def has_change_permission(self, request, obj=None):
+        return bool(request.user and request.user.is_active and request.user.is_superuser)
+
+    def has_add_permission(self, request):
+        return bool(request.user and request.user.is_active and request.user.is_superuser)
+
+    def has_delete_permission(self, request, obj=None):
+        return bool(request.user and request.user.is_active and request.user.is_superuser)
 
     def country_badge(self, obj):
         flag = "🇨🇦 Canada" if obj.country == 'CA' else ("🇺🇸 États-Unis" if obj.country == 'US' else obj.country)
@@ -378,6 +409,42 @@ class AIDecisionProposalAdmin(ShieldNetModelAdmin):
     search_fields = ('phone_hash', 'masked_number', 'reasoning_fr')
     list_select_related = ('reviewed_by',)
     readonly_fields = ('id', 'created_at', 'updated_at')
+
+
+@admin.register(SupportTransaction)
+class SupportTransactionAdmin(admin.ModelAdmin):
+    """Registre financier WORM strictement en lecture seule (super-administrateurs uniquement)."""
+    list_display = ('created_at', 'tier_id', 'amount_display', 'currency', 'payment_method', 'livemode', 'short_seal')
+    list_filter = ('tier_id', 'currency', 'livemode', 'created_at')
+    search_fields = ('stripe_event_id', 'stripe_session_id', 'integrity_seal')
+    readonly_fields = (
+        'id', 'stripe_event_id', 'stripe_session_id', 'tier_id',
+        'amount_cents', 'currency', 'payment_method', 'livemode',
+        'integrity_seal', 'created_at',
+    )
+
+    def has_module_permission(self, request):
+        return bool(request.user and request.user.is_active and request.user.is_superuser)
+
+    def has_view_permission(self, request, obj=None):
+        return bool(request.user and request.user.is_active and request.user.is_superuser)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def amount_display(self, obj):
+        return f"{obj.amount_cents / 100:.2f} $"
+    amount_display.short_description = "Montant"
+
+    def short_seal(self, obj):
+        return format_html('<code style="color:#34D399;font-size:11px;">{}...</code>', obj.integrity_seal[:16])
+    short_seal.short_description = "Scellement SHA-256"
 
 
 # Métriques pour le tableau de bord d'administration
@@ -562,12 +629,46 @@ def custom_admin_index(request, extra_context=None):
                 'count': p_item['count'],
             })
 
+        # Métriques Sécurité SOC (2FA opérateurs, incidents récents, financement vérifié WORM)
+        from django.db.models import Sum
+        staff_total = User.objects.filter(is_active=True, is_staff=True).count()
+        staff_with_2fa = UserProfile.objects.filter(
+            user__is_active=True,
+            user__is_staff=True,
+            is_two_factor_enabled=True,
+        ).count()
+        security_incident_actions = [
+            AuditLogAction.ADMIN_LOGIN_LOCKED,
+            AuditLogAction.ADMIN_SESSION_REVOKED,
+            AuditLogAction.ADMIN_IP_DENIED,
+            AuditLogAction.HONEYPOT_TRIGGERED,
+            AuditLogAction.ADMIN_2FA_DISABLED,
+        ]
+        recent_security_incidents = AuditLog.objects.select_related('user').filter(
+            action__in=security_incident_actions
+        ).order_by('-created_at')[:8]
+
+        month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        monthly_support_cents = (
+            SupportTransaction.objects.filter(created_at__gte=month_start)
+            .aggregate(total=Sum('amount_cents'))['total']
+            or 0
+        )
+        monthly_support_count = SupportTransaction.objects.filter(created_at__gte=month_start).count()
+        recent_support_txs = SupportTransaction.objects.order_by('-created_at')[:5]
+
         extra_context.update({
             'kpi_blocked': total_blocked,
             'kpi_whitelisted': total_whitelisted,
             'kpi_reports': total_reports,
             'kpi_safe_reports': total_safe_reports,
             'kpi_users': total_users,
+            'staff_total': staff_total,
+            'staff_with_2fa': staff_with_2fa,
+            'recent_security_incidents': recent_security_incidents,
+            'monthly_support_cad': round(monthly_support_cents / 100.0, 2),
+            'monthly_support_count': monthly_support_count,
+            'recent_support_txs': recent_support_txs,
             'users_by_country': users_by_country,
             'users_regional_breakdown': users_regional_breakdown,
             'consensus_rate_pct': consensus_rate_pct,

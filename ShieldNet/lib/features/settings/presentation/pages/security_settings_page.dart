@@ -6,10 +6,12 @@ import '../../../../core/providers/app_providers.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../core/services/biometric_service.dart';
+import '../../../../core/services/family_pin_service.dart';
 import '../../../../core/services/night_shield_service.dart';
 import '../../../../core/widgets/change_password_sheet.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../../core/widgets/shield_card.dart';
+import '../../../../core/widgets/weekly_impact_card.dart';
 import '../widgets/auth_bottom_sheet.dart';
 import 'emergency_whitelist_page.dart';
 import '../../../sms_inspector/presentation/pages/sms_inspector_page.dart';
@@ -26,11 +28,109 @@ class _SecuritySettingsPageState extends ConsumerState<SecuritySettingsPage> {
   final BiometricService _biometricService = BiometricService();
   bool _biometricEnabled = false;
   bool _biometricAvailable = false;
+  bool _familyPinEnabled = false;
 
   @override
   void initState() {
     super.initState();
     _initBiometrics();
+    _loadFamilyPinStatus();
+  }
+
+  Future<void> _loadFamilyPinStatus() async {
+    final configured = await FamilyPinService.instance.isPinConfigured();
+    if (mounted) setState(() => _familyPinEnabled = configured);
+  }
+
+  Future<void> _configureOrClearFamilyPin(bool isEn) async {
+    final controller = TextEditingController();
+    final isDisabling = _familyPinEnabled;
+    final pin = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          isDisabling
+              ? (isEn ? 'Disable Family PIN' : 'Désactiver le PIN Famille')
+              : (isEn ? 'Set Family / Senior PIN' : 'Définir un PIN Famille / Aînés'),
+        ),
+        content: TextField(
+          controller: controller,
+          obscureText: true,
+          keyboardType: TextInputType.number,
+          maxLength: 8,
+          decoration: InputDecoration(
+            labelText: isDisabling
+                ? (isEn ? 'Enter current PIN' : 'Saisir le PIN actuel')
+                : (isEn ? '4 to 8 digits' : '4 à 8 chiffres'),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(isEn ? 'Cancel' : 'Annuler')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: Text(isEn ? 'Confirm' : 'Confirmer'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (pin == null || pin.isEmpty) return;
+
+    if (isDisabling) {
+      final ok = await FamilyPinService.instance.verifyPin(pin);
+      if (!ok) {
+        final lockSec = await FamilyPinService.instance.remainingLockoutSeconds();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                lockSec > 0
+                    ? (isEn ? 'Too many attempts. Locked for ${(lockSec / 60).ceil()} min.' : 'Trop d\'essais. Verrouillé ${(lockSec / 60).ceil()} min.')
+                    : (isEn ? 'Incorrect PIN.' : 'Code PIN incorrect.'),
+              ),
+              backgroundColor: AppTheme.accentRed,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+        return;
+      }
+      await FamilyPinService.instance.clearPin();
+      if (mounted) {
+        setState(() => _familyPinEnabled = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(isEn ? 'Family PIN disabled.' : 'Code PIN Famille désactivé.'),
+            backgroundColor: AppTheme.accentGreen,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } else {
+      try {
+        await FamilyPinService.instance.setPin(pin);
+        if (mounted) {
+          setState(() => _familyPinEnabled = true);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(isEn ? 'Family PIN enabled securely.' : 'Code PIN Famille activé en toute sécurité.'),
+              backgroundColor: AppTheme.accentGreen,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      } on ArgumentError {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(isEn ? 'PIN must be 4 to 8 digits.' : 'Le code PIN doit contenir entre 4 et 8 chiffres.'),
+              backgroundColor: AppTheme.accentOrange,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+    }
   }
 
   Future<void> _initBiometrics() async {
@@ -449,6 +549,33 @@ class _SecuritySettingsPageState extends ConsumerState<SecuritySettingsPage> {
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
+                    color: AppTheme.primaryColor.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.pin_rounded, color: AppTheme.primaryLightColor, size: 20),
+                ),
+                title: Text(
+                  isEn ? 'Family / Senior Protection PIN' : 'Code PIN Famille & Aînés',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: textPrimary),
+                ),
+                subtitle: Text(
+                  _familyPinEnabled
+                      ? (isEn ? 'Active • Prevents accidental disabling' : 'Actif • Empêche toute désactivation accidentelle')
+                      : (isEn ? 'Lock security settings with a 4–8 digit PIN' : 'Verrouiller la protection par un code PIN 4–8 chiffres'),
+                  style: TextStyle(fontSize: 12, color: textSecondary),
+                ),
+                trailing: Icon(
+                  _familyPinEnabled ? Icons.lock_rounded : Icons.lock_open_rounded,
+                  size: 18,
+                  color: _familyPinEnabled ? AppTheme.accentGreen : Colors.grey,
+                ),
+                onTap: () => _configureOrClearFamilyPin(isEn),
+              ),
+              Divider(height: 1, indent: 56, color: borderColor),
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
                     color: AppTheme.accentCyan.withValues(alpha: isDark ? 0.2 : 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -472,6 +599,8 @@ class _SecuritySettingsPageState extends ConsumerState<SecuritySettingsPage> {
               ),
             ],
           ),
+          const SizedBox(height: 16),
+          const WeeklyImpactCard(callsBlocked: 0, smsBlocked: 0),
         ],
       ),
     );

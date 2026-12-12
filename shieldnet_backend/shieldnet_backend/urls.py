@@ -3,7 +3,8 @@ from django.contrib import admin
 from django.urls import path, include
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
-from shield_api.public_views import help_center_view, app_launch_view
+from shield_api.public_views import help_center_view, app_launch_view, support_mission_view
+from shield_api.support_payments import apple_pay_domain_association_view
 from shield_api.views import HealthCheckView, HealthLiveView, HealthReadyView
 
 from shield_api.admin_2fa_views import (
@@ -11,6 +12,7 @@ from shield_api.admin_2fa_views import (
     admin_2fa_setup_view,
     admin_2fa_disable_view,
 )
+from shield_api.admin_supabase_views import admin_supabase_exchange_view
 from shield_api.admin_views import (
     sandbox_check_view,
     sandbox_action_view,
@@ -24,6 +26,9 @@ from shield_api.admin_views import (
     admin_sandbox_dashboard_view,
     admin_honeypot_view,
     admin_ai_proposal_action_view,
+    revoke_all_admin_sessions_view,
+    admin_waf_unjail_view,
+    admin_triage_bulk_action_view,
 )
 
 ADMIN_SLUG = getattr(settings, 'DJANGO_ADMIN_URL', 'shield-ops-gateway').strip('/')
@@ -42,6 +47,8 @@ urlpatterns = [
     path(f'{ADMIN_SLUG}/2fa/verify/', admin_2fa_verify_view, name='admin-2fa-verify'),
     path(f'{ADMIN_SLUG}/2fa/setup/', admin_2fa_setup_view, name='admin-2fa-setup'),
     path(f'{ADMIN_SLUG}/2fa/disable/', admin_2fa_disable_view, name='admin-2fa-disable'),
+    # Passerelle SSO Zero-Trust Supabase Auth (JWKS + app_metadata + MFA AAL2)
+    path(f'{ADMIN_SLUG}/auth/supabase/exchange/', admin_supabase_exchange_view, name='admin-supabase-exchange'),
 
     # Opérations & Outils Avancés de la Console Web SOC
     path(f'{ADMIN_SLUG}/operations/triage/', admin_triage_dashboard_view, name='admin-triage-dashboard'),
@@ -52,6 +59,9 @@ urlpatterns = [
     path(f'{ADMIN_SLUG}/operations/consensus/', trigger_consensus_view, name='admin-trigger-consensus'),
     path(f'{ADMIN_SLUG}/operations/purge/', trigger_purge_view, name='admin-trigger-purge'),
     path(f'{ADMIN_SLUG}/operations/triage/action/', triage_action_view, name='admin-triage-action'),
+    path(f'{ADMIN_SLUG}/operations/triage/bulk/', admin_triage_bulk_action_view, name='admin-triage-bulk'),
+    path(f'{ADMIN_SLUG}/operations/sessions/revoke-all/', revoke_all_admin_sessions_view, name='admin-revoke-sessions'),
+    path(f'{ADMIN_SLUG}/operations/waf/unjail/', admin_waf_unjail_view, name='admin-waf-unjail'),
     path(f'{ADMIN_SLUG}/operations/ai-proposals/<uuid:proposal_id>/action/', admin_ai_proposal_action_view, name='admin-ai-proposal-action'),
     path(f'{ADMIN_SLUG}/operations/telemetry/live/', telemetry_live_view, name='admin-telemetry-live'),
     path(f'{ADMIN_SLUG}/operations/report/executive/', executive_report_view, name='admin-report-executive'),
@@ -61,10 +71,14 @@ urlpatterns = [
     path('health/live/', HealthLiveView.as_view(), name='root-health-live'),
     path('health/ready/', HealthReadyView.as_view(), name='root-health-ready'),
 
-    # Centre d'Aide & FAQ Public (Web & Mobile)
+    # Centre d'Aide, FAQ & Soutien Communautaire Public (Web & Mobile)
     path('', help_center_view, name='home'),
     path('help/', help_center_view, name='help-center'),
     path('faq/', help_center_view, name='faq-center'),
+    path('soutenir/', support_mission_view, name='support-mission'),
+    path('support/', support_mission_view, name='support-mission-en'),
+    path('donate/', support_mission_view, name='support-donate'),
+    path('.well-known/apple-developer-merchantid-domain-association', apple_pay_domain_association_view, name='apple-pay-domain-association'),
     path('open/', app_launch_view, name='app-open'),
     path('app/', app_launch_view, name='app-launch'),
 

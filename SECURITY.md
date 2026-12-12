@@ -25,6 +25,7 @@ Si vous découvrez une faille de sécurité dans ShieldNet :
 3. Incluez une description claire du composant affecté, les étapes de reproduction et l'impact estimé.
 
 ### Délais de prise en charge
+
 - **Accusé de réception** : sous 48 heures ouvrables.
 - **Évaluation et plan de correctif** : sous 7 jours pour les vulnérabilités critiques ou élevées.
 - **Divulgation coordonnée** : après déploiement et vérification du correctif.

@@ -10,6 +10,7 @@ import '../widgets/admin_blacklist_tab.dart';
 import '../widgets/admin_reports_tab.dart';
 import '../widgets/admin_users_tab.dart';
 import '../widgets/admin_audit_tab.dart';
+import '../widgets/admin_ai_proposals_tab.dart';
 import '../../../call_filtering/presentation/controllers/blacklist_controller.dart';
 
 class AdminConsolePage extends ConsumerStatefulWidget {
@@ -54,7 +55,7 @@ class _AdminConsolePageState extends ConsumerState<AdminConsolePage> with Single
     super.initState();
     final user = ref.read(authNotifierProvider);
     final isSuperAdmin = user?.isSuperAdmin ?? false;
-    _tabController = TabController(length: isSuperAdmin ? 5 : 4, vsync: this);
+    _tabController = TabController(length: isSuperAdmin ? 6 : 5, vsync: this);
     _blacklistScrollController.addListener(_onBlacklistScroll);
     if (user != null && user.canModerate) {
       _loadAllAdminData();
@@ -573,6 +574,7 @@ class _AdminConsolePageState extends ConsumerState<AdminConsolePage> with Single
             Tab(icon: const Icon(Icons.dashboard_rounded), text: l10n?.adminTabOverview ?? (isEn ? 'Overview' : 'Vue d\'ensemble')),
             Tab(icon: const Icon(Icons.format_list_bulleted_rounded), text: l10n?.adminTabBlacklist ?? (isEn ? 'Blacklist' : 'Liste Noire')),
             Tab(icon: const Icon(Icons.report_problem_rounded), text: l10n?.adminTabReports ?? (isEn ? 'Reports' : 'Signalements')),
+            Tab(icon: const Icon(Icons.auto_awesome_rounded), text: isEn ? 'AI Arbitrage' : 'Décisions IA'),
             if (isSuperAdmin)
               Tab(icon: const Icon(Icons.people_alt_rounded), text: l10n?.adminTabUsers ?? (isEn ? 'Users' : 'Utilisateurs')),
             Tab(icon: const Icon(Icons.history_rounded), text: l10n?.adminTabAudit ?? (isEn ? 'Audit & Logs' : 'Audit & Traces')),
@@ -612,6 +614,7 @@ class _AdminConsolePageState extends ConsumerState<AdminConsolePage> with Single
             onModerate: _moderate,
             onDeleteReport: _deleteReport,
           ),
+          AdminAIProposalsTab(isSuperAdmin: isSuperAdmin),
           if (isSuperAdmin)
             AdminUsersTab(
               users: _users,

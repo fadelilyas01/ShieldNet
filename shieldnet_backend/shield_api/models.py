@@ -194,6 +194,13 @@ class AuditLogAction(models.TextChoices):
     AI_PROPOSAL_APPROVED = 'AI_PROPOSAL_APPROVED', 'Approbation Décision IA'
     AI_PROPOSAL_REJECTED = 'AI_PROPOSAL_REJECTED', 'Rejet Décision IA'
     IMMUNITY_REGISTERED = 'IMMUNITY_REGISTERED', 'Enregistrement Immunité'
+    ADMIN_LOGIN_SUCCESS = 'ADMIN_LOGIN_SUCCESS', 'Connexion Admin Réussie'
+    ADMIN_LOGIN_LOCKED = 'ADMIN_LOGIN_LOCKED', 'Verrouillage Force Brute Admin'
+    ADMIN_2FA_ENABLED = 'ADMIN_2FA_ENABLED', 'Activation 2FA Admin'
+    ADMIN_2FA_DISABLED = 'ADMIN_2FA_DISABLED', 'Désactivation 2FA Admin'
+    ADMIN_SESSION_REVOKED = 'ADMIN_SESSION_REVOKED', 'Révocation Session Admin'
+    ADMIN_IP_DENIED = 'ADMIN_IP_DENIED', 'Accès Admin Bloqué (IP non autorisée)'
+    SUPPORT_PAYMENT_VERIFIED = 'SUPPORT_PAYMENT_VERIFIED', 'Contribution Soutien Vérifiée'
 
 class AuditLog(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -252,10 +259,10 @@ class UserProfile(models.Model):
         help_text="Province/Territoire canadien (ex: QC, ON) ou État américain (ex: NY, CA)"
     )
     two_factor_secret = models.CharField(
-        max_length=64,
+        max_length=255,
         blank=True,
         default='',
-        help_text="Secret partagé TOTP encodé en Base32 (RFC 6238) pour la double authentification"
+        help_text="Secret partagé TOTP chiffré au repos (Fernet / RFC 6238) pour la double authentification"
     )
     is_two_factor_enabled = models.BooleanField(
         default=False,
@@ -282,7 +289,8 @@ class UserProfile(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def enable_two_factor(self, secret: str, hashed_backup_codes: list):
-        self.two_factor_secret = secret
+        from .totp import encrypt_totp_secret
+        self.two_factor_secret = encrypt_totp_secret(secret)
         self.two_factor_backup_codes = hashed_backup_codes
         self.is_two_factor_enabled = True
         self.save(update_fields=['two_factor_secret', 'two_factor_backup_codes', 'is_two_factor_enabled', 'updated_at'])
@@ -430,4 +438,47 @@ class AIDecisionProposal(models.Model):
 
     def __str__(self):
         return f"Proposition IA [{self.get_proposed_action_display()}] sur {self.phone_hash[:10]} ({round(self.confidence_score * 100)}%)"
+
+
+class SupportTransaction(models.Model):
+    """
+    Registre immuable WORM des contributions volontaires vérifiées par Stripe (Apple Pay / Google Pay / Carte).
+    Conforme PCI-DSS SAQ A : aucune donnée bancaire ni PII nominative stockée.
+    Chaque entrée est scellée cryptographiquement par HMAC-SHA256 côté serveur (CWE-345)
+    et protégée contre tout rejeu via les contraintes d'unicité stripe_event_id et stripe_session_id (CWE-294).
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    stripe_event_id = models.CharField(max_length=128, unique=True, db_index=True)
+    stripe_session_id = models.CharField(max_length=128, unique=True, db_index=True)
+    tier_id = models.CharField(max_length=32, db_index=True)
+    amount_cents = models.PositiveIntegerField(help_text="Montant validé en cents")
+    currency = models.CharField(max_length=8, default='CAD')
+    payment_method = models.CharField(max_length=32, default='card')
+    livemode = models.BooleanField(default=False)
+    integrity_seal = models.CharField(
+        max_length=64,
+        validators=[sha256_validator],
+        help_text="Scellement cryptographique HMAC-SHA256 calculé côté serveur",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = "Contribution Soutien Vérifiée"
+        verbose_name_plural = "Contributions Soutien (Registre WORM)"
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['livemode', 'created_at'], name='idx_support_tx_live_created'),
+        ]
+
+    def __str__(self):
+        return f"Soutien {self.amount_cents / 100:.2f} {self.currency} ({self.tier_id})"
+
+    def save(self, *args, **kwargs):
+        if self.pk and not self._state.adding and SupportTransaction.objects.filter(pk=self.pk).exists():
+            raise PermissionError("WORM Violation: Une transaction vérifiée est strictement immuable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError("WORM Violation: La suppression d'une transaction vérifiée est formellement interdite.")
+
 

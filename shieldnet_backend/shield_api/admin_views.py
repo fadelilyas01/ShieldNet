@@ -32,6 +32,7 @@ from .admin_security import throttle_operator_action
 
 @staff_member_required
 @require_http_methods(["GET", "POST"])
+@throttle_operator_action(max_requests=60, window_seconds=60, prefix='sandbox_check')
 def sandbox_check_view(request):
     """
     Testeur de numéro et analyse de réputation.
@@ -274,6 +275,7 @@ def trigger_consensus_view(request):
 
 @staff_member_required
 @require_POST
+@throttle_operator_action(max_requests=3, window_seconds=300, prefix='purge_trigger')
 def trigger_purge_view(request):
     """
     Purge les données de signalements orphelines et obsolètes de plus de 30 jours.
@@ -405,6 +407,7 @@ def triage_action_view(request):
 
 @staff_member_required
 @require_GET
+@throttle_operator_action(max_requests=120, window_seconds=60, prefix='telemetry_live')
 def telemetry_live_view(request):
     """
     Flux de télémétrie en direct pour le mode salle de contrôle (Operations Room).
@@ -442,6 +445,7 @@ def telemetry_live_view(request):
 
 @staff_member_required
 @require_GET
+@throttle_operator_action(max_requests=15, window_seconds=60, prefix='executive_report')
 def executive_report_view(request):
     """
     Génère un rapport exécutif prêt pour impression / PDF A4
@@ -668,6 +672,159 @@ def custom_csrf_failure_view(request, reason=""):
     if request.path.startswith(f'/{admin_slug}/login') or request.path.startswith('/admin/login'):
         return redirect(f'/{admin_slug}/login/?csrf_refresh=1')
     return render(request, 'public/csrf_error.html', {'reason': reason}, status=403)
+
+
+@staff_member_required
+@require_POST
+@throttle_operator_action(max_requests=10, window_seconds=300, prefix='admin_revoke_sessions')
+def revoke_all_admin_sessions_view(request):
+    """
+    Révoque immédiatement toutes les autres sessions Django actives ET tous les Refresh Tokens JWT
+    de l'opérateur connecté (« Déconnecter tous mes autres appareils », CWE-613).
+    """
+    from django.contrib.sessions.models import Session
+    from .views import revoke_all_refresh_tokens_for_user
+
+    current_key = request.session.session_key
+    user_id_str = str(request.user.pk)
+    revoked_sessions = 0
+
+    for sess in Session.objects.filter(expire_date__gte=timezone.now()):
+        if sess.session_key == current_key:
+            continue
+        try:
+            data = sess.get_decoded()
+            if str(data.get('_auth_user_id', '')) == user_id_str:
+                sess.delete()
+                revoked_sessions += 1
+        except Exception:
+            continue
+
+    revoked_jwts = revoke_all_refresh_tokens_for_user(request.user)
+    request.session.cycle_key()
+
+    source = 'WEB_ADMIN' if request.user.is_superuser else 'WEB_MANAGER'
+    AuditLog.objects.create(
+        user=request.user,
+        action=AuditLogAction.ADMIN_SESSION_REVOKED,
+        details=(
+            f"Révocation globale des autres appareils par {request.user.username} : "
+            f"{revoked_sessions} session(s) web et {revoked_jwts} jeton(s) JWT révoqués."
+        ),
+        source=source,
+    )
+
+    return JsonResponse({
+        'success': True,
+        'revoked_sessions': revoked_sessions,
+        'revoked_jwts': revoked_jwts,
+        'message': f"Déconnexion globale effectuée : {revoked_sessions} session(s) web et {revoked_jwts} jeton(s) mobile révoqués.",
+    })
+
+
+@staff_member_required
+@require_POST
+@throttle_operator_action(max_requests=20, window_seconds=300, prefix='admin_waf_unjail')
+def admin_waf_unjail_view(request):
+    """
+    Libère manuellement une adresse IP de la quarantaine WAF embarquée (super-administrateurs uniquement).
+    """
+    if not (request.user and request.user.is_active and request.user.is_superuser):
+        return JsonResponse(
+            {'error': 'Accès refusé : le déblocage WAF est réservé aux super-administrateurs.', 'code': 'SUPERUSER_REQUIRED'},
+            status=403,
+        )
+
+    import ipaddress
+    from .middleware import EmbeddedWAFMiddleware
+
+    try:
+        data = json.loads((request.body or b'{}').decode('utf-8'))
+    except (ValueError, UnicodeDecodeError):
+        data = request.POST
+
+    raw_ip = str(data.get('ip_address', '')).strip()
+    try:
+        validated_ip = str(ipaddress.ip_address(raw_ip))
+    except ValueError:
+        return JsonResponse({'error': 'Adresse IP invalide.', 'code': 'INVALID_IP'}, status=400)
+
+    was_jailed = EmbeddedWAFMiddleware.unjail_ip(validated_ip)
+    AuditLog.objects.create(
+        user=request.user,
+        action=AuditLogAction.WHITELIST_UNBLOCK,
+        details=f"Déblocage WAF demandé pour l'IP {validated_ip} (était en quarantaine : {'oui' if was_jailed else 'non'}).",
+        source='WEB_ADMIN',
+    )
+
+    return JsonResponse({
+        'success': True,
+        'ip_address': validated_ip,
+        'was_jailed': was_jailed,
+        'message': f"L'adresse IP {validated_ip} a été retirée de la quarantaine WAF." if was_jailed else f"L'adresse IP {validated_ip} n'était pas en quarantaine.",
+    })
+
+
+@staff_member_required
+@require_POST
+@throttle_operator_action(max_requests=20, window_seconds=60, prefix='admin_triage_bulk')
+def admin_triage_bulk_action_view(request):
+    """
+    Exécute une action de triage SOC en masse (max 50 signalements par lot) :
+    - 'escalate_block' : bloque tous les numéros sélectionnés
+    - 'dismiss_safe' : réhabilite tous les numéros sélectionnés
+    """
+    try:
+        data = json.loads((request.body or b'{}').decode('utf-8'))
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({'error': 'Format JSON invalide.'}, status=400)
+
+    report_ids = data.get('report_ids')
+    action = str(data.get('action', '')).strip()
+    if not isinstance(report_ids, list) or not report_ids or len(report_ids) > 50:
+        return JsonResponse({'error': 'Sélectionnez entre 1 et 50 signalements.'}, status=400)
+    if action not in ('escalate_block', 'dismiss_safe'):
+        return JsonResponse({'error': 'Action de lot non supportée.'}, status=400)
+
+    source = 'WEB_ADMIN' if request.user.is_superuser else 'WEB_MANAGER'
+    role_label = 'admin' if request.user.is_superuser else 'gestionnaire'
+    reason = 'manual_admin' if request.user.is_superuser else 'manual_manager'
+
+    reports = list(SpamReport.objects.filter(id__in=report_ids))
+    processed = 0
+    for report in reports:
+        record, _ = BlacklistedNumber.objects.get_or_create(
+            phone_hash=report.phone_hash,
+            defaults={'category': report.category},
+        )
+        if action == 'escalate_block':
+            record.is_blocked = True
+            record.is_whitelisted = False
+            record.whitelist_reason = ''
+            record.risk_score = max(record.risk_score, 95)
+            record.save()
+        else:
+            record.is_blocked = False
+            record.is_whitelisted = True
+            record.whitelist_reason = reason
+            record.risk_score = 0
+            record.save()
+        processed += 1
+
+    if processed > 0:
+        AuditLog.objects.create(
+            user=request.user,
+            action=AuditLogAction.APPROVE_BLOCK if action == 'escalate_block' else AuditLogAction.WHITELIST_UNBLOCK,
+            details=f"Action de triage en masse ({action}) exécutée par {role_label} sur {processed} signalement(s).",
+            source=source,
+        )
+
+    return JsonResponse({
+        'success': True,
+        'processed': processed,
+        'action': action,
+        'message': f"{processed} signalement(s) traité(s) avec succès.",
+    })
 
 
 

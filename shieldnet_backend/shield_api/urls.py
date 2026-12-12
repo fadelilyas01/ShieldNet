@@ -1,5 +1,10 @@
 from django.urls import register_converter
 from django.urls import path
+from .public_views import support_transparency_api_view
+from .support_payments import (
+    create_support_checkout_session_view,
+    stripe_support_webhook_view,
+)
 from .views import (
     SendEmailOTPView,
     VerifyEmailOTPView,
@@ -41,6 +46,8 @@ from .views import (
     RegionalComplianceNormsView,
     RegionalComplianceRegionsView,
     AdminAIProposalsView,
+    AdminWafUnjailAPIView,
+    RevokeAllSessionsAPIView,
 )
 
 
@@ -60,6 +67,9 @@ urlpatterns = [
     path('healthz/', HealthCheckView.as_view(), name='healthz'),
     path('health/live/', HealthLiveView.as_view(), name='health-live'),
     path('health/ready/', HealthReadyView.as_view(), name='health-ready'),
+    path('support/transparency/', support_transparency_api_view, name='support-transparency-api'),
+    path('support/checkout/', create_support_checkout_session_view, name='support-checkout-api'),
+    path('support/webhook/stripe/', stripe_support_webhook_view, name='support-stripe-webhook'),
     path('compliance/norms/', RegionalComplianceNormsView.as_view(), name='compliance-norms'),
     path('compliance/regions/', RegionalComplianceRegionsView.as_view(), name='compliance-regions'),
     path('sync/bloom/', BloomFilterDownloadView.as_view(), name='sync-bloom'),
@@ -84,10 +94,12 @@ urlpatterns = [
     path('auth/password/change/', PasswordChangeView.as_view(), name='auth-password-change'),
     path('auth/password/set/', PasswordSetView.as_view(), name='auth-password-set'),
     path('auth/logout/', LogoutView.as_view(), name='auth-logout'),
+    path('auth/sessions/revoke-all/', RevokeAllSessionsAPIView.as_view(), name='auth-revoke-all-sessions'),
     path('auth/region/', UpdateUserRegionView.as_view(), name='auth-region'),
     path('admin/stats/', AdminStatsView.as_view(), name='admin-stats'),
     path('admin/moderate/', AdminModerateView.as_view(), name='admin-moderate'),
     path('admin/ai-proposals/', AdminAIProposalsView.as_view(), name='admin-ai-proposals'),
+    path('admin/waf/unjail/', AdminWafUnjailAPIView.as_view(), name='admin-waf-unjail-api'),
     path('admin/blacklist/', AdminBlacklistManagerView.as_view(), name='admin-blacklist'),
     path('admin/blacklist/<str:phone_hash>/', AdminBlacklistDetailView.as_view(), name='admin-blacklist-detail'),
     path('admin/users/', AdminUsersListView.as_view(), name='admin-users'),
